@@ -6,34 +6,28 @@ logger = logging.getLogger(__name__)
 
 class HuggingFaceIngestor:
     """
-    Pillar 4: The Payload Layer.
-    Extracts real narratives from offline HuggingFace memory models to feed The Envelopes.
+    Pillar 4: The Payload Layer (Offline Parquet Backend).
+    Extracts real narratives directly from the baked immutable image layer.
     """
     def __init__(self):
-        # We assume hf_prefetch.py already ran; HF_DATASETS_OFFLINE=1 is enforced.
-        self.dataset_id = "mitulshah/transaction-categorization"
-        self.cache_dir = "/app/data/hf_cache"
+        # HF_DATASETS_OFFLINE=1 is globally enforced via Air-Gap perimeters.
+        # We explicitly target the root-owned, read-only Parquet chunks.
+        self.data_files = "/app/data/mitulshah/*.parquet"
 
     def fetch_transaction_narratives(self, count: int, seed: int = None) -> List[Dict]:
-        logger.info(f"Loading {count} realistic transaction narratives from offline cache.")
+        logger.info(f"Loading {count} realistic transaction narratives from offline baked Parquet.")
         try:
-            dataset = load_dataset(self.dataset_id, cache_dir=self.cache_dir, split="train")
-            # Select random offline batches mirroring the physical matrix count
-            sample = dataset.shuffle().select(range(min(count, len(dataset))))
+            # Explicit positional builder requirement ("parquet") for offline Arrow compilation
+            dataset = load_dataset("parquet", data_files=self.data_files, split="train")
+            
+            # Select random offline batches deterministically tracking the PRNG seed matrix
+            if seed is not None:
+                dataset = dataset.shuffle(seed=seed)
+            else:
+                dataset = dataset.shuffle()
+            
+            sample = dataset.select(range(min(count, len(dataset))))
             return [row for row in sample]
         except Exception as e:
-            logger.error(f"HF Ingestor Error (Are we completely offline on a cold boot?): {e}")
-            logger.warning("Falling back to deterministic offline memory generation to satisfy clearing rules.")
-            
-            from faker import Faker
-            if seed is not None:
-                Faker.seed(seed)
-            fake = Faker()
-            
-            return [
-                {
-                    "Amount": str(round(fake.pyfloat(positive=True, min_value=10.0, max_value=15000.0), 2)),
-                    "Description": fake.company()
-                } 
-                for _ in range(count)
-            ]
+            logger.error(f"Fatal Zero-Trust Parquet Parity Error (File Integrity Compromised): {e}")
+            raise

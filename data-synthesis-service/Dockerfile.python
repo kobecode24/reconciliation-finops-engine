@@ -1,3 +1,11 @@
+# Stage 1: The Optimization Stage (Data Fetcher)
+FROM python:3.12-slim-bookworm AS data-fetcher
+WORKDIR /data
+RUN pip install --no-cache-dir huggingface_hub
+# Resolve Mechanical Trap 1: Enforce CLI downloading without Symlinks to bypass ~/.cache limitations
+RUN huggingface-cli download mitulshah/transaction-categorization --repo-type dataset --local-dir /data --local-dir-use-symlinks False
+
+# Stage 2: Production Zero-Trust Image
 FROM python:3.12-slim-bookworm
 
 # 2026 SOTA: Injecting Astral's 'uv' Rust binary for 100x faster networking
@@ -9,12 +17,13 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=off \
     PIP_DISABLE_PIP_VERSION_CHECK=on \
     PIP_DEFAULT_TIMEOUT=1000 \
-    UV_HTTP_TIMEOUT=1000
+    UV_HTTP_TIMEOUT=1000 \
+    HF_DATASETS_CACHE=/tmp/hf_cache
 
 # Force IPv4 to bypass Docker Desktop IPv6 Debian mirror throttling
 RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
 
-# Install system dependencies required for tesseract, psycopg, and headless selenium
+# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     libtesseract-dev \
@@ -29,13 +38,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Phase 6A: Inject Third-Party Golang Binary (moov-io/ach)
-# Fix: Moov-io shifted to GoReleaser `.tar.gz` archives. We must extract the archive dynamically.
 RUN LATEST_URL=$(curl -s https://api.github.com/repos/moov-io/ach/releases/latest | \
     grep "browser_download_url" | \
     grep "linux_amd64.tar.gz" | \
     cut -d '"' -f 4 | head -n 1) \
     && if [ -z "$LATEST_URL" ]; then echo "CRITICAL: GitHub API did not surface a tar.gz binary. Check patterns." && exit 1; fi \
-    && echo "Downloading: $LATEST_URL" \
     && mkdir -p /tmp/ach-ext \
     && curl -sfL "$LATEST_URL" -o ach.tar.gz \
     && tar -xzf ach.tar.gz -C /tmp/ach-ext \
@@ -51,15 +58,31 @@ RUN curl -sfL https://github.com/devture/zengin-generator/archive/refs/heads/mas
 
 WORKDIR /app
 
-# Copy dependency matrix
+# Security Pattern: Create the Non-Root System User immediately
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+
+# Phase 7A: Burn the Parquet Dataset directly into the Container Hard Drive BEFORE Python Code changes (Layer Cache Optimization)
+COPY --from=data-fetcher /data /app/data/mitulshah
+
+# Resolve the Permission Paradox and the fatal Arrow Cache crash
+RUN mkdir -p /tmp/hf_cache && \
+    chown appuser:appgroup /tmp/hf_cache && \
+    chown -R root:root /app/data/mitulshah && chmod -R 555 /app/data/mitulshah
+
 # Copy dependency matrix
 COPY requirements.txt .
 # Execute Rust-based uv compilation with advanced BuildKit persistent wheel caching
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --system -r requirements.txt
 
-# Copy application files
+# Copy volatile application logic
 COPY . .
 
-# Air-Gapped Cold Start & DB Migration Boot Command
-CMD ["bash", "-c", "python src/infrastructure/hf_prefetch.py && alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 4"]
+# Final Zero-Trust Enforcement: Grant runtime access to everything EXCEPT the baked datasets
+RUN chown -R appuser:appgroup /app && \
+    chown -R root:root /app/data/mitulshah && chmod -R 555 /app/data/mitulshah
+
+USER appuser
+
+# Absolute Air-Gapped DB Boot Command (Removed the external data prefetching entirely)
+CMD ["bash", "-c", "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 4"]
