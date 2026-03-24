@@ -1,7 +1,8 @@
 # Stage 1: The Optimization Stage (Data Fetcher)
 FROM python:3.12-slim-bookworm AS data-fetcher
 WORKDIR /data
-RUN pip install --no-cache-dir huggingface_hub
+# Enforce explicitly installing the CLI entrypoints to prevent 'command not found' (exit code 127)
+RUN pip install --no-cache-dir -U "huggingface_hub[cli]"
 # Resolve Mechanical Trap 1: Enforce CLI downloading without Symlinks to bypass ~/.cache limitations
 RUN huggingface-cli download mitulshah/transaction-categorization --repo-type dataset --local-dir /data --local-dir-use-symlinks False
 
@@ -10,6 +11,7 @@ FROM python:3.12-slim-bookworm
 
 # 2026 SOTA: Injecting Astral's 'uv' Rust binary for 100x faster networking
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
