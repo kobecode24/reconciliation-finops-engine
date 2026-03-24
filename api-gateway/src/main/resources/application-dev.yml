@@ -1,0 +1,22 @@
+# ══════════════════════════════
+#  API Gateway — Dev Profile Overrides
+# ══════════════════════════════
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/finops
+
+logging:
+  level:
+    com.finops: DEBUG
+    org.springframework.security: DEBUG
+
+# Disable OTel tracing export locally — no collector running on :4317
+# management.tracing.enabled is the correct @ConditionalOnProperty gate
+# for Spring Boot Micrometer OTel auto-configuration.
+management:
+  tracing:
+    enabled: false

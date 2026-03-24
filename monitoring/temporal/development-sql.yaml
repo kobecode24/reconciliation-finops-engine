@@ -1,0 +1,12 @@
+# ═══════════════════════════════════════════════════════════
+#  Temporal Dynamic Configuration — Local Development
+#  Docs: https://docs.temporal.io/references/dynamic-configuration
+# ═══════════════════════════════════════════════════════════
+#
+# This file is mounted into the Temporal auto-setup container.
+# Add overrides below as needed. Empty config uses all defaults.
+#
+# Example:
+#   system.forceSearchAttributesCacheRefreshOnRead:
+#     - value: true
+#       constraints: {}

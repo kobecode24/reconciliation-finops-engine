@@ -1,0 +1,3 @@
+# Tempo config is included in loki.yaml (combined file)
+# This file exists for kustomization.yaml reference compatibility
+# Tempo deployment and service are defined in loki.yaml

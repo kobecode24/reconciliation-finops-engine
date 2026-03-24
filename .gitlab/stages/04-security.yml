@@ -1,0 +1,50 @@
+# =============================================================================
+# STAGE 4: SECURITY
+# =============================================================================
+# Security scanning: Trivy for container vulnerabilities, Semgrep for SAST.
+
+security:trivy-scan:
+  extends: .skip-on-deploy-only
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - echo "Scanning Docker images for vulnerabilities..."
+    - |
+      for service in api-gateway reconciliation-worker audit-service notification-service; do
+        echo "Scanning $service..."
+        trivy image --exit-code 0 --severity HIGH,CRITICAL --no-progress $REGISTRY_IMAGE/$service:$IMAGE_TAG || true
+      done
+  dependencies:
+    - build:api-gateway
+    - build:reconciliation-worker
+    - build:audit-service
+    - build:notification-service
+  allow_failure: true
+
+security:sast:
+  extends: .skip-on-deploy-only
+  stage: security
+  image: returntocorp/semgrep
+  script:
+    - echo "Running SAST security analysis..."
+    - semgrep --config=auto --json --output=sast-report.json . || true
+    - semgrep --config=auto --severity=ERROR . || true
+  artifacts:
+    paths:
+      - sast-report.json
+    expire_in: 1 week
+  allow_failure: true
+
+security:dependency-check:
+  extends: .skip-on-deploy-only
+  stage: security
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS org.owasp:dependency-check-maven:check -DskipTests
+  artifacts:
+    paths:
+      - "**/dependency-check-report.xml"
+    expire_in: 1 week
+  allow_failure: true

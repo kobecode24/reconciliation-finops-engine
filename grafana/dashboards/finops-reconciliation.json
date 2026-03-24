@@ -1,0 +1,210 @@
+{
+    "annotations": {
+        "list": []
+    },
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 1,
+    "links": [],
+    "panels": [
+        {
+            "title": "API Gateway — Request Rate (req/s)",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "sum(rate(http_server_requests_seconds_count{service=\"api-gateway\"}[5m])) by (uri, method)",
+                    "legendFormat": "{{method}} {{uri}}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "reqps"
+                }
+            }
+        },
+        {
+            "title": "API Gateway — P99 Latency (ms)",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 0
+            },
+            "targets": [
+                {
+                    "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{service=\"api-gateway\"}[5m])) by (le, uri))",
+                    "legendFormat": "P99 {{uri}}"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s"
+                }
+            }
+        },
+        {
+            "title": "Matching Engine — Records Processed",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 8
+            },
+            "targets": [
+                {
+                    "expr": "sum(reconciliation_matched_records_total{service=\"reconciliation-worker\"})",
+                    "legendFormat": "Matched"
+                }
+            ]
+        },
+        {
+            "title": "Matching Engine — Match Rate (%)",
+            "type": "gauge",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 6,
+                "y": 8
+            },
+            "targets": [
+                {
+                    "expr": "sum(reconciliation_matched_records_total) / sum(reconciliation_total_records_total) * 100",
+                    "legendFormat": "Match Rate"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percent",
+                    "min": 0,
+                    "max": 100,
+                    "thresholds": {
+                        "steps": [
+                            {
+                                "color": "red",
+                                "value": 0
+                            },
+                            {
+                                "color": "yellow",
+                                "value": 80
+                            },
+                            {
+                                "color": "green",
+                                "value": 95
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "title": "Temporal Workflow — Active Executions",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "temporal_workflow_active_count{namespace=\"default\", workflow_type=\"ReconciliationWorkflow\"}",
+                    "legendFormat": "Active Workflows"
+                }
+            ]
+        },
+        {
+            "title": "Temporal Workflow — Duration (P95)",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 12
+            },
+            "targets": [
+                {
+                    "expr": "histogram_quantile(0.95, sum(rate(temporal_workflow_endtoend_latency_bucket{workflow_type=\"ReconciliationWorkflow\"}[5m])) by (le))",
+                    "legendFormat": "P95 Workflow Duration"
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s"
+                }
+            }
+        },
+        {
+            "title": "Circuit Breaker — MinIO",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 20
+            },
+            "targets": [
+                {
+                    "expr": "resilience4j_circuitbreaker_state{name=\"minio\"}",
+                    "legendFormat": "{{state}}"
+                }
+            ]
+        },
+        {
+            "title": "Circuit Breaker — Temporal",
+            "type": "stat",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 6,
+                "y": 20
+            },
+            "targets": [
+                {
+                    "expr": "resilience4j_circuitbreaker_state{name=\"temporal\"}",
+                    "legendFormat": "{{state}}"
+                }
+            ]
+        },
+        {
+            "title": "Kafka Consumer Lag",
+            "type": "timeseries",
+            "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 20
+            },
+            "targets": [
+                {
+                    "expr": "sum(kafka_consumer_records_lag{group=\"finops-reconciliation\"}) by (topic)",
+                    "legendFormat": "{{topic}}"
+                }
+            ]
+        }
+    ],
+    "schemaVersion": 39,
+    "tags": [
+        "finops",
+        "reconciliation"
+    ],
+    "templating": {
+        "list": []
+    },
+    "time": {
+        "from": "now-1h",
+        "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "browser",
+    "title": "FinOps Reconciliation Engine",
+    "uid": "finops-reconciliation",
+    "version": 1
+}

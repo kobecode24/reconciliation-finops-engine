@@ -1,0 +1,30 @@
+# Cluster Autoscaler Priority Expander
+# Controls which node groups scale up first
+# Pattern from Excelo: SPOT first (cheapest), then On-Demand
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-autoscaler-priority-expander
+  namespace: kube-system
+data:
+  priorities: |-
+    # Higher number = Higher priority (tried first)
+
+    # Priority 50: SPOT instances (cheapest — reconciliation workers)
+    50:
+      - .*spot.*
+
+    # Priority 30: M5/M6i On-Demand (fixed performance — gateway, critical path)
+    30:
+      - .*m5.*
+      - .*m6i.*
+
+    # Priority 10: Burstable (last resort)
+    10:
+      - .*t3.*
+      - .*t4g.*
+
+    # Default
+    1:
+      - .*

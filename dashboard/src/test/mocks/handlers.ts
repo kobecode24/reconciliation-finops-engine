@@ -1,0 +1,96 @@
+/**
+ * MSW REST API Handlers
+ *
+ * Intercepts all HTTP requests at the network boundary.
+ * Matches every endpoint used by batchService.ts and auditService.ts.
+ *
+ * CRITICAL: Monetary values are STRINGS — matching backend
+ * Jackson @JsonFormat(shape = STRING) on BigDecimal fields.
+ */
+import { http, HttpResponse } from 'msw'
+import { mockBatches, mockBatchStats, mockTransactions } from './data/factories'
+
+export const restHandlers = [
+    // ── Batch Endpoints ──
+
+    // GET /api/v1/batches — list batches with optional status filter
+    http.get('/api/v1/batches', ({ request }) => {
+        const url = new URL(request.url)
+        const status = url.searchParams.get('status')
+        const filtered = status
+            ? mockBatches.filter((b) => b.status === status)
+            : mockBatches
+        return HttpResponse.json({
+            content: filtered,
+            totalElements: filtered.length,
+        })
+    }),
+
+    // GET /api/v1/batches/stats — dashboard KPI stats
+    http.get('/api/v1/batches/stats', () => HttpResponse.json(mockBatchStats)),
+
+    // GET /api/v1/batches/:id — single batch details
+    http.get('/api/v1/batches/:id', ({ params }) => {
+        const batch = mockBatches.find((b) => b.id === params.id)
+        if (!batch) return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json(batch)
+    }),
+
+    // POST /api/v1/batches/initiate — request presigned URL for upload
+    http.post('/api/v1/batches/initiate', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+            batchId: 'test-batch-123',
+            presignedUrl: 'https://mock-minio.local/bucket/file.csv?signature=abc',
+            objectKey: `uploads/${body.fileName}`,
+            expiresIn: 3600,
+        })
+    }),
+
+    // POST /api/v1/batches/:id/confirm — confirm upload
+    http.post('/api/v1/batches/:id/confirm', () =>
+        new HttpResponse(null, { status: 204 }),
+    ),
+
+    // PUT to presigned URL (MinIO/S3 mock) — direct file upload
+    http.put('https://mock-minio.local/*', () =>
+        new HttpResponse(null, { status: 200 }),
+    ),
+
+    // GET /api/v1/batches/:id/transactions — reconciliation data
+    http.get('/api/v1/batches/:id/transactions', () =>
+        HttpResponse.json({
+            content: mockTransactions,
+            totalElements: mockTransactions.length,
+        }),
+    ),
+
+    // ── Audit Endpoints ──
+
+    // GET /api/v1/audit — audit log entries
+    http.get('/api/v1/audit', () =>
+        HttpResponse.json({
+            content: [
+                {
+                    id: 'audit-001',
+                    action: 'BATCH_CREATED',
+                    entityType: 'BATCH',
+                    entityId: 'batch-001',
+                    userId: 'john.doe',
+                    timestamp: '2026-03-01T10:00:00Z',
+                    details: 'Created batch invoices-2026-Q1.csv',
+                },
+                {
+                    id: 'audit-002',
+                    action: 'RECONCILIATION_COMPLETED',
+                    entityType: 'BATCH',
+                    entityId: 'batch-001',
+                    userId: 'system',
+                    timestamp: '2026-03-01T10:05:00Z',
+                    details: 'Reconciliation completed: 9850 matched, 150 discrepancies',
+                },
+            ],
+            totalElements: 2,
+        }),
+    ),
+]

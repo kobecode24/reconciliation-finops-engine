@@ -1,0 +1,28 @@
+# =============================================================================
+# STAGE 1: VALIDATE
+# =============================================================================
+# Lint and validate Dockerfiles early to catch issues before expensive builds.
+
+validate:dockerfiles:
+  extends: .skip-on-deploy-only
+  stage: validate
+  image: hadolint/hadolint:latest-debian
+  script:
+    - echo "Linting Dockerfiles for all services..."
+    - |
+      for dockerfile in $(find . -name "Dockerfile" -not -path "*/.m2/*" -not -path "*/target/*"); do
+        echo "Checking $dockerfile"
+        hadolint $dockerfile || true
+      done
+  allow_failure: true
+
+validate:yaml:
+  extends: .skip-on-deploy-only
+  stage: validate
+  image: python:3.12-alpine
+  script:
+    - pip install yamllint
+    - echo "Validating Kubernetes manifests..."
+    - yamllint -d relaxed k8s/ || true
+    - yamllint -d relaxed .gitlab/ || true
+  allow_failure: true

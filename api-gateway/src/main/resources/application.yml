@@ -1,0 +1,86 @@
+# ═══════════════════════════════════════════════════════════════
+#  API Gateway — Configuration (WebFlux / Netty)
+# ═══════════════════════════════════════════════════════════════
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  # ── WebSocket Proxying (Real Engineering Pivot) ──────────────
+  cloud:
+    gateway:
+      httpclient:
+        websocket:
+          max-frame-payload-length: 5242880 # 5MB
+      routes:
+        - id: websocket_route
+          uri: ${NOTIFICATION_WS_URL:http://localhost:8082}
+          predicates:
+            - Path=/ws/**
+
+  # ── WebFlux Codec Limits (replaces servlet.multipart) ───────
+  http:
+    codecs:
+      max-in-memory-size: 256KB # Only for non-streaming parts (headers, JSON)
+
+  # ── Security (OAuth2 Resource Server) ───────────────────────
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/finops}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/finops/protocol/openid-connect/certs}
+
+  # ── Kafka Producer ──────────────────────────────────────────
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+
+# ── MinIO (S3-compatible, accessed via AWS SDK v2) ────────────
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ROOT_USER:finops_minio}
+  secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
+  bucket: ${MINIO_BUCKET:finops-batches}
+
+# ── Downstream Services ──────────────────────────────────────
+services:
+  worker:
+    base-url: ${WORKER_BASE_URL:http://localhost:8081}
+  audit:
+    base-url: ${AUDIT_BASE_URL:http://localhost:8083}
+
+# ── Actuator ──────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info,metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+# ── Logging ───────────────────────────────────────────────────
+logging:
+  level:
+    com.finops: DEBUG
+    org.springframework.security: INFO
+    org.apache.kafka: WARN
+    software.amazon.awssdk: INFO

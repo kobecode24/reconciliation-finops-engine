@@ -1,0 +1,230 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "title": "Active Connections",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "hikaricp_connections_active{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Active",
+          "refId": "A"
+        },
+        {
+          "expr": "hikaricp_connections_max{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Max Pool",
+          "refId": "B"
+        },
+        {
+          "expr": "hikaricp_connections_idle{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Idle",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 7 },
+              { "color": "red", "value": 9 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Pending Connection Requests",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "targets": [
+        {
+          "expr": "hikaricp_connections_pending{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Pending Threads",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 3 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Connection Acquisition Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(hikaricp_connections_acquire_seconds_sum{pool=\"finops-worker-pool\"}[5m]) / rate(hikaricp_connections_acquire_seconds_count{pool=\"finops-worker-pool\"}[5m])",
+          "legendFormat": "Avg Acquisition (s)",
+          "refId": "A"
+        },
+        {
+          "expr": "hikaricp_connections_acquire_seconds_max{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Max Acquisition (s)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.1 },
+              { "color": "red", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Connection Timeouts (Cumulative)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "hikaricp_connections_timeout_total{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Timeouts",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Connection Creation Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 6, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(hikaricp_connections_creation_seconds_sum{pool=\"finops-worker-pool\"}[5m]) / rate(hikaricp_connections_creation_seconds_count{pool=\"finops-worker-pool\"}[5m])",
+          "legendFormat": "Avg Creation Time (s)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      }
+    },
+    {
+      "title": "Connection Usage Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(hikaricp_connections_usage_seconds_sum{pool=\"finops-worker-pool\"}[5m]) / rate(hikaricp_connections_usage_seconds_count{pool=\"finops-worker-pool\"}[5m])",
+          "legendFormat": "Avg Usage Time (s)",
+          "refId": "A"
+        },
+        {
+          "expr": "hikaricp_connections_usage_seconds_max{pool=\"finops-worker-pool\"}",
+          "legendFormat": "Max Usage Time (s)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 30 },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Pool Utilization %",
+      "type": "gauge",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "expr": "hikaricp_connections_active{pool=\"finops-worker-pool\"} / hikaricp_connections_max{pool=\"finops-worker-pool\"} * 100",
+          "legendFormat": "Utilization",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 60 },
+              { "color": "red", "value": 80 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Dead Letter Queue Events",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 9, "x": 6, "y": 16 },
+      "targets": [
+        {
+          "expr": "rate(finops_dlq_received_total[5m])",
+          "legendFormat": "DLQ Rate ({{ topic }})",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.01 }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["hikaricp", "finops", "database"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "FinOps — HikariCP Connection Pool",
+  "uid": "finops-hikaricp",
+  "version": 1
+}

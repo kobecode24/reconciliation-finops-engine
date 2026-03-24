@@ -1,0 +1,165 @@
+{
+  "id": "finops",
+  "realm": "finops",
+  "enabled": true,
+  "displayName": "FinOps Reconciliation Engine",
+  "displayNameHtml": "<b>FinOps</b> Reconciliation Engine",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "failureFactor": 5,
+  "accessTokenLifespan": 3600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "finops-analyst",
+        "description": "Can upload batches, view batch status, trigger reconciliation",
+        "composite": false
+      },
+      {
+        "name": "finops-admin",
+        "description": "Full access: upload, view, manage users, view audit logs, system config",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "finops-analyst",
+            "finops-auditor"
+          ]
+        }
+      },
+      {
+        "name": "finops-auditor",
+        "description": "Read-only access to audit logs, batch results, reconciliation reports",
+        "composite": false
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "finops-api",
+      "name": "FinOps API Gateway",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "basic",
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "finops-dashboard",
+      "name": "FinOps React Dashboard",
+      "enabled": true,
+      "publicClient": true,
+      "bearerOnly": false,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:5173/*",
+        "https://dashboard.finops.example.com/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "https://dashboard.finops.example.com"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "openid",
+        "profile",
+        "email",
+        "roles"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "analyst",
+      "email": "analyst@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "analyst123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-analyst"
+      ]
+    },
+    {
+      "username": "admin",
+      "email": "admin@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-admin"
+      ]
+    },
+    {
+      "username": "auditor",
+      "email": "auditor@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Auditor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "auditor123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-auditor"
+      ]
+    }
+  ]
+}

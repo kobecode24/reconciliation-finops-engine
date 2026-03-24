@@ -1,0 +1,274 @@
+package com.finops.worker.controller;
+
+import com.finops.worker.domain.entity.Transaction;
+import com.finops.worker.domain.enums.MatchStatus;
+import com.finops.worker.domain.repository.TransactionRepository;
+import com.finops.worker.workflow.ReconciliationWorkflow;
+import io.temporal.client.WorkflowClient;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * HITL Review Controller — SOX 404 Compliance.
+ *
+ * <p>Provides endpoints for human analysts to review and approve/reject
+ * AI-suggested transaction matches. Each approval/rejection sends a Temporal
+ * signal to the waiting workflow via {@code workflowClient}.
+ *
+ * <p><strong>Segregation of Duties (SoD):</strong> In production, the uploader
+ * must NOT be the reviewer. This will be enforced via Keycloak roles in Phase 6.3.
+ * For now, reviewer identity is captured in the request body.
+ *
+ * <p><strong>Audit trail:</strong> Every decision writes an immutable OutboxEvent
+ * with type=REVIEW_DECISION for downstream audit logging.
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/v1/review")
+@RequiredArgsConstructor
+public class TransactionReviewController {
+
+    private final TransactionRepository transactionRepository;
+    private final WorkflowClient workflowClient;
+
+    // ── GET Endpoints ────────────────────────────────────────────
+
+    /**
+     * Paginated list of AI_SUGGESTED transactions awaiting review.
+     * Uses the partial index {@code idx_transactions_ai_review} for efficient lookup.
+     *
+     * @param page page number (0-indexed)
+     * @param size page size (default 20, max 100)
+     * @return paginated review items
+     */
+    @GetMapping("/pending")
+    public Page<ReviewItemResponse> getPendingReviews(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        size = Math.min(size, 100);
+        PageRequest pageRequest = PageRequest.of(page, size,
+                Sort.by("matchConfidence").ascending()); // lowest confidence first = most suspicious
+        return transactionRepository
+                .findByMatchStatus(MatchStatus.AI_SUGGESTED, pageRequest)
+                .map(ReviewItemResponse::from);
+    }
+
+    /**
+     * Single transaction detail for review.
+     */
+    @GetMapping("/{txId}")
+    public ResponseEntity<ReviewItemResponse> getTransaction(@PathVariable UUID txId) {
+        return transactionRepository.findById(txId)
+                .map(tx -> ResponseEntity.ok(ReviewItemResponse.from(tx)))
+                .orElseGet(() -> {
+                    log.warn("Transaction not found for review: txId={}", txId);
+                    return ResponseEntity.notFound().build();
+                });
+    }
+
+    /**
+     * Count of pending AI_SUGGESTED reviews — used for dashboard badge.
+     */
+    @GetMapping("/count")
+    public long getPendingCount() {
+        return transactionRepository.countByMatchStatus(MatchStatus.AI_SUGGESTED);
+    }
+
+    // ── POST Endpoints ───────────────────────────────────────────
+
+    /**
+     * Approve an AI-suggested match.
+     * Sends a Temporal signal to the waiting workflow to decrement the pending counter.
+     *
+     * @param txId    transaction UUID
+     * @param request review decision body
+     * @return 200 OK with updated transaction
+     */
+    @PostMapping("/{txId}/approve")
+    public ResponseEntity<ReviewItemResponse> approve(
+            @PathVariable UUID txId,
+            @RequestBody ReviewDecisionRequest request) {
+        return processReview(txId, "APPROVED", request);
+    }
+
+    /**
+     * Reject an AI-suggested match.
+     * Sends a Temporal signal to the waiting workflow to decrement the pending counter.
+     *
+     * @param txId    transaction UUID
+     * @param request review decision body (rationale is mandatory for rejections)
+     * @return 200 OK with updated transaction
+     */
+    @PostMapping("/{txId}/reject")
+    public ResponseEntity<ReviewItemResponse> reject(
+            @PathVariable UUID txId,
+            @RequestBody ReviewDecisionRequest request) {
+        if (request.rationale() == null || request.rationale().isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+        return processReview(txId, "REJECTED", request);
+    }
+
+    /**
+     * Bulk approve all AI_SUGGESTED transactions above a confidence threshold.
+     * SOX-compliant: the human analyst still explicitly sets the threshold and confirms.
+     *
+     * @param request threshold and rationale
+     * @return count of approved transactions
+     */
+    @PostMapping("/bulk-approve")
+    public ResponseEntity<BulkApproveResponse> bulkApprove(@RequestBody BulkApproveRequest request) {
+        if (request.minConfidencePercent() < 0 || request.minConfidencePercent() > 100) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Page<Transaction> pending = transactionRepository.findByMatchStatus(
+                MatchStatus.AI_SUGGESTED, PageRequest.of(0, 1000));
+
+        List<Transaction> eligibleTxs = pending.getContent().stream()
+                .filter(tx -> tx.getMatchConfidence() != null
+                        && tx.getMatchConfidence().doubleValue() >= request.minConfidencePercent())
+                .toList();
+
+        int approved = 0;
+        String bulkRationale = String.format(
+                "Bulk approved: confidence ≥ %.0f%% (batch of %d transactions). Rationale: %s",
+                request.minConfidencePercent(), eligibleTxs.size(),
+                request.rationale() != null ? request.rationale() : "High confidence AI match");
+
+        for (Transaction tx : eligibleTxs) {
+            try {
+                sendTemporalSignal(tx, "APPROVED", bulkRationale);
+                approved++;
+            } catch (Exception e) {
+                log.warn("Failed to send bulk approve signal for tx={}: {}", tx.getId(), e.getMessage());
+            }
+        }
+
+        return ResponseEntity.ok(new BulkApproveResponse(approved, eligibleTxs.size()));
+    }
+
+    // ── Private Helper ───────────────────────────────────────────
+
+    private ResponseEntity<ReviewItemResponse> processReview(
+            UUID txId, String decision, ReviewDecisionRequest request) {
+
+        return transactionRepository.findById(txId)
+                .map(tx -> {
+                    if (tx.getMatchStatus() != MatchStatus.AI_SUGGESTED) {
+                        log.warn("Transaction {} is not AI_SUGGESTED (status={}), cannot review",
+                                txId, tx.getMatchStatus());
+                        return ResponseEntity.badRequest().<ReviewItemResponse>build();
+                    }
+
+                    sendTemporalSignal(tx, decision, request.rationale());
+
+                    // Refresh from DB after signal processing
+                    Transaction updated = transactionRepository.findById(txId).orElse(tx);
+                    return ResponseEntity.ok(ReviewItemResponse.from(updated));
+                })
+                .orElseGet(() -> {
+                    log.warn("Transaction not found for review: txId={}", txId);
+                    return ResponseEntity.notFound().build();
+                });
+    }
+
+    /**
+     * Send a Temporal signal to the workflow that owns this transaction's batch.
+     * The workflow's reviewDecision() signal handler will persist the decision
+     * and decrement the pending review counter.
+     */
+    private void sendTemporalSignal(Transaction tx, String decision, String rationale) {
+        String workflowId = "reconciliation-" + tx.getBatch().getId().toString();
+
+        try {
+            ReconciliationWorkflow workflow = workflowClient.newWorkflowStub(
+                    ReconciliationWorkflow.class, workflowId);
+            workflow.reviewDecision(tx.getId().toString(), decision, rationale);
+
+            log.info("Temporal signal sent: workflowId={}, txId={}, decision={}",
+                    workflowId, tx.getId(), decision);
+        } catch (Exception e) {
+            log.error("Failed to send Temporal signal: workflowId={}, txId={}, error={}",
+                    workflowId, tx.getId(), e.getMessage());
+            throw new RuntimeException("Failed to send review signal to workflow: " + e.getMessage(), e);
+        }
+    }
+
+    // ── DTOs ─────────────────────────────────────────────────────
+
+    /**
+     * Review item response — projected from Transaction entity.
+     */
+    public record ReviewItemResponse(
+            UUID id,
+            String transactionRef,
+            String amount,
+            String currency,
+            String transactionDate,
+            String counterparty,
+            String description,
+            String matchStatus,
+            String matchConfidence,
+            String aiReasoning,
+            String aiModel,
+            String approvedAt,
+            String approvedBy,
+            String reviewRationale,
+            String batchId,
+            String createdAt
+    ) {
+        public static ReviewItemResponse from(Transaction tx) {
+            return new ReviewItemResponse(
+                    tx.getId(),
+                    tx.getTransactionRef(),
+                    tx.getAmount() != null ? tx.getAmount().toPlainString() : null,
+                    tx.getCurrency(),
+                    tx.getTransactionDate() != null ? tx.getTransactionDate().toString() : null,
+                    tx.getCounterparty(),
+                    tx.getDescription(),
+                    tx.getMatchStatus() != null ? tx.getMatchStatus().name() : null,
+                    tx.getMatchConfidence() != null ? tx.getMatchConfidence().toPlainString() : null,
+                    tx.getAiReasoning(),
+                    tx.getAiModel(),
+                    tx.getApprovedAt() != null ? tx.getApprovedAt().toString() : null,
+                    tx.getApprovedBy(),
+                    tx.getReviewRationale(),
+                    tx.getBatch() != null ? tx.getBatch().getId().toString() : null,
+                    tx.getCreatedAt() != null ? tx.getCreatedAt().toString() : null
+            );
+        }
+    }
+
+    /**
+     * Request body for approve/reject actions.
+     */
+    public record ReviewDecisionRequest(
+            String rationale,
+            String reviewerId
+    ) {}
+
+    /**
+     * Request body for bulk approval.
+     */
+    public record BulkApproveRequest(
+            double minConfidencePercent,
+            String rationale
+    ) {}
+
+    /**
+     * Response for bulk approval.
+     */
+    public record BulkApproveResponse(
+            int approvedCount,
+            int eligibleCount
+    ) {}
+}

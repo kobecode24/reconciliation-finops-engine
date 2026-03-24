@@ -1,0 +1,54 @@
+# ═══════════════════════════════════════════════════════════════
+#  OpenTelemetry Collector — Configuration
+# ═══════════════════════════════════════════════════════════════
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    limit_mib: 450           # was: 400 — increased for 512MB container budget
+    check_interval: 5s
+    spike_limit_mib: 100     # Allow 100MiB bursts before throttling
+
+  resource:
+    attributes:
+      - key: cluster
+        value: finops-engine
+        action: upsert
+      - key: environment
+        value: development
+        action: upsert
+
+  batch:
+    send_batch_size: 2048    # was: 1000 — larger batches for throughput
+    timeout: 10s
+    send_batch_max_size: 4096  # Hard cap per batch
+
+exporters:
+  otlp:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp, debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [prometheus]

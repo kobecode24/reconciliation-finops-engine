@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>MSG-2025-0320-001</MsgId>
+      <CreDtTm>2025-03-20T14:30:00.000Z</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>STMT-001</Id>
+      <CreDtTm>2025-03-20T14:30:00.000Z</CreDtTm>
+      <Acct>
+        <Id>
+          <IBAN>DE89370400440532013000</IBAN>
+        </Id>
+      </Acct>
+      <Ntry>
+        <Amt Ccy="EUR">50000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <ValDt><Dt>2025-03-20</Dt></ValDt>
+        <BookgDt><Dt>2025-03-20</Dt></BookgDt>
+        <NtryRef>NTRY-001</NtryRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>E2E-INV-2025-001</EndToEndId>
+            </Refs>
+            <RmtInf>
+              <Ustrd>Invoice INV-2025-001 payment from ACME Corp</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">12500.50</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <ValDt><Dt>2025-03-20</Dt></ValDt>
+        <BookgDt><Dt>2025-03-20</Dt></BookgDt>
+        <NtryRef>NTRY-002</NtryRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>E2E-FRT-2025-002</EndToEndId>
+            </Refs>
+            <RmtInf>
+              <Ustrd>Freight charges March 2025</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">750.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <ValDt><Dt>2025-03-21</Dt></ValDt>
+        <BookgDt><Dt>2025-03-21</Dt></BookgDt>
+        <NtryRef>NTRY-003</NtryRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>E2E-LIC-2025-003</EndToEndId>
+            </Refs>
+            <RmtInf>
+              <Ustrd>Software license renewal Q1 2025</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

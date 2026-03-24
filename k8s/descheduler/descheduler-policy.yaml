@@ -1,0 +1,49 @@
+# Descheduler Policy — Corrects node imbalance
+# Evicts pods from overutilized nodes to trigger rescheduling
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: descheduler-policy
+  namespace: kube-system
+data:
+  policy.yaml: |
+    apiVersion: "descheduler/v1alpha2"
+    kind: "DeschedulerPolicy"
+    profiles:
+      - name: FinOpsRebalance
+        pluginConfig:
+          # Strategy 1: Rebalance underutilized nodes
+          - name: LowNodeUtilization
+            args:
+              thresholds:
+                cpu: 20
+                memory: 20
+                pods: 20
+              targetThresholds:
+                cpu: 50
+                memory: 50
+                pods: 50
+              numberOfNodes: 0
+
+          # Strategy 2: Fix pods on wrong nodes (after affinity changes)
+          - name: RemovePodsViolatingNodeAffinity
+            args:
+              nodeAffinityType:
+                - requiredDuringSchedulingIgnoredDuringExecution
+
+          # Strategy 3: Enforce topology spread
+          - name: RemovePodsViolatingTopologySpreadConstraint
+            args:
+              constraints:
+                - DoNotSchedule
+                - ScheduleAnyway
+
+        plugins:
+          balance:
+            enabled:
+              - LowNodeUtilization
+              - RemovePodsViolatingTopologySpreadConstraint
+          deschedule:
+            enabled:
+              - RemovePodsViolatingNodeAffinity

@@ -1,0 +1,65 @@
+FROM python:3.12-slim-bookworm
+
+# 2026 SOTA: Injecting Astral's 'uv' Rust binary for 100x faster networking
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONFAULTHANDLER=1 \
+    PIP_NO_CACHE_DIR=off \
+    PIP_DISABLE_PIP_VERSION_CHECK=on \
+    PIP_DEFAULT_TIMEOUT=1000 \
+    UV_HTTP_TIMEOUT=1000
+
+# Force IPv4 to bypass Docker Desktop IPv6 Debian mirror throttling
+RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
+
+# Install system dependencies required for tesseract, psycopg, and headless selenium
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr \
+    libtesseract-dev \
+    chromium \
+    chromium-driver \
+    build-essential \
+    libpq-dev \
+    gcc \
+    curl \
+    php-cli \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Phase 6A: Inject Third-Party Golang Binary (moov-io/ach)
+# Fix: Moov-io shifted to GoReleaser `.tar.gz` archives. We must extract the archive dynamically.
+RUN LATEST_URL=$(curl -s https://api.github.com/repos/moov-io/ach/releases/latest | \
+    grep "browser_download_url" | \
+    grep "linux_amd64.tar.gz" | \
+    cut -d '"' -f 4 | head -n 1) \
+    && if [ -z "$LATEST_URL" ]; then echo "CRITICAL: GitHub API did not surface a tar.gz binary. Check patterns." && exit 1; fi \
+    && echo "Downloading: $LATEST_URL" \
+    && mkdir -p /tmp/ach-ext \
+    && curl -sfL "$LATEST_URL" -o ach.tar.gz \
+    && tar -xzf ach.tar.gz -C /tmp/ach-ext \
+    && find /tmp/ach-ext -type f \( -name "ach" -o -name "achcli" \) -exec mv {} /usr/local/bin/achcli \; \
+    && chmod +x /usr/local/bin/achcli \
+    && rm -rf /tmp/ach-ext ach.tar.gz
+
+# Phase 6A: Vendor Third-Party PHP Zengin Generator
+RUN curl -sfL https://github.com/devture/zengin-generator/archive/refs/heads/master.zip -o /opt/zengin.zip \
+    && unzip /opt/zengin.zip -d /opt/ \
+    && mv /opt/zengin-generator-master /opt/zengin-generator \
+    && rm /opt/zengin.zip
+
+WORKDIR /app
+
+# Copy dependency matrix
+# Copy dependency matrix
+COPY requirements.txt .
+# Execute Rust-based uv compilation with advanced BuildKit persistent wheel caching
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --system -r requirements.txt
+
+# Copy application files
+COPY . .
+
+# Air-Gapped Cold Start & DB Migration Boot Command
+CMD ["bash", "-c", "python src/infrastructure/hf_prefetch.py && alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 4"]

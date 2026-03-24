@@ -1,0 +1,49 @@
+# Kyverno Policy: Block pods without resource requests
+# Prevents Ghost Load (BestEffort pods invisible to scheduler)
+# Pattern from Excelo production
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-requests
+  annotations:
+    policies.kyverno.io/title: Require Resource Requests
+    policies.kyverno.io/category: Resource Management
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Pods without resource requests are invisible to the Kubernetes scheduler,
+      causing node imbalance and "Ghost Load". This policy blocks deployments
+      without explicit CPU and memory requests.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-cpu-memory-requests
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kyverno
+                - finops-monitoring
+      validate:
+        message: >-
+          Resource requests are required for HPA and scheduler accuracy.
+          Pod {{request.object.metadata.name}} in namespace {{request.object.metadata.namespace}}
+          is missing CPU or memory requests. Please add:
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    cpu: "?*"
+                    memory: "?*"

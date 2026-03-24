@@ -1,0 +1,32 @@
+# =============================================================================
+# STAGE 5: PUSH
+# =============================================================================
+# Promotes SHA-tagged images to 'latest' after security scans pass.
+
+push:api-gateway:
+  extends: .push_template
+  variables:
+    SERVICE_NAME: api-gateway
+  dependencies:
+    - build:api-gateway
+
+push:reconciliation-worker:
+  extends: .push_template
+  variables:
+    SERVICE_NAME: reconciliation-worker
+  dependencies:
+    - build:reconciliation-worker
+
+push:audit-service:
+  extends: .push_template
+  variables:
+    SERVICE_NAME: audit-service
+  dependencies:
+    - build:audit-service
+
+push:notification-service:
+  extends: .push_template
+  variables:
+    SERVICE_NAME: notification-service
+  dependencies:
+    - build:notification-service

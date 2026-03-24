@@ -1,0 +1,84 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: finops
+
+resources:
+  - ../../base
+
+# Local development: minimal resources, single replicas
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api-gateway
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: api-gateway
+                resources:
+                  requests:
+                    memory: 256Mi
+                    cpu: 200m
+                  limits:
+                    memory: 512Mi
+                    cpu: 400m
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: reconciliation-worker
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: reconciliation-worker
+                resources:
+                  requests:
+                    memory: 384Mi
+                    cpu: 250m
+                  limits:
+                    memory: 768Mi
+                    cpu: 500m
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: audit-service
+      spec:
+        replicas: 1
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: notification-service
+      spec:
+        replicas: 1
+
+configMapGenerator:
+  - name: global-config
+    literals:
+      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/finops
+      - TEMPORAL_SERVICE_ADDRESS=temporal:7233
+      - MINIO_ENDPOINT=http://minio:9000
+      - KEYCLOAK_ISSUER_URI=http://keycloak:8443/realms/finops
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+
+images:
+  - name: finops/api-gateway
+    newTag: local
+    newName: finops/api-gateway
+  - name: finops/reconciliation-worker
+    newTag: local
+    newName: finops/reconciliation-worker
+  - name: finops/audit-service
+    newTag: local
+    newName: finops/audit-service
+  - name: finops/notification-service
+    newTag: local
+    newName: finops/notification-service

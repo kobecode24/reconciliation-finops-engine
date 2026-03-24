@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway-pdb
+  namespace: finops
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: reconciliation-worker-pdb
+  namespace: finops
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: reconciliation-worker
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: audit-service-pdb
+  namespace: finops
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: audit-service

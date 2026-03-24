@@ -1,0 +1,185 @@
+# ============================================================
+# Distributed FinOps Reconciliation Engine — .gitignore
+# Covers: Java, Maven, Gradle, Spring Boot, IntelliJ IDEA,
+#         Docker, Terraform, Node.js/React, Env files
+# ============================================================
+
+# ──────────────────────────────────────────────
+# Java
+# ──────────────────────────────────────────────
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# ──────────────────────────────────────────────
+# Maven
+# ──────────────────────────────────────────────
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# ──────────────────────────────────────────────
+# Gradle
+# ──────────────────────────────────────────────
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# ──────────────────────────────────────────────
+# Spring Boot
+# ──────────────────────────────────────────────
+*.pid
+spring-shell.log
+application-local.properties
+application-local.yml
+application-secret.properties
+application-secret.yml
+
+# ──────────────────────────────────────────────
+# IntelliJ IDEA
+# ──────────────────────────────────────────────
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+.obsidian/
+# ──────────────────────────────────────────────
+# Eclipse
+# ──────────────────────────────────────────────
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+# ──────────────────────────────────────────────
+# VS Code
+# ──────────────────────────────────────────────
+.vscode/
+
+# ──────────────────────────────────────────────
+# Node.js / React (Frontend)
+# ──────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.npm
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+dist/
+.next/
+out/react/
+
+# ──────────────────────────────────────────────
+# Docker
+# ──────────────────────────────────────────────
+.docker/
+docker-compose.override.yml
+
+# ──────────────────────────────────────────────
+# Terraform
+# ──────────────────────────────────────────────
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+.terraform.lock.hcl
+
+# ──────────────────────────────────────────────
+# Kubernetes / Helm
+# ──────────────────────────────────────────────
+*.kubeconfig
+secrets/
+*-secret.yaml
+*-secret.yml
+
+# ──────────────────────────────────────────────
+# Environment & Secrets
+# ──────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+*.jks
+*.keystore
+*.truststore
+vault-token
+keycloak-admin-password
+service-account.json
+
+# ──────────────────────────────────────────────
+# Logs & Runtime
+# ──────────────────────────────────────────────
+logs/
+*.log
+log/
+*.log.*
+
+# ──────────────────────────────────────────────
+# OS
+# ──────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ──────────────────────────────────────────────
+# Test Reports & Coverage
+# ──────────────────────────────────────────────
+**/test-results/
+**/surefire-reports/
+**/failsafe-reports/
+coverage/
+.nyc_output/
+jacoco.exec
+*.exec
+rapportlogsbulk.txt
+*.csv
+synthetic-ledger.csv
+Untitledlogs-1.txt

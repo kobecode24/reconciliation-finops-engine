@@ -1,0 +1,48 @@
+# ═══════════════════════════════════════════════════════════════
+#  API Gateway — Production Profile
+#  Activated via: --spring.profiles.active=prod
+# ═══════════════════════════════════════════════════════════════
+
+spring:
+  codec:
+    max-in-memory-size: 256KB # Restrict non-streaming buffer (headers, JSON only)
+
+  # ── Security ──────────────────────────────────────────────────
+  # Production Keycloak issuer — override via K8s ConfigMap / env var
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI} # No default — must be set in production
+
+  # ── Kafka Producer ────────────────────────────────────────────
+  kafka:
+    producer:
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+
+# ── Logging (less verbose in production) ──────────────────────
+logging:
+  level:
+    com.finops: INFO
+    org.springframework.security: WARN
+    org.apache.kafka: WARN
+    software.amazon.awssdk: WARN
+
+# ── Actuator (restrict exposure in production) ────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      show-details: when_authorized # Don't leak internals to unauthenticated users
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 0.1 # 10% sampling in production (reduce OTel overhead)

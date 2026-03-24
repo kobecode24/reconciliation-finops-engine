@@ -1,0 +1,20 @@
+# Test profile overrides for deterministic AI inference
+# Activated by @ActiveProfiles("test") or spring.profiles.active=test
+spring:
+  ai:
+    ollama:
+      chat:
+        options:
+          temperature: 0.7    # Qwen3 official non-thinking distribution (matches production default)
+
+  # HikariCP test overrides — prevent stale connection warnings during AI inference
+  # Root cause: AI inference takes ~35s, Testcontainers PostgreSQL drops idle sockets
+  # Production config (application.yml) remains unchanged
+  datasource:
+    hikari:
+      maximum-pool-size: 2     # Tests need only 1-2 connections (production: 10)
+      minimum-idle: 1          # 1 idle connection sufficient for test workloads
+      max-lifetime: 120000     # 120s — generous lifetime, pool is tiny so fewer rotations
+      idle-timeout: 30000      # 30s — evict the 1 spare connection quickly
+      keepalive-time: 30000    # 30s — TCP keepalive prevents server-side close during AI inference
+      connection-test-query: SELECT 1  # Validate before use — catches stale connections silently

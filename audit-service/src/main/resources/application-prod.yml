@@ -1,0 +1,21 @@
+# ═══════════════════════════════════════════════════════════════
+#  Audit Service — Production Profile
+#  CRITICAL: Liquibase disabled — migrations run via K8s Init Container
+# ═══════════════════════════════════════════════════════════════
+
+spring:
+  liquibase:
+    enabled: false # Directive 4: Decouple migrations from app startup
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  datasource:
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 5
+
+logging:
+  level:
+    com.finops: INFO

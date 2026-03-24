@@ -1,0 +1,48 @@
+# =============================================================================
+# GLOBAL VARIABLES AND CACHE CONFIGURATION
+# =============================================================================
+# All global variables and cache configuration.
+# Included first to make variables available to all jobs.
+
+variables:
+  # Deploy-Only Mode Detection (use [deploy-only] in commit message)
+  DEPLOY_ONLY: "false"
+
+  # Docker Configuration
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+
+  # GitLab Container Registry
+  REGISTRY: $CI_REGISTRY
+  REGISTRY_IMAGE: $CI_REGISTRY_IMAGE
+
+  # Maven Configuration (CRITICAL FOR CACHING)
+  MAVEN_OPTS: >-
+    -Dhttps.protocols=TLSv1.2
+    -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+    -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=WARN
+    -Dorg.slf4j.simpleLogger.showDateTime=true
+    -Djava.awt.headless=true
+  MAVEN_CLI_OPTS: >-
+    --batch-mode
+    --errors
+    --fail-at-end
+    --show-version
+    -DinstallAtEnd=true
+    -DdeployAtEnd=true
+
+  # Image Versioning
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  LATEST_TAG: latest
+
+  # FinOps Namespace
+  K8S_NAMESPACE: finops
+
+# Global Cache Configuration
+cache:
+  key:
+    files:
+      - pom.xml
+  paths:
+    - .m2/repository/
+  policy: pull-push

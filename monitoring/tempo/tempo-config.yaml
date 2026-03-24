@@ -1,0 +1,30 @@
+# ═══════════════════════════════════════════════════════════════
+#  Grafana Tempo — Configuration
+# ═══════════════════════════════════════════════════════════════
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/traces
+
+metrics_generator:
+  registry:
+    external_labels:
+      source: tempo
+      cluster: finops-engine
+  storage:
+    path: /var/tempo/generator/wal
+  processor:
+    span_metrics:
+      dimensions: ["service.name", "http.method", "http.status_code"]
