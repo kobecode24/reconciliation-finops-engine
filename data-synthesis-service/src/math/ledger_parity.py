@@ -1,9 +1,10 @@
 import logging
 from typing import List, Dict
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
-def evaluate_ledger_parity(transactions: List[Dict], opening_balance: float = 0.0) -> Dict:
+def evaluate_ledger_parity(transactions: List[Dict], opening_balance: str = "0.00") -> Dict:
     """
     Module G: Demographic Injection & Subtotal Constraints.
     Architectural Pillar: Absolute Mathematical Truth.
@@ -11,22 +12,25 @@ def evaluate_ledger_parity(transactions: List[Dict], opening_balance: float = 0.
     """
     logger.debug("Calculating strict ledger parity algorithms...")
     
-    total_credits = 0.0
-    total_debits = 0.0
+    total_credits = Decimal("0.00")
+    total_debits = Decimal("0.00")
     
     for tx in transactions:
-        amt = float(tx.get('Amount', 0.0))
+        # 2025 Best Practice: Strict String->Decimal instantiation to prevent IEEE 754 base-2 translation corruption
+        amt = Decimal(str(tx.get('Amount', '0.00')))
+        
+        # Assumption: In our architecture, the offline array generated quantities represent Debits natively
         if amt >= 0:
-            total_credits += amt
+            total_debits += amt
         else:
-            total_debits += abs(amt)
+            total_credits += abs(amt)
             
-    closing_balance = opening_balance + total_credits - total_debits
+    closing_balance = Decimal(opening_balance) + total_credits - total_debits
     
     return {
-        "opening_balance": opening_balance,
-        "sum_credits": total_credits,
-        "sum_debits": total_debits,
-        "closing_balance": round(closing_balance, 2),
+        "opening_balance": str(opening_balance),
+        "sum_credits": str(total_credits),
+        "sum_debits": str(total_debits),
+        "closing_balance": str(closing_balance),
         "parity_valid": True
     }

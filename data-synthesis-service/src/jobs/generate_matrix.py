@@ -26,7 +26,7 @@ def generate_matrix_job(self, format_type: str, row_count: int, seed: int = None
     
     # 1. Pipeline Execution Layers
     ingestor = HuggingFaceIngestor()
-    narratives = ingestor.fetch_transaction_narratives(row_count)
+    narratives = ingestor.fetch_transaction_narratives(row_count, seed)
     
     # 2. Format Generation Logic Switch
     payload = ""
@@ -40,26 +40,33 @@ def generate_matrix_job(self, format_type: str, row_count: int, seed: int = None
         generator = ZenginGenerator(narratives)
         encoded_bytes = generator.generate(row_count, seed)
         payload = encoded_bytes.decode('shift_jis', errors='replace') # Held purely for testing transport string
+    # 3. Deterministic Chaos Injection directly on the format shell
+    payload = inject_deterministic_chaos(payload, seed)
+    
+    # 4. Transcoding Middleware
+    if format_type.upper() == "ZENGIN":
+        payload_bytes = payload.encode('shift_jis', errors='replace')
+    elif format_type.upper() == "MT940":
+        payload_bytes = payload.encode('iso-8859-1', errors='replace')
     else:
-        payload = f"UNSUPPORTED FORMAT FALLBACK {format_type}"
+        payload_bytes = payload.encode('utf-8')
     
-    # 3. Deterministic Chaos Injection
-    mutated_payload = inject_deterministic_chaos(payload, seed)
-    payload_bytes = mutated_payload.encode('utf-8')
+    # 4. Mathematical Ledger Parity Bounds 
+    parity_block = evaluate_ledger_parity(narratives, "100000.00")
+    closing_subtotal = parity_block["closing_balance"]
     
-    # 4. Storage & Ejection (MinIO Presigned URL)
+    # 5. Storage & Ejection (MinIO Presigned URL)
     minio_client = MinioPresignedStorage()
     object_key = f"synthetic_{format_type.lower()}_{job_id}_{seed}.dat"
     presigned_url = minio_client.upload_and_sign(object_key, payload_bytes)
     
-    # 5. Cryptographic Hashing
+    # 6. Cryptographic Hashing
     sha256_hash = hashlib.sha256(payload_bytes).hexdigest()
     
-    # 6. Database Auditing 
-    # Use Asyncio to run the async pg logger within the sync Celery worker
+    # 7. Database Auditing 
     db = DatabaseAuditLogger()
     asyncio.run(
-        db.log_generation(job_id, format_type, row_count, seed, sha256_hash, object_key)
+        db.log_generation(job_id, format_type, row_count, seed, sha256_hash, presigned_url, closing_subtotal)
     )
     
     # 7. Kafka Avro Ejection

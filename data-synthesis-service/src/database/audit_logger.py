@@ -18,6 +18,7 @@ class SyntheticAuditTrail(Base):
     prng_seed = Column(Integer, nullable=False)
     sha256_hash = Column(String(64), nullable=False, index=True)
     minio_object_key = Column(String(1024), nullable=False)
+    closing_balance = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text('now()'))
 
 class DatabaseAuditLogger:
@@ -37,7 +38,8 @@ class DatabaseAuditLogger:
                              row_count: int, 
                              seed: int, 
                              sha256_hash: str, 
-                             minio_url: str):
+                             minio_url: str,
+                             closing_balance: str):
                              
         logger.info(f"Writing Generation Matrix Cryptographic parameters to Postgres [Job: {job_id}]")
         
@@ -49,7 +51,8 @@ class DatabaseAuditLogger:
                     row_count=row_count,
                     prng_seed=seed,
                     sha256_hash=sha256_hash,
-                    minio_object_key=minio_url
+                    minio_object_key=minio_url,
+                    closing_balance=closing_balance
                 )
                 session.add(record)
             # Extends commit automatically natively

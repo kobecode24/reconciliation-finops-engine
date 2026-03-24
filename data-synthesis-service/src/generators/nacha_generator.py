@@ -3,6 +3,8 @@ import subprocess
 import tempfile
 import logging
 from typing import List, Dict, Any
+from datetime import datetime
+from src.math.temporal_mutator import TemporalMutator
 
 logger = logging.getLogger(__name__)
 
@@ -14,9 +16,15 @@ class NachaGenerator:
     """
     def __init__(self, narratives: List[Dict]):
         self.narratives = narratives
+        # Initialize Temporal Engine enforcing US Federal Holidays bounds
+        self.temporal_engine = TemporalMutator(country_code="US")
 
     def generate(self, row_count: int, seed: int) -> str:
         logger.info(f"Synthesizing {row_count} NACHA records via moov-io/ach with deterministic seed {seed}")
+        
+        # Calculate dynamic T+1 banking offset and format as YYMMDD for standard NACHA parser arrays
+        clearing_date = self.temporal_engine.next_business_day(datetime.utcnow().date())
+        nacha_date = clearing_date.strftime("%y%m%d")
         
         # 1. Map to exact moov-io/ach JSON schema
         payload: Dict[str, Any] = {
@@ -25,7 +33,7 @@ class NachaGenerator:
                 "id": "header-1",
                 "immediateDestination": "231380104",
                 "immediateOrigin": "121042882",
-                "fileCreationDate": "260510",
+                "fileCreationDate": nacha_date,
                 "fileCreationTime": "1404",
                 "fileIDModifier": "A",
                 "recordSize": "094",
@@ -44,7 +52,7 @@ class NachaGenerator:
                         "companyIdentification": "1234567890",
                         "standardEntryClassCode": "PPD",
                         "companyEntryDescription": "PAYROLL",
-                        "companyDescriptiveDate": "260510",
+                        "companyDescriptiveDate": nacha_date,
                         "ODFIIdentification": "12104288"
                     },
                     "entryDetails": [],

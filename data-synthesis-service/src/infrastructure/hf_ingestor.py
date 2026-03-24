@@ -14,7 +14,7 @@ class HuggingFaceIngestor:
         self.dataset_id = "mitulshah/transaction-categorization"
         self.cache_dir = "/app/data/hf_cache"
 
-    def fetch_transaction_narratives(self, count: int) -> List[Dict]:
+    def fetch_transaction_narratives(self, count: int, seed: int = None) -> List[Dict]:
         logger.info(f"Loading {count} realistic transaction narratives from offline cache.")
         try:
             dataset = load_dataset(self.dataset_id, cache_dir=self.cache_dir, split="train")
@@ -24,4 +24,16 @@ class HuggingFaceIngestor:
         except Exception as e:
             logger.error(f"HF Ingestor Error (Are we completely offline on a cold boot?): {e}")
             logger.warning("Falling back to deterministic offline memory generation to satisfy clearing rules.")
-            return [{"Amount": "149.99", "Description": f"OFFLINE SYNTHESIS {i}"} for i in range(count)]
+            
+            from faker import Faker
+            if seed is not None:
+                Faker.seed(seed)
+            fake = Faker()
+            
+            return [
+                {
+                    "Amount": str(round(fake.pyfloat(positive=True, min_value=10.0, max_value=15000.0), 2)),
+                    "Description": fake.company()
+                } 
+                for _ in range(count)
+            ]
