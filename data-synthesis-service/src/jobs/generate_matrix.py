@@ -63,11 +63,9 @@ def generate_matrix_job(self, format_type: str, row_count: int, seed: int = None
     # 6. Cryptographic Hashing
     sha256_hash = hashlib.sha256(payload_bytes).hexdigest()
     
-    # 7. Database Auditing 
+    # 7. Database Auditing (C4 Fix: synchronous session, no asyncio.run)
     db = DatabaseAuditLogger()
-    asyncio.run(
-        db.log_generation(job_id, format_type, row_count, seed, sha256_hash, presigned_url, closing_subtotal)
-    )
+    db.log_generation(job_id, format_type, row_count, seed, sha256_hash, presigned_url, closing_subtotal)
     
     # 7. Kafka Avro Ejection
     kafka_producer = KafkaAvroEmitter()

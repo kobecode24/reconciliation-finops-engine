@@ -1,7 +1,6 @@
 import logging
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import declarative_base, sessionmaker
-from sqlalchemy import Column, Integer, String, DateTime, text
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, text
+from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from src.config import settings
 
 logger = logging.getLogger(__name__)
@@ -21,38 +20,40 @@ class SyntheticAuditTrail(Base):
     closing_balance = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text('now()'))
 
+# C4 Fix: Use synchronous engine for Celery prefork workers.
+# asyncio.run() inside forked workers is fragile and can deadlock.
+# Celery tasks are synchronous by nature — use sync SQLAlchemy.
+_sync_dsn = settings.POSTGRES_DSN.replace("+asyncpg", "+psycopg2")
+
 class DatabaseAuditLogger:
     """
-    Pillar 5: Maps Alembic Migrations to pure asyncpg CRUD
-    Used inside the Celery Worker task loop
+    Pillar 5: Maps Alembic Migrations to synchronous Celery-safe CRUD.
+    Uses psycopg2 sync driver instead of asyncpg to avoid asyncio.run() inside prefork.
     """
     def __init__(self):
-        self.engine = create_async_engine(settings.POSTGRES_DSN, echo=False)
-        self.SessionLocal = sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self.engine = create_engine(_sync_dsn, echo=False, pool_pre_ping=True)
+        self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False)
 
-    async def log_generation(self, 
-                             job_id: str, 
-                             format_type: str, 
-                             row_count: int, 
-                             seed: int, 
-                             sha256_hash: str, 
-                             minio_url: str,
-                             closing_balance: str):
-                             
+    def log_generation(self, 
+                         job_id: str, 
+                         format_type: str, 
+                         row_count: int, 
+                         seed: int, 
+                         sha256_hash: str, 
+                         minio_url: str,
+                         closing_balance: str):
+                         
         logger.info(f"Writing Generation Matrix Cryptographic parameters to Postgres [Job: {job_id}]")
         
-        async with self.SessionLocal() as session:
-            async with session.begin():
-                record = SyntheticAuditTrail(
-                    job_id=job_id,
-                    format_type=format_type,
-                    row_count=row_count,
-                    prng_seed=seed,
-                    sha256_hash=sha256_hash,
-                    minio_object_key=minio_url,
-                    closing_balance=closing_balance
-                )
-                session.add(record)
-            # Extends commit automatically natively
+        with self.SessionLocal() as session:
+            record = SyntheticAuditTrail(
+                job_id=job_id,
+                format_type=format_type,
+                row_count=row_count,
+                prng_seed=seed,
+                sha256_hash=sha256_hash,
+                minio_object_key=minio_url,
+                closing_balance=closing_balance
+            )
+            session.add(record)
+            session.commit()

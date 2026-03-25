@@ -109,6 +109,8 @@ class NachaGenerator:
             )
             return result.stdout
         except subprocess.CalledProcessError as e:
-            logger.error(f"achcli Golang execution failed catastrophically. STDOUT: {e.stdout} | STDERR: {e.stderr}")
-            # Fallback to empty NACHA structural container if binary is utterly missing
-            return "101 041000016 123456789YYMMDD1404A094101Bank Name              CompanyName            12345678"
+            logger.error(f"achcli Golang execution failed. STDOUT: {e.stdout} | STDERR: {e.stderr}")
+            raise RuntimeError(
+                f"NACHA generation failed: achcli returned exit code {e.returncode}. "
+                f"STDERR: {e.stderr.strip()}"
+            ) from e

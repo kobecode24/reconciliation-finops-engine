@@ -338,8 +338,8 @@ services:
     build:
       context: ./data-synthesis-service
       dockerfile: Dockerfile.python
-      args:
-        HF_TOKEN: ${HF_TOKEN:-}
+      secrets:
+        - hf_token
     container_name: finops-synthetic-api
     ports:
       - "8000:8000"
@@ -376,8 +376,8 @@ services:
     build:
       context: ./data-synthesis-service
       dockerfile: Dockerfile.python
-      args:
-        HF_TOKEN: ${HF_TOKEN:-}
+      secrets:
+        - hf_token
     container_name: finops-synthetic-worker
     command: ["celery", "-A", "src.celery_app", "worker", "--loglevel=info", "-c", "4"]
     volumes:
@@ -452,6 +452,12 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+
+# ── Secrets ──────────────────────────────────────────────────
+
+secrets:
+  hf_token:
+    environment: HF_TOKEN
 
 # ── Volumes ───────────────────────────────────────────────────
 

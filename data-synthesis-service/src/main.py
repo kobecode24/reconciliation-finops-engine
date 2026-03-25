@@ -56,13 +56,13 @@ def verify_jwt(credentials: HTTPAuthorizationCredentials = Depends(security)):
         if not rsa_key:
             raise HTTPException(status_code=401, detail="Public key not found.")
             
-        # Verify Token Signature mathematically
+        # Verify Token Signature
         payload = jwt.decode(
             token,
             rsa_key,
             algorithms=["RS256"],
-            audience="account", # Replace with exact KeyCloak client ID audience as necessary
-            options={"verify_aud": False} 
+            audience="finops-api",  # C5 Fix: enforce Keycloak client audience
+            options={"verify_aud": True} 
         )
         return payload
     except JWTError as e:
