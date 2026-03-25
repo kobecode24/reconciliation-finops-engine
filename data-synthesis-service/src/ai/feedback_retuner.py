@@ -1,14 +1,19 @@
 import logging
+import json
+import os
+from datetime import datetime, timezone
 import ollama
 from src.config import settings
 
 logger = logging.getLogger(__name__)
 
+RULES_PATH = "/app/data/rules.json"
+
 class RetuneGuardrails:
     """
     Pillar 11/12 Expansion: Self-Healing Guardrails.
     Evaluates raw Java stacktraces and dynamically pushes corrections into
-    the Local system prompt files or local registry configurations.
+    a shared rules.json volume that generators can reference.
     """
     
     @staticmethod
@@ -26,12 +31,41 @@ class RetuneGuardrails:
         
         try:
             response = client.chat(
-                model='qwen2.5',
+                model='qwen3:4b',
                 messages=[{'role': 'user', 'content': prompt}]
             )
-            logger.warning(f"AI Self-Healing Recommendation: {response['message']['content']}")
+            recommendation = response['message']['content']
+            logger.warning(f"AI Self-Healing Recommendation: {recommendation}")
             
-            # Future Implementation: Write this rule natively to a shared /app/data/rules.json volume
+            # H11 Fix: Persist rule to shared volume instead of discarding
+            RetuneGuardrails._persist_rule(traceback_string, recommendation)
             
         except Exception as e:
             logger.error(f"VLM Analysis Failed: {e}")
+    
+    @staticmethod
+    def _persist_rule(traceback: str, recommendation: str):
+        """Write AI-derived rule to /app/data/rules.json for generator consumption."""
+        rules = []
+        if os.path.exists(RULES_PATH):
+            try:
+                with open(RULES_PATH, 'r') as f:
+                    rules = json.load(f)
+            except (json.JSONDecodeError, IOError):
+                rules = []
+        
+        rules.append({
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "traceback_snippet": traceback[:500],
+            "recommendation": recommendation,
+            "applied": False
+        })
+        
+        # Keep only last 50 rules to prevent unbounded growth
+        rules = rules[-50:]
+        
+        with open(RULES_PATH, 'w') as f:
+            json.dump(rules, f, indent=2)
+        
+        logger.info(f"Persisted AI rule to {RULES_PATH} (total: {len(rules)} rules)")
+

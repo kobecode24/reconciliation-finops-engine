@@ -22,14 +22,27 @@ app = FastAPI(
 # Keycloak Security Configuration
 security = HTTPBearer()
 
+# M17 Fix: Cache Keycloak public keys with TTL (5 minutes)
+import time
+_cached_keys: list = []
+_cached_at: float = 0.0
+_KEYCLOAK_CACHE_TTL = 300  # 5 minutes
+
 def fetch_public_keys():
+    global _cached_keys, _cached_at
+    now = time.monotonic()
+    if _cached_keys and (now - _cached_at) < _KEYCLOAK_CACHE_TTL:
+        return _cached_keys
     try:
         response = requests.get(settings.KEYCLOAK_CERTS_URL, timeout=5)
         response.raise_for_status()
-        return response.json().get('keys', [])
+        keys = response.json().get('keys', [])
+        _cached_keys = keys
+        _cached_at = now
+        return keys
     except Exception as e:
         logger.error(f"Failed to fetch Keycloak certs: {e}")
-        return []
+        return _cached_keys  # Return stale keys as fallback
 
 def verify_jwt(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = credentials.credentials

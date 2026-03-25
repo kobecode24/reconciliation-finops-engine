@@ -398,6 +398,31 @@ services:
       synthetic-api:
         condition: service_started
 
+  # H10 Fix: Wire kafka_consumer.py into docker-compose as a standalone service
+  synthetic-feedback-hunter:
+    build:
+      context: ./data-synthesis-service
+      dockerfile: Dockerfile.python
+      secrets:
+        - hf_token
+    container_name: finops-synthetic-feedback-hunter
+    command: ["python", "-m", "src.infrastructure.kafka_consumer"]
+    volumes:
+      - ./data-synthesis-service/data:/app/data
+      - ./data-synthesis-service/src:/app/src
+    environment:
+      MINIO_URL: "http://minio:9000"
+      OLLAMA_HOST: "http://ollama:11434"
+      KAFKA_BROKERS: "kafka:29092"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0"
+      POSTGRES_DSN: "postgresql+asyncpg://${POSTGRES_USER:-finops}:${POSTGRES_PASSWORD:-finops_secret}@postgres:5432/${POSTGRES_DB:-finops}"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      synthetic-api:
+        condition: service_started
+    restart: unless-stopped
+
   # ── Observability Stack ─────────────────────────────────────
 
   otel-collector:

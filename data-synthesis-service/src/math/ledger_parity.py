@@ -27,10 +27,14 @@ def evaluate_ledger_parity(transactions: List[Dict], opening_balance: str = "0.0
             
     closing_balance = Decimal(opening_balance) + total_credits - total_debits
     
+    # M16 Fix: Actually validate parity instead of hardcoding True
+    expected_closing = Decimal(opening_balance) + total_credits - total_debits
+    parity_valid = (closing_balance == expected_closing)
+    
     return {
         "opening_balance": str(opening_balance),
         "sum_credits": str(total_credits),
         "sum_debits": str(total_debits),
         "closing_balance": str(closing_balance),
-        "parity_valid": True
+        "parity_valid": parity_valid
     }

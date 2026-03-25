@@ -1,4 +1,5 @@
 import json
+import random
 import subprocess
 import tempfile
 import logging
@@ -77,16 +78,24 @@ class NachaGenerator:
             if amt_cents == 0: amt_cents = 100  # Enforce $1.00 minimum for Golang PPD constraints
             
             total_debit += amt_cents
+            
+            # M12 Fix: Generate unique routing/account numbers per entry using seeded RNG
+            rng = random.Random(seed + count)
+            rdfi = str(rng.randint(10000000, 99999999))
+            check_digit = str(rng.randint(0, 9))
+            acct_num = str(rng.randint(1000000000000, 9999999999999))
+            id_num = str(rng.randint(1000000000, 9999999999))
+            
             entries.append({
                 "id": f"entry-{count}",
                 "transactionCode": 27,
-                "RDFIIdentification": "12104288",
-                "checkDigit": "2",
-                "DFIAccountNumber": "1234567890123",
+                "RDFIIdentification": rdfi,
+                "checkDigit": check_digit,
+                "DFIAccountNumber": acct_num,
                 "amount": amt_cents,
-                "identificationNumber": "1523456789",
+                "identificationNumber": id_num,
                 "individualName": str(tx.get('Description', 'UNKNOWN'))[:22],
-                "traceNumber": f"12104288{str(count).zfill(7)}"
+                "traceNumber": f"{rdfi}{str(count).zfill(7)}"
             })
             count += 1
             

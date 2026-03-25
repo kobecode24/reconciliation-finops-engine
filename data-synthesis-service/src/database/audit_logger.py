@@ -57,3 +57,19 @@ class DatabaseAuditLogger:
             )
             session.add(record)
             session.commit()
+
+    def get_job_by_id(self, job_id: str) -> dict | None:
+        """H7 Fix: Query audit trail for deterministic replay parameters."""
+        with self.SessionLocal() as session:
+            row = session.query(SyntheticAuditTrail).filter_by(job_id=job_id).first()
+            if not row:
+                return None
+            return {
+                "job_id": row.job_id,
+                "format_type": row.format_type,
+                "row_count": row.row_count,
+                "prng_seed": row.prng_seed,
+                "sha256_hash": row.sha256_hash,
+                "minio_object_key": row.minio_object_key,
+                "closing_balance": row.closing_balance,
+            }

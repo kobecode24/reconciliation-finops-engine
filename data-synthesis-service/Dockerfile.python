@@ -38,17 +38,14 @@ ENV PYTHONUNBUFFERED=1 \
 # Force IPv4 to bypass Docker Desktop IPv6 Debian mirror throttling
 RUN echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
 
-# Install system dependencies
+# Install system dependencies (M19 Fix: removed unused chromium/php-cli — saves ~200MB)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     libtesseract-dev \
-    chromium \
-    chromium-driver \
     build-essential \
     libpq-dev \
     gcc \
     curl \
-    php-cli \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -61,11 +58,6 @@ RUN mkdir -p /tmp/ach-ext \
     && chmod +x /usr/local/bin/achcli \
     && rm -rf /tmp/ach-ext ach.tar.gz
 
-# Phase 6A: Vendor Third-Party PHP Zengin Generator
-RUN curl -sfL https://github.com/devture/zengin-generator/archive/refs/heads/master.zip -o /opt/zengin.zip \
-    && unzip /opt/zengin.zip -d /opt/ \
-    && mv /opt/zengin-generator-master /opt/zengin-generator \
-    && rm /opt/zengin.zip
 
 WORKDIR /app
 
