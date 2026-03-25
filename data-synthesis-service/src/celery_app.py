@@ -19,6 +19,13 @@ celery_app.conf.update(
     enable_utc=True,
 )
 
-# Active OpenTelemetry hooks into the decoupled background worker
-if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
-    CeleryInstrumentor().instrument()
+from celery.signals import worker_process_init
+
+@worker_process_init.connect(weak=False)
+def init_celery_tracing(*args, **kwargs):
+    """
+    Hooks the OpenTelemetry Instrumentor strictly post-fork.
+    Prevents Python 3.12 `ContextVar` pointer detachment anomalies inside Celery `prefork` memory.
+    """
+    if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        CeleryInstrumentor().instrument()

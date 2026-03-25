@@ -12,7 +12,7 @@ class HuggingFaceIngestor:
     def __init__(self):
         # HF_DATASETS_OFFLINE=1 is globally enforced via Air-Gap perimeters.
         # We explicitly target the root-owned, read-only Parquet chunks.
-        self.data_files = "/app/data/mitulshah/*.parquet"
+        self.data_files = "/app/data/mitulshah/**/*.parquet"
 
     def fetch_transaction_narratives(self, count: int, seed: int = None) -> List[Dict]:
         logger.info(f"Loading {count} realistic transaction narratives from offline baked Parquet.")

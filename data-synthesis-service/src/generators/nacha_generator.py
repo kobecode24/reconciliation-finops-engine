@@ -74,6 +74,7 @@ class NachaGenerator:
             
             amt_cents = int(float(tx.get('Amount', 0)) * 100)
             if amt_cents < 0: amt_cents = abs(amt_cents)
+            if amt_cents == 0: amt_cents = 100  # Enforce $1.00 minimum for Golang PPD constraints
             
             total_debit += amt_cents
             entries.append({
