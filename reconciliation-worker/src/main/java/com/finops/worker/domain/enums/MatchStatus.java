@@ -18,5 +18,11 @@ public enum MatchStatus {
     APPROVED,
 
     /** HITL rejected — human analyst rejected the AI-suggested match */
-    REJECTED
+    REJECTED,
+
+    /** Maker withdrew the batch before Checker reviewed (Phase 1 — Maker/Checker) */
+    CANCELLED,
+
+    /** Downstream activity failed after Checker approved (Phase 1 — Maker/Checker) */
+    FAILED
 }

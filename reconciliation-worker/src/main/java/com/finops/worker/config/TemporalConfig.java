@@ -13,6 +13,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+
+import java.util.List;
 
 /**
  * Temporal workflow engine configuration.
@@ -66,11 +69,24 @@ public class TemporalConfig {
                         .build());
     }
 
+    /**
+     * Creates WorkflowClient with explicit JwtContextPropagator registration.
+     *
+     * <p><strong>Boss-Level Trap #3 (Fact-Checked):</strong> The Temporal SDK javadoc
+     * mandates {@code setContextPropagators()} on WorkflowClientOptions. Spring Boot
+     * does NOT auto-discover ContextPropagator implementations. Without this line,
+     * the JwtContextPropagator class exists but is never invoked — JWT silently dies
+     * across {@code Workflow.await()} suspension.
+     *
+     * @see JwtContextPropagator
+     * @see <a href="https://www.javadoc.io/static/io.temporal/temporal-sdk/1.0.0/io/temporal/common/context/ContextPropagator.html">Temporal SDK ContextPropagator</a>
+     */
     @Bean
-    public WorkflowClient workflowClient(WorkflowServiceStubs stubs) {
+    public WorkflowClient workflowClient(WorkflowServiceStubs stubs, JwtDecoder jwtDecoder) {
         return WorkflowClient.newInstance(stubs,
                 WorkflowClientOptions.newBuilder()
                         .setNamespace(namespace)
+                        .setContextPropagators(List.of(new JwtContextPropagator(jwtDecoder)))
                         .build());
     }
 

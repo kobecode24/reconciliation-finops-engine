@@ -3,6 +3,7 @@ package com.finops.worker.controller;
 import com.finops.worker.domain.entity.Transaction;
 import com.finops.worker.domain.enums.MatchStatus;
 import com.finops.worker.domain.repository.TransactionRepository;
+import com.finops.worker.service.SeparationOfDutiesValidator;
 import com.finops.worker.workflow.ReconciliationWorkflow;
 import io.temporal.client.WorkflowClient;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +11,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -38,6 +44,7 @@ public class TransactionReviewController {
 
     private final TransactionRepository transactionRepository;
     private final WorkflowClient workflowClient;
+    private final SeparationOfDutiesValidator sodValidator;
 
     // ── GET Endpoints ────────────────────────────────────────────
 
@@ -93,10 +100,12 @@ public class TransactionReviewController {
      * @return 200 OK with updated transaction
      */
     @PostMapping("/{txId}/approve")
+    @PreAuthorize("hasAnyRole('CHECKER', 'ADMIN')")
     public ResponseEntity<ReviewItemResponse> approve(
             @PathVariable UUID txId,
-            @RequestBody ReviewDecisionRequest request) {
-        return processReview(txId, "APPROVED", request);
+            @RequestBody ReviewDecisionRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return processReview(txId, "APPROVED", request, jwt);
     }
 
     /**
@@ -108,13 +117,15 @@ public class TransactionReviewController {
      * @return 200 OK with updated transaction
      */
     @PostMapping("/{txId}/reject")
+    @PreAuthorize("hasAnyRole('CHECKER', 'ADMIN')")
     public ResponseEntity<ReviewItemResponse> reject(
             @PathVariable UUID txId,
-            @RequestBody ReviewDecisionRequest request) {
+            @RequestBody ReviewDecisionRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
         if (request.rationale() == null || request.rationale().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        return processReview(txId, "REJECTED", request);
+        return processReview(txId, "REJECTED", request, jwt);
     }
 
     /**
@@ -149,7 +160,7 @@ public class TransactionReviewController {
                 sendTemporalSignal(tx, "APPROVED", bulkRationale);
                 approved++;
             } catch (Exception e) {
-                log.warn("Failed to send bulk approve signal for tx={}: {}", tx.getId(), e.getMessage());
+                log.warn("Failed to send bulk approve signal for tx={}: {}", tx.getRowId(), e.getMessage());
             }
         }
 
@@ -159,7 +170,10 @@ public class TransactionReviewController {
     // ── Private Helper ───────────────────────────────────────────
 
     private ResponseEntity<ReviewItemResponse> processReview(
-            UUID txId, String decision, ReviewDecisionRequest request) {
+            UUID txId, String decision, ReviewDecisionRequest request, Jwt jwt) {
+
+        // Extract reviewer identity from JWT (Keycloak subject ID)
+        String reviewerId = jwt != null ? jwt.getSubject() : null;
 
         return transactionRepository.findById(txId)
                 .map(tx -> {
@@ -169,11 +183,22 @@ public class TransactionReviewController {
                         return ResponseEntity.badRequest().<ReviewItemResponse>build();
                     }
 
-                    sendTemporalSignal(tx, decision, request.rationale());
+                    // ── Phase 1: Four-Eyes SoD Validation (Fact-Checked) ──
+                    // FAIL-CLOSED: rejects if uploaderId is null
+                    sodValidator.validateReviewer(tx.getUploadedBy(), reviewerId);
 
-                    // Refresh from DB after signal processing
-                    Transaction updated = transactionRepository.findById(txId).orElse(tx);
-                    return ResponseEntity.ok(ReviewItemResponse.from(updated));
+                    try {
+                        sendTemporalSignal(tx, decision, request.rationale());
+
+                        // Refresh from DB after signal processing
+                        Transaction updated = transactionRepository.findById(txId).orElse(tx);
+                        return ResponseEntity.ok(ReviewItemResponse.from(updated));
+                    } catch (ObjectOptimisticLockingFailureException e) {
+                        // ── @Version TOCTOU protection (Report 1) ──
+                        log.warn("Optimistic lock conflict on tx={}: another reviewer modified it", txId);
+                        return ResponseEntity.status(HttpStatus.CONFLICT)
+                            .<ReviewItemResponse>build();
+                    }
                 })
                 .orElseGet(() -> {
                     log.warn("Transaction not found for review: txId={}", txId);
@@ -192,13 +217,13 @@ public class TransactionReviewController {
         try {
             ReconciliationWorkflow workflow = workflowClient.newWorkflowStub(
                     ReconciliationWorkflow.class, workflowId);
-            workflow.reviewDecision(tx.getId().toString(), decision, rationale);
+            workflow.reviewDecision(tx.getRowId().toString(), decision, rationale);
 
             log.info("Temporal signal sent: workflowId={}, txId={}, decision={}",
-                    workflowId, tx.getId(), decision);
+                    workflowId, tx.getRowId(), decision);
         } catch (Exception e) {
             log.error("Failed to send Temporal signal: workflowId={}, txId={}, error={}",
-                    workflowId, tx.getId(), e.getMessage());
+                    workflowId, tx.getRowId(), e.getMessage());
             throw new RuntimeException("Failed to send review signal to workflow: " + e.getMessage(), e);
         }
     }
@@ -228,7 +253,7 @@ public class TransactionReviewController {
     ) {
         public static ReviewItemResponse from(Transaction tx) {
             return new ReviewItemResponse(
-                    tx.getId(),
+                    tx.getRowId(),
                     tx.getTransactionRef(),
                     tx.getAmount() != null ? tx.getAmount().toPlainString() : null,
                     tx.getCurrency(),

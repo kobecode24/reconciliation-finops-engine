@@ -88,7 +88,7 @@ public class ExportController {
 
         // Data rows
         for (Transaction tx : transactions) {
-            writer.write(csvEscape(tx.getId() != null ? tx.getId().toString() : ""));
+            writer.write(csvEscape(tx.getRowId() != null ? tx.getRowId().toString() : ""));
             writer.write(",");
             writer.write(csvEscape(tx.getTransactionRef()));
             writer.write(",");

@@ -4,6 +4,7 @@ import com.finops.worker.domain.enums.MatchStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
@@ -14,20 +15,38 @@ import java.util.UUID;
 
 /**
  * JPA entity mapping to the transactions table.
- * DECIMAL(19,4) precision for financial amounts — exact base-10 arithmetic.
- * JSONB raw_data preserves the original CSV/XLSX row for auditability.
+ *
+ * <p><strong>Phase 2 — Bitemporal Entity:</strong>
+ * <ul>
+ *   <li>{@code row_id} is the TRUE database PK (surrogate)</li>
+ *   <li>{@code logicalTransactionId} groups all versions of the same business entity</li>
+ *   <li>{@code @SQLRestriction} filters ALL JPA queries to current versions only</li>
+ *   <li>For historical queries, use {@code HistoricalTransaction} (no restriction)</li>
+ * </ul>
+ *
+ * <p><strong>Execution Trap #1 (Fact-Checked):</strong> Hibernate L1 cache is
+ * {@code Map<@Id, Entity>}. If 3 corrections create 3 rows with same id,
+ * L1 cache silently overwrites versions. Surrogate {@code row_id} prevents this.
  */
 @Entity
 @Table(name = "transactions")
+@SQLRestriction("system_to = 'infinity'")  // Viral query prevention (Report 1)
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Transaction {
 
+    // ── Surrogate PK (Execution Trap #1) ─────────────────────────────
+    /** True database PK — each version has a unique row_id */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @Column(name = "row_id")
+    private UUID rowId;
+
+    /** Logical entity ID — groups all versions of the same business transaction */
+    @Column(name = "logical_transaction_id")
+    private UUID logicalTransactionId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "batch_id", nullable = false)
@@ -101,6 +120,44 @@ public class Transaction {
     /** Rejection reason — required when status transitions to REJECTED */
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
+
+    // ── Phase 1: Maker/Checker SoD ──────────────────────────────────────
+    /** Keycloak subject ID of the batch uploader — for SoD four-eyes validation */
+    @Column(name = "uploaded_by", length = 100)
+    private String uploadedBy;
+
+    /**
+     * JPA Optimistic Lock — TOCTOU race condition prevention (Report 1).
+     *
+     * <p>If two checkers try to approve the same transaction simultaneously,
+     * the second will get {@code StaleObjectStateException} instead of
+     * silently overwriting the first approval. This is critical for SOX 404
+     * because it prevents concurrent mutations of audit-relevant state.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    @Builder.Default
+    private Integer version = 0;
+
+    // ── Phase 2: Bitemporality (SQL:2011) ────────────────────────────────
+    /** When the fact became true in the real world */
+    @Column(name = "valid_from", nullable = false)
+    private Instant validFrom;
+
+    /** When the fact stopped being true (infinity = still current) */
+    @Column(name = "valid_to", nullable = false)
+    @Builder.Default
+    private Instant validTo = Instant.parse("9999-12-31T23:59:59Z");
+
+    /** When our system first recorded this version */
+    @Column(name = "system_from", nullable = false)
+    @Builder.Default
+    private Instant systemFrom = Instant.now();
+
+    /** When our system superseded this version (infinity = still current) */
+    @Column(name = "system_to", nullable = false)
+    @Builder.Default
+    private Instant systemTo = Instant.parse("9999-12-31T23:59:59Z");
 
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default

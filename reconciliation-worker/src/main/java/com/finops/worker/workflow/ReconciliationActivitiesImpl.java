@@ -249,7 +249,7 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
 
             } catch (Exception e) {
                 // Safe to swallow non-fatal errors (JSON parse, network timeout, etc.)
-                log.warn("Non-fatal AI failure for tx={}: {}", tx.getId(), e.getMessage());
+                log.warn("Non-fatal AI failure for tx={}: {}", tx.getRowId(), e.getMessage());
                 // Fail-open: continue to next transaction
             }
         }

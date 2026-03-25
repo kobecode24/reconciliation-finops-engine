@@ -152,7 +152,7 @@ public class MatchingEngine {
                         continue;
                     }
                     // Same object check — skip self
-                    if (candidate.getId() != null && candidate.getId().equals(tx.getId())) {
+                    if (candidate.getRowId() != null && candidate.getRowId().equals(tx.getRowId())) {
                         continue;
                     }
 
@@ -162,11 +162,11 @@ public class MatchingEngine {
                         BigDecimal confidence = matchedStrategy.confidence(tx, candidate);
 
                         tx.setMatchStatus(MatchStatus.MATCHED);
-                        tx.setMatchedWithId(candidate.getId());
+                        tx.setMatchedWithId(candidate.getRowId());
                         tx.setMatchConfidence(confidence);
 
                         candidate.setMatchStatus(MatchStatus.MATCHED);
-                        candidate.setMatchedWithId(tx.getId());
+                        candidate.setMatchedWithId(tx.getRowId());
                         candidate.setMatchConfidence(confidence);
 
                         // Collect for batch save instead of individual save() per pair
@@ -175,14 +175,14 @@ public class MatchingEngine {
 
                         matchCount++;
                         log.debug("Match found: tx1={}, tx2={}, strategy={}, confidence={}",
-                                tx.getId(), candidate.getId(), matchedStrategy.strategyName(), confidence);
+                                tx.getRowId(), candidate.getRowId(), matchedStrategy.strategyName(), confidence);
                         break; // First match wins — stop checking candidates
                     }
                 }
             } catch (Exception e) {
                 // Change 24: Per-transaction error handling — skip this tx, continue batch
                 errorCount++;
-                log.warn("Error matching transaction {}: {}", tx.getId(), e.getMessage());
+                log.warn("Error matching transaction {}: {}", tx.getRowId(), e.getMessage());
             }
         }
 

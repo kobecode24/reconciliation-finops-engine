@@ -24,13 +24,25 @@
         "composite": false
       },
       {
+        "name": "finops-maker",
+        "description": "Can upload files and trigger reconciliation batches (four-eyes: maker side)",
+        "composite": false
+      },
+      {
+        "name": "finops-checker",
+        "description": "Can review, approve, or reject AI-suggested matches (four-eyes: checker side)",
+        "composite": false
+      },
+      {
         "name": "finops-admin",
-        "description": "Full access: upload, view, manage users, view audit logs, system config",
+        "description": "Full access: upload, review, manage users, view audit logs, system config",
         "composite": true,
         "composites": {
           "realm": [
             "finops-analyst",
-            "finops-auditor"
+            "finops-auditor",
+            "finops-maker",
+            "finops-checker"
           ]
         }
       },
@@ -159,6 +171,42 @@
       ],
       "realmRoles": [
         "finops-auditor"
+      ]
+    },
+    {
+      "username": "maker",
+      "email": "maker@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Maker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "maker123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-maker"
+      ]
+    },
+    {
+      "username": "checker",
+      "email": "checker@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Test",
+      "lastName": "Checker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "checker123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-checker"
       ]
     }
   ]

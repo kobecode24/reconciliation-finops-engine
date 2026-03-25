@@ -21,6 +21,19 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- Spring Security OAuth2 Resource Server (JWT/RBAC — Phase 1: Maker/Checker) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <!-- pgvector Java client (Phase 4: Semantic Cache vector similarity) -->
+        <dependency>
+            <groupId>com.pgvector</groupId>
+            <artifactId>pgvector</artifactId>
+            <version>0.1.6</version>
+        </dependency>
+
         <!-- Spring Data JPA + PostgreSQL -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

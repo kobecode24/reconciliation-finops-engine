@@ -44,6 +44,14 @@ spring:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
 
+  # ── Spring Security OAuth2 — Keycloak JWT (Phase 1: Maker/Checker) ──
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8080/realms/finops/protocol/openid-connect/certs}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/finops}
+
   # ── Kafka Consumer ──────────────────────────────────────────
   # Poison pill protection: ErrorHandlingDeserializer wraps JsonDeserializer.
   # On deserialization failure → null payload + exception in headers → DLT routing.
@@ -217,6 +225,13 @@ reconciliation:
     max-unmatched-per-batch: ${AI_MAX_ANALYZE:100}  # Top N by amount desc
     min-materiality-amount: ${AI_MIN_AMOUNT:50.00}  # Correction #8: floor threshold
     timeout-seconds: ${AI_TIMEOUT:120}  # Increased from 30s — accommodates cold-start + inference
+  # ── Separation of Duties (Phase 1: Maker/Checker) ──
+  sod:
+    enabled: ${SOD_ENABLED:true}  # Set to false for dev/staging to bypass four-eyes
+  # ── Semantic Entropy (Phase 4) ──
+  entropy:
+    num-probes: ${ENTROPY_PROBES:5}
+    auto-approve-threshold: ${ENTROPY_THRESHOLD:0.3}  # entropy < 0.3 → auto-approvable
 
 # ── SFTP Ingestion Pipeline (Phase 6) ─────────────────────────
 sftp:
