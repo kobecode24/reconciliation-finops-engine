@@ -206,7 +206,7 @@ class MatchStrategyTest {
     private static Transaction txn(String source, String amount, String date,
                                     String counterparty, String ref) {
         return Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType(source)
                 .amount(new BigDecimal(amount))
                 .transactionDate(LocalDate.parse(date))

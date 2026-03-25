@@ -498,7 +498,7 @@ class LiveAIInferenceE2ETest {
         AISuggestion suggestion = result.get();
 
         // Simulate the activity's persistence logic (ReconciliationActivitiesImpl:233-239)
-        Transaction tx = transactionRepository.findById(bankExact.getId()).orElseThrow();
+        Transaction tx = transactionRepository.findById(bankExact.getRowId()).orElseThrow();
         tx.setMatchStatus(MatchStatus.AI_SUGGESTED);
         tx.setMatchConfidence(BigDecimal.valueOf(suggestion.confidenceScore()));
         tx.setAiReasoning(suggestion.reasoning());
@@ -506,7 +506,7 @@ class LiveAIInferenceE2ETest {
         transactionRepository.save(tx);
 
         // Verify all audit columns are populated
-        Transaction saved = transactionRepository.findById(bankExact.getId()).orElseThrow();
+        Transaction saved = transactionRepository.findById(bankExact.getRowId()).orElseThrow();
         assertThat(saved.getAiModel()).isEqualTo("qwen3:4b");
         assertThat(saved.getAiReasoning()).isNotBlank();
         assertThat(saved.getMatchConfidence()).isNotNull();

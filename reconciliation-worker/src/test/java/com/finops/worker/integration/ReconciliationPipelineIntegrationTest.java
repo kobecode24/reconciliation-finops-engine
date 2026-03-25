@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReconciliationPipelineIntegrationTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17")
             .withDatabaseName("finops_integration")
             .withUsername("integration")
             .withPassword("integration");
@@ -133,9 +133,9 @@ class ReconciliationPipelineIntegrationTest {
 
         // 5. Mark matched transactions
         bankTx.setMatchStatus(MatchStatus.MATCHED);
-        bankTx.setMatchedWithId(erpTx.getId());
+        bankTx.setMatchedWithId(erpTx.getRowId());
         erpTx.setMatchStatus(MatchStatus.MATCHED);
-        erpTx.setMatchedWithId(bankTx.getId());
+        erpTx.setMatchedWithId(bankTx.getRowId());
         transactionRepository.saveAll(List.of(bankTx, erpTx));
 
         // 6. Update batch statistics and complete

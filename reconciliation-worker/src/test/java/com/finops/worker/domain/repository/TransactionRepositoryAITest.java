@@ -159,7 +159,7 @@ class TransactionRepositoryAITest {
         entityManager.clear();
 
         // Re-fetch and verify
-        Transaction saved = transactionRepository.findById(tx.getId()).orElseThrow();
+        Transaction saved = transactionRepository.findById(tx.getRowId()).orElseThrow();
         assertThat(saved.getMatchStatus()).isEqualTo(MatchStatus.AI_SUGGESTED);
         assertThat(saved.getMatchConfidence()).isEqualByComparingTo(new BigDecimal("87.50"));
         assertThat(saved.getAiReasoning()).contains("2% tolerance");

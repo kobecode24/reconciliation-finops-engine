@@ -65,7 +65,7 @@ class MatchingEngineTest {
     void shouldMatchByAmountAndDate() {
         // Arrange — both transactions in a single bulk fetch
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .amount(new BigDecimal("1500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -73,7 +73,7 @@ class MatchingEngineTest {
                 .build();
 
         Transaction tx2 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("ERP")
                 .amount(new BigDecimal("1500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -91,8 +91,8 @@ class MatchingEngineTest {
         assertThat(matches).isEqualTo(1);
         assertThat(tx1.getMatchStatus()).isEqualTo(MatchStatus.MATCHED);
         assertThat(tx2.getMatchStatus()).isEqualTo(MatchStatus.MATCHED);
-        assertThat(tx1.getMatchedWithId()).isEqualTo(tx2.getId());
-        assertThat(tx2.getMatchedWithId()).isEqualTo(tx1.getId());
+        assertThat(tx1.getMatchedWithId()).isEqualTo(tx2.getRowId());
+        assertThat(tx2.getMatchedWithId()).isEqualTo(tx1.getRowId());
         assertThat(tx1.getMatchConfidence()).isGreaterThanOrEqualTo(new BigDecimal("95.00"));
 
         // Verify batch save (saveAll), NOT individual save() calls
@@ -111,7 +111,7 @@ class MatchingEngineTest {
         // BigDecimal Hash Trap — 150.50 (scale=2) vs 150.5 (scale=1)
         // Without stripTrailingZeros(), these hash to DIFFERENT HashMap buckets
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .amount(new BigDecimal("150.50"))  // scale=2
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -119,7 +119,7 @@ class MatchingEngineTest {
                 .build();
 
         Transaction tx2 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("ERP")
                 .amount(new BigDecimal("150.5"))   // scale=1 — must still match!
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -140,7 +140,7 @@ class MatchingEngineTest {
     @DisplayName("should NOT match transactions with same source type")
     void shouldRejectSameSourceType() {
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")  // Same source type
                 .amount(new BigDecimal("1500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -148,7 +148,7 @@ class MatchingEngineTest {
                 .build();
 
         Transaction tx2 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")  // Same source type — should NOT match
                 .amount(new BigDecimal("1500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -170,7 +170,7 @@ class MatchingEngineTest {
     @DisplayName("should return 0 when no matches found")
     void shouldReturnZeroWhenNoMatches() {
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .amount(new BigDecimal("1500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -191,7 +191,7 @@ class MatchingEngineTest {
     @DisplayName("should award bonus confidence for matching counterparty")
     void shouldAwardCounterpartyBonus() {
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .amount(new BigDecimal("500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))
@@ -200,7 +200,7 @@ class MatchingEngineTest {
                 .build();
 
         Transaction tx2 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("ERP")
                 .amount(new BigDecimal("500.0000"))
                 .transactionDate(LocalDate.of(2026, 3, 1))

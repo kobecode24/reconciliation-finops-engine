@@ -86,7 +86,7 @@ class TransactionRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        Transaction found = transactionRepository.findById(saved.getId()).orElseThrow();
+        Transaction found = transactionRepository.findById(saved.getRowId()).orElseThrow();
 
         assertThat(found.getAmount()).isEqualByComparingTo(new BigDecimal("123456789012345.6789"));
         assertThat(found.getRawData()).containsKey("original_amount");

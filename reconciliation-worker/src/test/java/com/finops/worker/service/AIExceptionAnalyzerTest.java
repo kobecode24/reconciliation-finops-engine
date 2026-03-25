@@ -100,7 +100,7 @@ class AIExceptionAnalyzerTest {
 
         // Create test transactions
         unmatched = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("SWIFT-2026030100001")
                 .counterparty("ACME Corp")
@@ -110,7 +110,7 @@ class AIExceptionAnalyzerTest {
                 .build();
 
         Transaction candidate = Transaction.builder()
-                .id(UUID.fromString("550e8400-e29b-41d4-a716-446655440000"))
+                .rowId(UUID.fromString("550e8400-e29b-41d4-a716-446655440000"))
                 .sourceType("ERP")
                 .transactionRef("INV-2026-00042")
                 .counterparty("Acme Corporation")

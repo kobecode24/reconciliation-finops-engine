@@ -127,7 +127,7 @@ class TransactionReviewControllerTest {
         when(batch.getId()).thenReturn(UUID.randomUUID());
 
         return Transaction.builder()
-                .id(txId)
+                .rowId(txId)
                 .transactionRef("REF-001")
                 .amount(new BigDecimal("500.00"))
                 .currency("USD")

@@ -77,7 +77,7 @@ class AnalyzeAnomaliesActivityTest {
 
         // Setup test transactions
         Transaction tx1 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("SWIFT-001")
                 .amount(new BigDecimal("5000.00"))
@@ -86,7 +86,7 @@ class AnalyzeAnomaliesActivityTest {
                 .build();
 
         Transaction tx2 = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("SWIFT-002")
                 .amount(new BigDecimal("3000.00"))
@@ -95,7 +95,7 @@ class AnalyzeAnomaliesActivityTest {
                 .build();
 
         Transaction candidate = Transaction.builder()
-                .id(UUID.randomUUID())
+                .rowId(UUID.randomUUID())
                 .sourceType("ERP")
                 .transactionRef("INV-001")
                 .amount(new BigDecimal("5000.00"))
