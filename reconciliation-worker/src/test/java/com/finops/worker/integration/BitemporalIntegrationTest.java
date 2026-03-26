@@ -228,17 +228,20 @@ class BitemporalIntegrationTest extends AbstractIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        // Simulate two concurrent reads
-        Transaction read1 = transactionRepository.findById(tx.getRowId()).orElseThrow();
-        Transaction read2 = transactionRepository.findById(tx.getRowId()).orElseThrow();
+        // Read entity into L1 cache (version=0)
+        Transaction read = transactionRepository.findById(tx.getRowId()).orElseThrow();
 
-        // First save succeeds
-        read1.setMatchStatus(MatchStatus.APPROVED);
-        transactionRepository.saveAndFlush(read1);
+        // Simulate a concurrent transaction bumping the version behind
+        // Hibernate's back using native SQL (bypasses L1 cache).
+        entityManager.getEntityManager().createNativeQuery(
+                "UPDATE transactions SET version = version + 1, match_status = 'APPROVED' WHERE row_id = :id")
+            .setParameter("id", tx.getRowId())
+            .executeUpdate();
 
-        // Second save should fail — stale version
-        read2.setMatchStatus(MatchStatus.REJECTED);
-        assertThatThrownBy(() -> transactionRepository.saveAndFlush(read2))
+        // 'read' is still managed with stale version=0
+        // Hibernate will generate UPDATE ... WHERE version=0, which matches 0 rows
+        read.setMatchStatus(MatchStatus.REJECTED);
+        assertThatThrownBy(() -> transactionRepository.saveAndFlush(read))
             .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 }

@@ -30,7 +30,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "transactions")
-@SQLRestriction("system_to = 'infinity'")  // Viral query prevention (Report 1)
+@SQLRestriction("system_to = TIMESTAMP WITH TIME ZONE '9999-12-31T23:59:59Z'")  // Viral query prevention (Report 1)
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor

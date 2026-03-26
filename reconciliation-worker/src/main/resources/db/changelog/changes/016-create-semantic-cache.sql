@@ -33,8 +33,8 @@ ON semantic_cache USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)
 -- B-tree index for hash lookups
 CREATE INDEX IF NOT EXISTS idx_semantic_cache_hash ON semantic_cache (reasoning_hash);
 
--- Partial index for LRU eviction (entries accessed > 7 days ago)
+-- B-tree index for LRU eviction queries (filter at query time, not in predicate)
 CREATE INDEX IF NOT EXISTS idx_semantic_cache_lru
-ON semantic_cache (last_accessed) WHERE last_accessed < NOW() - INTERVAL '7 days';
+ON semantic_cache (last_accessed);
 
 COMMENT ON TABLE semantic_cache IS 'Phase 4: Semantic entropy cache — pgvector cosine similarity (Boss-Level Trap #2)';

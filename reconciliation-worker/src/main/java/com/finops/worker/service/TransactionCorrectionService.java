@@ -1,6 +1,7 @@
 package com.finops.worker.service;
 
 import com.finops.worker.domain.entity.Transaction;
+import com.finops.worker.domain.enums.MatchStatus;
 import com.finops.worker.domain.repository.TransactionRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -63,9 +64,10 @@ public class TransactionCorrectionService {
         // Step 1: Lock the current version with SELECT FOR UPDATE (Report 3 — TOCTOU)
         Transaction current = entityManager.createQuery(
                 "SELECT t FROM Transaction t WHERE t.logicalTransactionId = :logicalTxId " +
-                "AND t.systemTo = '9999-12-31T23:59:59Z'",
+                "AND t.systemTo = :maxInstant",
                 Transaction.class)
             .setParameter("logicalTxId", logicalTxId)
+            .setParameter("maxInstant", Instant.parse("9999-12-31T23:59:59Z"))
             .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
             .getSingleResult();
 
@@ -83,6 +85,30 @@ public class TransactionCorrectionService {
         current.setSystemTo(now);
         transactionRepository.save(current);
 
+        // Step 3b: Orphan Cascade — sever stale matches
+        // If the corrected transaction was MATCHED, the match was based on the
+        // OLD values. Carrying MATCHED status onto a corrected amount/date/ref
+        // silently breaks double-entry accounting (ledger drift).
+        // Unmatch the partner so it returns to the reconciliation pool.
+        if (current.getMatchedWithId() != null) {
+            transactionRepository.findById(current.getMatchedWithId())
+                .ifPresent(partner -> {
+                    partner.setMatchStatus(MatchStatus.UNMATCHED);
+                    partner.setMatchedWithId(null);
+                    partner.setMatchConfidence(null);
+                    transactionRepository.save(partner);
+                    log.info("Orphan cascade: unmatched partner rowId={}, logicalTxId={}",
+                        partner.getRowId(), partner.getLogicalTransactionId());
+                });
+        }
+
+        // CRITICAL: Flush all UPDATEs before the INSERT.
+        // Without this, Hibernate's JDBC batching may reorder the INSERT
+        // (new version, system_to=sentinel) BEFORE the UPDATE (close old
+        // version, system_to=now), causing the partial unique index
+        // ux_tx_ref_source_batch to see two "current" rows and reject.
+        entityManager.flush();
+
         // Step 4: Insert new version with corrected values
         Transaction corrected = Transaction.builder()
             .logicalTransactionId(logicalTxId)
@@ -94,9 +120,11 @@ public class TransactionCorrectionService {
             .transactionDate(correctedDate != null ? correctedDate : current.getTransactionDate())
             .counterparty(current.getCounterparty())
             .description(current.getDescription())
-            .matchStatus(current.getMatchStatus())
-            .matchedWithId(current.getMatchedWithId())
-            .matchConfidence(current.getMatchConfidence())
+            // Force UNMATCHED — the correction invalidates any prior match.
+            // The transaction re-enters the reconciliation pool for re-matching.
+            .matchStatus(MatchStatus.UNMATCHED)
+            .matchedWithId(null)
+            .matchConfidence(null)
             .rawData(current.getRawData())
             .aiReasoning(current.getAiReasoning())
             .aiModel(current.getAiModel())

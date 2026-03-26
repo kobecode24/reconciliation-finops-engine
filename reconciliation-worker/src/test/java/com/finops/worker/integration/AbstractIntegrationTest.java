@@ -31,7 +31,7 @@ public abstract class AbstractIntegrationTest {
     protected static final PostgreSQLContainer<?> PG;
 
     static {
-        PG = new PostgreSQLContainer<>("pgvector/pgvector:pg17")
+        PG = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_test")
             .withUsername("test")
             .withPassword("test");
@@ -43,6 +43,12 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.url", PG::getJdbcUrl);
         registry.add("spring.datasource.username", PG::getUsername);
         registry.add("spring.datasource.password", PG::getPassword);
+        // AI datasource — route to same Testcontainers PostgreSQL instance.
+        // Without this, AIDataSourceConfig (active when reconciliation.ai.enabled=true)
+        // tries to authenticate as 'finops_ai_agent' which doesn't exist in TC.
+        registry.add("spring.ai-datasource.hikari.jdbc-url", PG::getJdbcUrl);
+        registry.add("spring.ai-datasource.hikari.username", PG::getUsername);
+        registry.add("spring.ai-datasource.hikari.password", PG::getPassword);
         // Disable Keycloak JWT validation in integration tests
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
             () -> "http://localhost:0/not-real");

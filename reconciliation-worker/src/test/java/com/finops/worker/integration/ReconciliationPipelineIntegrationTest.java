@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReconciliationPipelineIntegrationTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17")
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_integration")
             .withUsername("integration")
             .withPassword("integration");

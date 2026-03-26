@@ -8,7 +8,7 @@ services:
   # ── Data Layer ──────────────────────────────────────────────
 
   postgres:
-    image: pgvector/pgvector:pg17  # Phase 4: pgvector extension for semantic cache
+    image: pgvector/pgvector:pg17-trixie  # Phase 4: pgvector extension for semantic cache
     container_name: finops-postgres
     ports:
       - "5433:5432"

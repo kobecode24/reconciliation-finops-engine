@@ -86,7 +86,7 @@ class TransactionCorrectionServiceTest {
 
         // Mock clock to return a time AFTER systemFrom
         when(clock.instant()).thenReturn(Instant.parse("2026-03-01T10:05:00Z"));
-        when(clock.getZone()).thenReturn(ZoneOffset.UTC);
+        lenient().when(clock.getZone()).thenReturn(ZoneOffset.UTC);
 
         // Mock save to return the saved entity
         when(transactionRepository.save(any(Transaction.class)))

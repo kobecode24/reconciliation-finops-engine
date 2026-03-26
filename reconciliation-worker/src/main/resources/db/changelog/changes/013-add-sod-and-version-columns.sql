@@ -19,11 +19,11 @@ ALTER TABLE transactions ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 0 NOT 
 
 -- Backfill: set uploaded_by to the batch creator where available
 UPDATE transactions t
-SET uploaded_by = b.created_by
+SET uploaded_by = b.uploaded_by
 FROM reconciliation_batches b
 WHERE t.batch_id = b.id
   AND t.uploaded_by IS NULL
-  AND b.created_by IS NOT NULL;
+  AND b.uploaded_by IS NOT NULL;
 
 COMMENT ON COLUMN transactions.uploaded_by IS 'Keycloak subject ID of the batch uploader — SoD four-eyes validation (Phase 1)';
 COMMENT ON COLUMN transactions.version IS 'JPA @Version optimistic lock counter — prevents TOCTOU race conditions (Phase 1)';
