@@ -9,8 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -35,6 +38,7 @@ public class TransactionCorrectionService {
 
     private final TransactionRepository transactionRepository;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     /**
      * Corrects a transaction by closing the current version and inserting a new one.
@@ -65,13 +69,21 @@ public class TransactionCorrectionService {
             .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
             .getSingleResult();
 
-        Instant now = Instant.now();
+        // Step 2: Compute defensively bounded timestamp
+        // Fact-Checked: GiST EXCLUDE constraint crash prevention
+        // If failover node's clock drifts backward, clock.instant() could be
+        // BEFORE current.systemFrom, creating an overlapping range.
+        // MAX(clock, old.systemFrom + 1ms) guarantees chronological continuity.
+        Instant now = Collections.max(List.of(
+            clock.instant(),
+            current.getSystemFrom().plusMillis(1)
+        ));
 
-        // Step 2: Close the current version (set system_to = now)
+        // Step 3: Close the current version (set system_to = now)
         current.setSystemTo(now);
         transactionRepository.save(current);
 
-        // Step 3: Insert new version with corrected values
+        // Step 4: Insert new version with corrected values
         Transaction corrected = Transaction.builder()
             .logicalTransactionId(logicalTxId)
             .batch(current.getBatch())
