@@ -91,7 +91,7 @@ public class AIExceptionAnalyzer {
             ChatResponse response = chatModel.call(prompt);
             String json = response.getResult().getOutput().getText();
 
-            log.debug("AI raw response for tx={}: {}", unmatched.getId(), json);
+            log.debug("AI raw response for tx={}: {}", unmatched.getRowId(), json);
 
             // Correction #9: Defensive deserialization
             AISuggestion suggestion = converter.convert(json);
@@ -100,7 +100,7 @@ public class AIExceptionAnalyzer {
         } catch (Exception e) {
             // Correction #9: NEVER crash the pipeline on AI failure
             log.warn("AI analysis failed for tx={}: {}. Fail-open: transaction remains UNMATCHED.",
-                     unmatched.getId(), e.getMessage());
+                     unmatched.getRowId(), e.getMessage());
             return Optional.empty();
         }
     }

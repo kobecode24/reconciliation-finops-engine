@@ -100,7 +100,7 @@ class ConcurrentApprovalStressTest extends AbstractIntegrationTest {
         AtomicInteger failures = new AtomicInteger();
 
         List<Future<?>> futures = IntStream.range(0, threadCount)
-            .mapToObj(i -> exec.submit(() -> {
+            .<Future<?>>mapToObj(i -> exec.submit(() -> {
                 try {
                     gate.await();  // All threads wait at the gate
                     Transaction tx = transactionRepository.findById(txRowId).orElseThrow();
@@ -114,7 +114,6 @@ class ConcurrentApprovalStressTest extends AbstractIntegrationTest {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                return null;
             })).toList();
 
         gate.countDown();  // FIRE!

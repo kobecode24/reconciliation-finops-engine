@@ -1,5 +1,7 @@
 package com.finops.worker.config;
 
+import io.temporal.api.common.v1.Payload;
+import io.temporal.common.converter.DataConverter;
 import lombok.extern.slf4j.Slf4j;
 import io.temporal.common.context.ContextPropagator;
 import org.springframework.security.core.Authentication;
@@ -9,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -67,7 +70,31 @@ public class JwtContextPropagator implements ContextPropagator {
     }
 
     @Override
+    public Map<String, Payload> serializeContext(Object context) {
+        if (context instanceof String tokenValue) {
+            Map<String, Payload> serialized = new HashMap<>();
+            serialized.put(JWT_KEY,
+                DataConverter.getDefaultInstance().toPayload(tokenValue).orElse(null));
+            return serialized;
+        }
+        return Collections.emptyMap();
+    }
+
+    @Override
+    public Object deserializeContext(Map<String, Payload> context) {
+        if (context.containsKey(JWT_KEY)) {
+            return DataConverter.getDefaultInstance()
+                .fromPayload(context.get(JWT_KEY), String.class, String.class);
+        }
+        return null;
+    }
+
+    /**
+     * Clears SecurityContext to prevent context leak between workflow executions.
+     * This is NOT part of the ContextPropagator interface but used explicitly by callers.
+     */
     public void unsetCurrentContext() {
-        SecurityContextHolder.clearContext();  // Prevent context leak between workflow executions
+        SecurityContextHolder.clearContext();
     }
 }
+
