@@ -115,4 +115,51 @@ class SubsetSumMatchStrategyTest {
 
         assertFalse(result.isEmpty(), "Should find approximate match within 1% tolerance");
     }
+
+    // ── FPTAS Stress Cases (Plan Spec T2.4 / T2.5) ────────────────────
+
+    @Test
+    @DisplayName("50:1 many-to-one match: 50 × $2.00 → $100.00")
+    void fiftyToOneManyToOneMatch() {
+        // 50 transactions of $2.00 each, target = $100.00
+        List<BigDecimal> amounts = new java.util.ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            amounts.add(new BigDecimal("2.00"));
+        }
+        BigDecimal target = new BigDecimal("100.00");
+
+        List<Integer> result = strategy.findSubsetMatch(amounts, target, 0.001);
+
+        assertFalse(result.isEmpty(), "Should find subset matching $100.00");
+        assertEquals(50, result.size(), "Should match all 50 items");
+
+        // Verify sum equals target exactly
+        BigDecimal sum = result.stream()
+            .map(amounts::get)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertTrue(sum.compareTo(target) == 0,
+            "Sum should equal $100.00 exactly: got " + sum);
+    }
+
+    @Test
+    @DisplayName("BITSET_MAX circuit breaker: $15M target → fallback without crash")
+    void bitsetMaxCircuitBreaker() {
+        // $15,000,000.00 × 10^4 = 150,000,000,000 > BITSET_MAX (500,000,000)
+        // This MUST trigger the bounded backtracking fallback
+        List<BigDecimal> amounts = List.of(
+            new BigDecimal("5000000.00"),
+            new BigDecimal("5000000.00"),
+            new BigDecimal("5000000.00")
+        );
+        BigDecimal target = new BigDecimal("15000000.00");
+
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
+            List<Integer> result = strategy.findSubsetMatch(amounts, target, 0.001);
+            // Should not crash with NegativeArraySizeException or OOM
+            assertNotNull(result);
+            // Backtracking should find the match (3 items × $5M = $15M)
+            assertFalse(result.isEmpty(),
+                "Backtracking fallback should find $15M match from 3 × $5M");
+        });
+    }
 }
