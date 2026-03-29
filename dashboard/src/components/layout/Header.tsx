@@ -1,13 +1,12 @@
 import { useAuth } from '@/hooks/useAuth'
 import { useRealtimeUpdates } from '@/hooks/useWebSocket'
 import { ThemeToggle } from './ThemeToggle'
-import { useStore } from '@/store/useStore'
-import { Bell, LogOut, Wifi, WifiOff } from 'lucide-react'
+import { NotificationBell } from './NotificationBell'
+import { LogOut, Wifi, WifiOff } from 'lucide-react'
 
 export function Header() {
     const { displayName, signoutRedirect } = useAuth()
     const { isConnected } = useRealtimeUpdates()
-    const { unreadCount } = useStore()
 
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/80 px-6 backdrop-blur-md">
@@ -35,15 +34,8 @@ export function Header() {
                     </span>
                 </div>
 
-                {/* Notifications */}
-                <button className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent">
-                    <Bell className="h-4 w-4" />
-                    {unreadCount > 0 && (
-                        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-                            {unreadCount > 99 ? '99+' : unreadCount}
-                        </span>
-                    )}
-                </button>
+                {/* Notifications — P0.3 */}
+                <NotificationBell />
 
                 <ThemeToggle />
 

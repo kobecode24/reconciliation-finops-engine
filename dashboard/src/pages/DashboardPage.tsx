@@ -16,42 +16,72 @@ import { BatchVolumeChart } from '@/components/charts/BatchVolumeChart'
 import { BatchCard } from '@/components/batch/BatchCard'
 import { useStore } from '@/store/useStore'
 import type { WebSocketMessage } from '@/types/websocket'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
+import type { Batch } from '@/types/batch'
 
-// Demo data for charts when API is not connected
-const DEMO_VOLUME_DATA = [
-    { date: 'Mon', batches: 12, records: 45 },
-    { date: 'Tue', batches: 18, records: 72 },
-    { date: 'Wed', batches: 15, records: 58 },
-    { date: 'Thu', batches: 22, records: 91 },
-    { date: 'Fri', batches: 19, records: 67 },
-    { date: 'Sat', batches: 8, records: 24 },
-    { date: 'Sun', batches: 5, records: 15 },
-]
+/**
+ * Aggregate batches by creation date for the volume chart.
+ * Groups batches by day-of-week from their createdAt timestamp.
+ */
+function aggregateBatchVolume(batches: Batch[]): { date: string; batches: number; records: number }[] {
+    const dayMap = new Map<string, { batches: number; records: number }>()
+
+    for (const batch of batches) {
+        if (!batch.createdAt) continue
+        const day = new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date(batch.createdAt))
+        const existing = dayMap.get(day) ?? { batches: 0, records: 0 }
+        existing.batches += 1
+        existing.records += Math.round(batch.totalRecords / 100) // scale for chart readability
+        dayMap.set(day, existing)
+    }
+
+    // Return in chronological order (Mon→Sun)
+    const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    return order
+        .filter((d) => dayMap.has(d))
+        .map((d) => ({ date: d, ...dayMap.get(d)! }))
+}
 
 export function DashboardPage() {
     const queryClient = useQueryClient()
-    const { incrementUnread } = useStore()
+    const { addNotification } = useStore()
     const { data: stats, isLoading: statsLoading } = useBatchStats()
     const { data: batchesData, isLoading: batchesLoading } = useBatches({
         page: 0,
         size: 5,
     })
 
-    // WebSocket handler — invalidate queries on real-time updates
+    // Fetch more batches for the volume chart (last 50 for weekly aggregation)
+    const { data: volumeBatchesData } = useBatches({
+        page: 0,
+        size: 50,
+    })
+
+    // WebSocket handler — invalidate queries + populate notification center
     const handleWebSocketMessage = useCallback(
         (msg: WebSocketMessage) => {
-            if (
-                msg.type === 'BATCH_STATUS_UPDATE' ||
-                msg.type === 'BATCH_COMPLETED' ||
-                msg.type === 'BATCH_FAILED'
-            ) {
-                queryClient.invalidateQueries({ queryKey: ['batches'] })
-                queryClient.invalidateQueries({ queryKey: ['batchStats'] })
-                incrementUnread()
+            queryClient.invalidateQueries({ queryKey: ['batches'] })
+            queryClient.invalidateQueries({ queryKey: ['batchStats'] })
+
+            const notifMap: Record<string, { title: string; severity: 'info' | 'success' | 'warning' | 'error' }> = {
+                BATCH_STATUS_UPDATE: { title: 'Batch Updated', severity: 'info' },
+                BATCH_COMPLETED: { title: 'Batch Completed', severity: 'success' },
+                BATCH_FAILED: { title: 'Batch Failed', severity: 'error' },
+                RECONCILIATION_PROGRESS: { title: 'Reconciliation Progress', severity: 'info' },
+                DISCREPANCY_DETECTED: { title: 'Discrepancy Detected', severity: 'warning' },
             }
+
+            const info = notifMap[msg.type] ?? { title: msg.type, severity: 'info' as const }
+
+            addNotification({
+                type: msg.type,
+                title: info.title,
+                message: `Batch ${msg.batchId?.slice(0, 8) ?? '?'}… — ${msg.status ?? msg.type}`,
+                severity: info.severity,
+                timestamp: msg.timestamp ?? new Date().toISOString(),
+            })
         },
-        [queryClient, incrementUnread]
+        [queryClient, addNotification]
     )
 
     useRealtimeUpdates(handleWebSocketMessage)
@@ -94,6 +124,20 @@ export function DashboardPage() {
     ]
 
     const recentBatches = batchesData?.content ?? []
+
+    // P1.7: Compute real unmatched count from stats
+    const matchedCount = stats
+        ? Math.round(stats.totalReconciled * parseFloat(stats.matchRate || '0') / 100)
+        : 0
+    const unmatchedCount = stats
+        ? Math.max(0, stats.totalReconciled - matchedCount - stats.discrepancyCount)
+        : 0
+
+    // P1.6: Aggregate real batch data for volume chart
+    const volumeData = useMemo(
+        () => aggregateBatchVolume(volumeBatchesData?.content ?? []),
+        [volumeBatchesData]
+    )
 
     return (
         <div className="space-y-8">
@@ -158,8 +202,8 @@ export function DashboardPage() {
                     </h3>
                     <div className="h-64">
                         <ReconciliationPieChart
-                            matched={stats?.totalReconciled ?? 0}
-                            unmatched={0}
+                            matched={matchedCount}
+                            unmatched={unmatchedCount}
                             discrepancy={stats?.discrepancyCount ?? 0}
                         />
                     </div>
@@ -170,7 +214,7 @@ export function DashboardPage() {
                         Batch Volume (7 Days)
                     </h3>
                     <div className="h-64">
-                        <BatchVolumeChart data={DEMO_VOLUME_DATA} />
+                        <BatchVolumeChart data={volumeData} />
                     </div>
                 </div>
             </div>

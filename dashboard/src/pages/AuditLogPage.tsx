@@ -29,8 +29,12 @@ export function AuditLogPage() {
 function AuditLogContent() {
 
     const [actionFilter, setActionFilter] = useState<string>('')
+    const [fromDate, setFromDate] = useState<string>('')
+    const [toDate, setToDate] = useState<string>('')
     const { data, isLoading } = useAuditLogs({
         action: actionFilter || undefined,
+        from: fromDate || undefined,
+        to: toDate || undefined,
         size: 100,
     })
 
@@ -50,7 +54,7 @@ function AuditLogContent() {
             </div>
 
             {/* Filters */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Filter className="h-4 w-4" />
                     <span>Filter:</span>
@@ -68,6 +72,34 @@ function AuditLogContent() {
                     <option value="UPLOAD">Upload</option>
                     <option value="RESOLVE">Resolve</option>
                 </select>
+
+                {/* Date Range Picker (P1.8) */}
+                <div className="flex items-center gap-2">
+                    <label className="text-xs text-muted-foreground">From:</label>
+                    <input
+                        type="date"
+                        value={fromDate}
+                        onChange={(e) => setFromDate(e.target.value)}
+                        className="rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                </div>
+                <div className="flex items-center gap-2">
+                    <label className="text-xs text-muted-foreground">To:</label>
+                    <input
+                        type="date"
+                        value={toDate}
+                        onChange={(e) => setToDate(e.target.value)}
+                        className="rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                </div>
+                {(fromDate || toDate) && (
+                    <button
+                        onClick={() => { setFromDate(''); setToDate('') }}
+                        className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                        Clear dates
+                    </button>
+                )}
 
                 {data && (
                     <span className="text-xs text-muted-foreground">

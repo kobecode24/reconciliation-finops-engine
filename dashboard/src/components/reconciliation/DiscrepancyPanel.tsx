@@ -1,6 +1,8 @@
-import { X } from 'lucide-react'
+import { X, Loader2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { formatCurrency, variancePercent } from '@/lib/currency'
 import type { Transaction } from '@/types/transaction'
+import api from '@/services/api'
 
 interface DiscrepancyPanelProps {
     transaction: Transaction
@@ -10,9 +12,27 @@ interface DiscrepancyPanelProps {
 
 export function DiscrepancyPanel({
     transaction,
-    matchedTransaction,
+    matchedTransaction: externalMatch,
     onClose,
 }: DiscrepancyPanelProps) {
+    /**
+     * P1.5 Fix: Auto-fetch matched transaction via matchedWithId.
+     * Uses staleTime: Infinity — historical transactions are immutable.
+     * Falls back to externally provided matchedTransaction prop if available.
+     */
+    const { data: fetchedMatch, isLoading: matchLoading } = useQuery({
+        queryKey: ['transaction', transaction.matchedWithId],
+        queryFn: async () => {
+            const { data } = await api.get<Transaction>(
+                `/transactions/${transaction.matchedWithId}`
+            )
+            return data
+        },
+        enabled: !!transaction.matchedWithId && !externalMatch,
+        staleTime: Infinity,
+    })
+
+    const matchedTransaction = externalMatch ?? fetchedMatch ?? null
     return (
         <div className="fixed inset-y-0 right-0 z-50 w-full max-w-xl border-l border-border bg-card shadow-2xl">
             {/* Header */}
@@ -55,7 +75,12 @@ export function DiscrepancyPanel({
                         <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-warning">
                             Matched Record
                         </h4>
-                        {matchedTransaction ? (
+                        {matchLoading ? (
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Loading matched record...
+                            </div>
+                        ) : matchedTransaction ? (
                             <dl className="space-y-3">
                                 <ComparisonRow
                                     label="Amount"

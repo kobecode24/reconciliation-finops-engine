@@ -1,5 +1,18 @@
 import { create } from 'zustand'
 
+/** Maximum notification queue size (bounded per implementation plan). */
+const MAX_NOTIFICATIONS = 50
+
+export interface Notification {
+    id: string
+    type: string
+    title: string
+    message: string
+    severity: 'info' | 'success' | 'warning' | 'error'
+    timestamp: string
+    read: boolean
+}
+
 interface AppState {
     // Sidebar
     sidebarOpen: boolean
@@ -10,11 +23,17 @@ interface AppState {
     theme: 'light' | 'dark'
     toggleTheme: () => void
 
-    // Notifications
+    // Notifications — bounded queue (Claim G: dedup needs backend notificationId)
+    notifications: Notification[]
     unreadCount: number
+    addNotification: (n: Omit<Notification, 'id' | 'read'>) => void
+    markAllRead: () => void
+    clearNotifications: () => void
     incrementUnread: () => void
     resetUnread: () => void
 }
+
+let notifCounter = 0
 
 export const useStore = create<AppState>((set) => ({
     // Sidebar
@@ -32,8 +51,33 @@ export const useStore = create<AppState>((set) => ({
             return { theme: next }
         }),
 
-    // Notifications
+    // Notifications — bounded FIFO queue
+    notifications: [],
     unreadCount: 0,
+
+    addNotification: (n) =>
+        set((s) => {
+            const notification: Notification = {
+                ...n,
+                id: `notif-${Date.now()}-${++notifCounter}`,
+                read: false,
+            }
+            const updated = [notification, ...s.notifications].slice(0, MAX_NOTIFICATIONS)
+            return {
+                notifications: updated,
+                unreadCount: s.unreadCount + 1,
+            }
+        }),
+
+    markAllRead: () =>
+        set((s) => ({
+            notifications: s.notifications.map((n) => ({ ...n, read: true })),
+            unreadCount: 0,
+        })),
+
+    clearNotifications: () => set({ notifications: [], unreadCount: 0 }),
+
     incrementUnread: () => set((s) => ({ unreadCount: s.unreadCount + 1 })),
     resetUnread: () => set({ unreadCount: 0 }),
 }))
+

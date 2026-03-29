@@ -168,6 +168,10 @@ export function ReconciliationTable({ data, onRowClick }: ReconciliationTablePro
                     <option value="MATCHED">Matched</option>
                     <option value="UNMATCHED">Unmatched</option>
                     <option value="DISCREPANCY">Discrepancy</option>
+                    <option value="MANUAL_REVIEW">Manual Review</option>
+                    <option value="AI_SUGGESTED">AI Suggested</option>
+                    <option value="APPROVED">Approved</option>
+                    <option value="REJECTED">Rejected</option>
                 </select>
 
                 <span className="text-xs text-muted-foreground">
