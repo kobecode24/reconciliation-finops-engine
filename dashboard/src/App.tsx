@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { BatchUploadPage } from '@/pages/BatchUploadPage'
 import { ReconciliationPage } from '@/pages/ReconciliationPage'
+import { BatchDetailPage } from '@/pages/BatchDetailPage'
 import { AuditLogPage } from '@/pages/AuditLogPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -88,7 +89,7 @@ function AuthenticatedApp() {
         <Route index element={<DashboardPage />} />
         <Route path="upload" element={<BatchUploadPage />} />
         <Route path="reconciliation" element={<ReconciliationPage />} />
-        <Route path="batch/:batchId" element={<ReconciliationPage />} />
+        <Route path="batch/:batchId" element={<BatchDetailPage />} />
         <Route path="review" element={<ReviewPage />} />
         <Route path="audit" element={<AuditLogPage />} />
         <Route path="*" element={<NotFoundPage />} />

@@ -7,7 +7,9 @@ import {
     bulkApprove,
     type ReviewItem,
 } from '@/services/reviewService'
-import { ShieldCheck, ShieldX, Loader2, CheckCircle2, XCircle, Zap, Brain } from 'lucide-react'
+import { exportReviewsCsv, isExportInProgress } from '@/services/exportService'
+import { cn } from '@/lib/utils'
+import { ShieldCheck, ShieldX, Loader2, CheckCircle2, XCircle, Zap, Brain, Download } from 'lucide-react'
 
 /**
  * HITL Review Dashboard — SOX 404 Compliance.
@@ -25,6 +27,7 @@ export function ReviewPage() {
     const [bulkRationale, setBulkRationale] = useState('')
     const [showBulkModal, setShowBulkModal] = useState(false)
     const [page, setPage] = useState(0)
+    const [exportLoading, setExportLoading] = useState(false)
 
     // ── Data Fetching ──────────────────────────────────────────
     const { data, isLoading } = useQuery({
@@ -92,14 +95,44 @@ export function ReviewPage() {
                         review — SOX 404 HITL compliance
                     </p>
                 </div>
-                <button
-                    onClick={() => setShowBulkModal(true)}
-                    disabled={reviews.length === 0}
-                    className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-emerald-500 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
-                >
-                    <Zap className="h-4 w-4" />
-                    Bulk Approve
-                </button>
+                <div className="flex items-center gap-2">
+                    <button
+                        id="export-reviews-csv"
+                        onClick={async () => {
+                            if (isExportInProgress()) return
+                            setExportLoading(true)
+                            try {
+                                await exportReviewsCsv()
+                            } catch {
+                                // Toast integration in Sprint 2
+                            } finally {
+                                setExportLoading(false)
+                            }
+                        }}
+                        disabled={exportLoading || reviews.length === 0}
+                        className={cn(
+                            'flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium transition-all',
+                            exportLoading
+                                ? 'cursor-not-allowed bg-muted text-muted-foreground'
+                                : 'text-foreground hover:bg-accent active:scale-[0.98]'
+                        )}
+                    >
+                        {exportLoading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <Download className="h-4 w-4" />
+                        )}
+                        {exportLoading ? 'Exporting...' : 'Export CSV'}
+                    </button>
+                    <button
+                        onClick={() => setShowBulkModal(true)}
+                        disabled={reviews.length === 0}
+                        className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-emerald-500 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
+                    >
+                        <Zap className="h-4 w-4" />
+                        Bulk Approve
+                    </button>
+                </div>
             </div>
 
             {/* Stats Cards */}
