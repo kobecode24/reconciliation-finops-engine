@@ -10,6 +10,7 @@ import {
 import { exportReviewsCsv, isExportInProgress } from '@/services/exportService'
 import { cn } from '@/lib/utils'
 import { ShieldCheck, ShieldX, Loader2, CheckCircle2, XCircle, Zap, Brain, Download } from 'lucide-react'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 /**
  * HITL Review Dashboard — SOX 404 Compliance.
@@ -20,6 +21,7 @@ import { ShieldCheck, ShieldX, Loader2, CheckCircle2, XCircle, Zap, Brain, Downl
  * Sorted by lowest confidence first = most suspicious items on top.
  */
 export function ReviewPage() {
+    usePageTitle('AI Review')
     const queryClient = useQueryClient()
     const [selectedTx, setSelectedTx] = useState<ReviewItem | null>(null)
     const [rationale, setRationale] = useState('')

@@ -138,3 +138,60 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 }
+
+/* ═══════════════════════════════════════════ */
+/*  Mobile Responsive Sidebar (P2.13)         */
+/*  Using @media queries, NOT JS resize       */
+/* ═══════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+  /* Sidebar: overlay instead of push layout */
+  aside {
+    transform: translateX(-100%);
+    z-index: 50 !important;
+    width: 16rem !important;
+  }
+
+  aside[data-open="true"] {
+    transform: translateX(0);
+  }
+
+  /* Main content: no margin offset on mobile */
+  .ml-64,
+  .ml-16 {
+    margin-left: 0 !important;
+  }
+
+  /* Mobile backdrop when sidebar is open */
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+  }
+
+  .sidebar-backdrop[data-visible="true"] {
+    display: block;
+  }
+
+  /* Stack header actions */
+  header {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+}
+
+/* Skeleton loading animation (P2.11) */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
+
+.skeleton {
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+  animation-delay: 200ms;
+  background: var(--muted);
+  border-radius: var(--radius);
+}

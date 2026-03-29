@@ -10,6 +10,7 @@ import {
     AlertTriangle,
     ScrollText,
     ShieldCheck,
+    History,
     ChevronLeft,
     ChevronRight,
     Landmark,
@@ -41,6 +42,12 @@ const navItems = [
         roles: [ROLES.ANALYST, ROLES.ADMIN],
     },
     {
+        label: 'History',
+        href: '/history',
+        icon: History,
+        roles: [ROLES.ADMIN, ROLES.AUDITOR],
+    },
+    {
         label: 'Audit Log',
         href: '/audit',
         icon: ScrollText,
@@ -57,10 +64,18 @@ export function Sidebar() {
     )
 
     return (
-        <aside
-            className={cn(
-                'fixed left-0 top-0 z-40 flex h-full flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300',
-                sidebarOpen ? 'w-64' : 'w-16'
+        <>
+            {/* Mobile backdrop (P2.13) — hidden on desktop via CSS */}
+            <div
+                className="sidebar-backdrop"
+                data-visible={sidebarOpen}
+                onClick={toggleSidebar}
+            />
+            <aside
+                data-open={sidebarOpen}
+                className={cn(
+                    'fixed left-0 top-0 z-40 flex h-full flex-col border-r border-sidebar-border bg-sidebar transition-all duration-300',
+                    sidebarOpen ? 'w-64' : 'w-16'
             )}
         >
             {/* Logo */}
@@ -117,5 +132,6 @@ export function Sidebar() {
                 </button>
             </div>
         </aside>
+        </>
     )
 }

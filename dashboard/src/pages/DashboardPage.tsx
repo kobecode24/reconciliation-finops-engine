@@ -16,6 +16,7 @@ import { BatchVolumeChart } from '@/components/charts/BatchVolumeChart'
 import { BatchCard } from '@/components/batch/BatchCard'
 import { useStore } from '@/store/useStore'
 import type { WebSocketMessage } from '@/types/websocket'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useCallback, useMemo } from 'react'
 import type { Batch } from '@/types/batch'
 
@@ -45,6 +46,7 @@ function aggregateBatchVolume(batches: Batch[]): { date: string; batches: number
 export function DashboardPage() {
     const queryClient = useQueryClient()
     const { addNotification } = useStore()
+    usePageTitle('Dashboard')
     const { data: stats, isLoading: statsLoading } = useBatchStats()
     const { data: batchesData, isLoading: batchesLoading } = useBatches({
         page: 0,

@@ -1,7 +1,9 @@
 import { BatchUploader } from '@/components/batch/BatchUploader'
 import { FileSpreadsheet } from 'lucide-react'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function BatchUploadPage() {
+    usePageTitle('Upload Batch')
     return (
         <div className="mx-auto max-w-3xl space-y-8">
             <div>

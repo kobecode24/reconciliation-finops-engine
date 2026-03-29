@@ -9,6 +9,7 @@ import { ReconciliationPage } from '@/pages/ReconciliationPage'
 import { BatchDetailPage } from '@/pages/BatchDetailPage'
 import { AuditLogPage } from '@/pages/AuditLogPage'
 import { ReviewPage } from '@/pages/ReviewPage'
+import { TransactionHistoryPage } from '@/pages/TransactionHistoryPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { Loader2 } from 'lucide-react'
 
@@ -91,6 +92,7 @@ function AuthenticatedApp() {
         <Route path="reconciliation" element={<ReconciliationPage />} />
         <Route path="batch/:batchId" element={<BatchDetailPage />} />
         <Route path="review" element={<ReviewPage />} />
+        <Route path="history" element={<TransactionHistoryPage />} />
         <Route path="audit" element={<AuditLogPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

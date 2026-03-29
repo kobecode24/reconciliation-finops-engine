@@ -8,8 +8,10 @@ import { exportBatchCsv, isExportInProgress } from '@/services/exportService'
 import type { Transaction } from '@/types/transaction'
 import { cn } from '@/lib/utils'
 import { FileSearch, Loader2, Download, ExternalLink } from 'lucide-react'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function ReconciliationPage() {
+    usePageTitle('Reconciliation')
     const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
     const [selectedTx, setSelectedTx] = useState<Transaction | null>(null)
     const [exportLoading, setExportLoading] = useState(false)

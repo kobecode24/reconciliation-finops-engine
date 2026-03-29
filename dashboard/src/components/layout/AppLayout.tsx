@@ -1,12 +1,14 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { ErrorBoundary } from './ErrorBoundary'
 import { useStore } from '@/store/useStore'
 import { cn } from '@/lib/utils'
 import { useEffect } from 'react'
 
 export function AppLayout() {
     const { sidebarOpen } = useStore()
+    const location = useLocation()
 
     useEffect(() => {
         document.body.setAttribute('data-hydration-state', 'complete')
@@ -26,9 +28,12 @@ export function AppLayout() {
                 <Header />
 
                 <main className="flex-1 overflow-y-auto p-6">
-                    <Outlet />
+                    <ErrorBoundary resetKey={location.key}>
+                        <Outlet />
+                    </ErrorBoundary>
                 </main>
             </div>
         </div>
     )
 }
+

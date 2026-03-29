@@ -4,8 +4,10 @@ import { useAuditLogs } from '@/hooks/useAuditLogs'
 import { RoleGuard } from '@/components/layout/RoleGuard'
 import { ROLES } from '@/lib/constants'
 import { ScrollText, Loader2, Filter, ShieldAlert } from 'lucide-react'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 export function AuditLogPage() {
+    usePageTitle('Audit Log')
     return (
         <RoleGuard
             allowedRoles={[ROLES.ADMIN, ROLES.AUDITOR]}

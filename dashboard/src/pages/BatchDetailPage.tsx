@@ -20,6 +20,7 @@ import {
     XCircle,
     Loader2,
 } from 'lucide-react'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 /**
  * Dedicated Batch Detail Page (P0.4).
@@ -34,6 +35,7 @@ import {
  * - DiscrepancyPanel for inspecting individual transactions
  */
 export function BatchDetailPage() {
+    usePageTitle('Batch Detail')
     const { batchId } = useParams<{ batchId: string }>()
     const [selectedTx, setSelectedTx] = useState<Transaction | null>(null)
     const [exportLoading, setExportLoading] = useState(false)
