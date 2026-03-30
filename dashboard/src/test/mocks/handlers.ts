@@ -150,29 +150,33 @@ export const restHandlers = [
         HttpResponse.json([mockHistoricalTransactions[0]]),
     ),
 
-    // ── Audit Endpoints ──
-
-    // GET /api/v1/audit — audit log entries
+    // GET /api/v1/audit — audit log entries (matches AuditLog type)
     http.get('/api/v1/audit', () =>
         HttpResponse.json({
             content: [
                 {
-                    id: 'audit-001',
-                    action: 'BATCH_CREATED',
+                    id: 1,
+                    action: 'CREATE',
                     entityType: 'BATCH',
-                    entityId: 'batch-001',
-                    userId: 'john.doe',
-                    timestamp: '2026-03-01T10:00:00Z',
-                    details: 'Created batch invoices-2026-Q1.csv',
+                    entityId: 'b1a2c3d4-e5f6-7890-abcd-ef1234567890',
+                    actor: 'john.doe',
+                    beforeState: null,
+                    afterState: { status: 'PENDING', fileName: 'invoices-2026-Q1.csv' },
+                    ipAddress: '192.168.1.10',
+                    traceId: 'abc123def456ghi789jkl012mno345pq',
+                    createdAt: new Date(Date.now() - 300_000).toISOString(), // 5 min ago
                 },
                 {
-                    id: 'audit-002',
-                    action: 'RECONCILIATION_COMPLETED',
-                    entityType: 'BATCH',
-                    entityId: 'batch-001',
-                    userId: 'system',
-                    timestamp: '2026-03-01T10:05:00Z',
-                    details: 'Reconciliation completed: 9850 matched, 150 discrepancies',
+                    id: 2,
+                    action: 'MATCH',
+                    entityType: 'TRANSACTION',
+                    entityId: 'f9e8d7c6-b5a4-3210-fedc-ba0987654321',
+                    actor: 'system',
+                    beforeState: { matchStatus: 'UNMATCHED' },
+                    afterState: { matchStatus: 'MATCHED', matchConfidence: '97.5' },
+                    ipAddress: '10.0.0.1',
+                    traceId: 'xyz789abc012def345ghi678jkl901mno',
+                    createdAt: new Date(Date.now() - 60_000).toISOString(), // 1 min ago
                 },
             ],
             totalElements: 2,
