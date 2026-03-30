@@ -2,13 +2,20 @@
  * MSW REST API Handlers
  *
  * Intercepts all HTTP requests at the network boundary.
- * Matches every endpoint used by batchService.ts and auditService.ts.
+ * Matches every endpoint used by batchService.ts, auditService.ts,
+ * reviewService.ts, historyService.ts, and exportService.ts.
  *
  * CRITICAL: Monetary values are STRINGS — matching backend
  * Jackson @JsonFormat(shape = STRING) on BigDecimal fields.
  */
 import { http, HttpResponse } from 'msw'
-import { mockBatches, mockBatchStats, mockTransactions } from './data/factories'
+import {
+    mockBatches,
+    mockBatchStats,
+    mockTransactions,
+    mockReviewItems,
+    mockHistoricalTransactions,
+} from './data/factories'
 
 export const restHandlers = [
     // ── Batch Endpoints ──
@@ -65,6 +72,84 @@ export const restHandlers = [
         }),
     ),
 
+    // GET /api/v1/batches/:id/export/csv — export batch as CSV blob
+    http.get('/api/v1/batches/:id/export/csv', ({ params }) =>
+        new HttpResponse('id,ref,amount\ntx-001,INV-001,100.10\n', {
+            status: 200,
+            headers: {
+                'Content-Type': 'text/csv',
+                'Content-Disposition': `attachment; filename="batch_${params.id}.csv"`,
+            },
+        }),
+    ),
+
+    // ── Review Endpoints ──
+
+    // GET /api/v1/review/pending — paginated pending reviews
+    http.get('/api/v1/review/pending', () =>
+        HttpResponse.json({
+            content: mockReviewItems,
+            totalElements: mockReviewItems.length,
+        }),
+    ),
+
+    // GET /api/v1/review/count — pending review count
+    http.get('/api/v1/review/count', () => HttpResponse.json(2)),
+
+    // POST /api/v1/review/:id/approve — approve AI suggestion
+    http.post('/api/v1/review/:id/approve', async ({ params, request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        const item = mockReviewItems.find((r) => r.id === params.id)
+        if (!item) return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json({
+            ...item,
+            matchStatus: 'APPROVED',
+            approvedAt: '2026-03-15T12:00:00Z',
+            approvedBy: 'analyst-user',
+            reviewRationale: body.rationale,
+        })
+    }),
+
+    // POST /api/v1/review/:id/reject — reject AI suggestion
+    http.post('/api/v1/review/:id/reject', async ({ params, request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        const item = mockReviewItems.find((r) => r.id === params.id)
+        if (!item) return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json({
+            ...item,
+            matchStatus: 'REJECTED',
+            reviewRationale: body.rationale,
+        })
+    }),
+
+    // POST /api/v1/review/bulk-approve — bulk approve above confidence threshold
+    http.post('/api/v1/review/bulk-approve', () =>
+        HttpResponse.json({ approvedCount: 1, eligibleCount: 2 }),
+    ),
+
+    // GET /api/v1/review/export/csv — export reviews as CSV blob
+    http.get('/api/v1/review/export/csv', () =>
+        new HttpResponse('id,ref,amount,status\nreview-001,INV-0050,1234.56,AI_SUGGESTED\n', {
+            status: 200,
+            headers: {
+                'Content-Type': 'text/csv',
+                'Content-Disposition': 'attachment; filename="pending_reviews.csv"',
+            },
+        }),
+    ),
+
+    // ── History Endpoints ──
+
+    // GET /api/v1/history/:logicalTxId — full revision history
+    http.get('/api/v1/history/:logicalTxId', () =>
+        HttpResponse.json(mockHistoricalTransactions),
+    ),
+
+    // GET /api/v1/history/:logicalTxId/as-of — time-travel query
+    http.get('/api/v1/history/:logicalTxId/as-of', () =>
+        HttpResponse.json([mockHistoricalTransactions[0]]),
+    ),
+
     // ── Audit Endpoints ──
 
     // GET /api/v1/audit — audit log entries
@@ -94,3 +179,4 @@ export const restHandlers = [
         }),
     ),
 ]
+

@@ -8,6 +8,8 @@
  */
 import type { Batch, BatchStats } from '@/types/batch'
 import type { Transaction } from '@/types/transaction'
+import type { ReviewItem } from '@/services/reviewService'
+import type { HistoricalTransaction } from '@/types/history'
 
 export const mockBatches: Batch[] = [
     {
@@ -110,5 +112,97 @@ export const mockTransactions: Transaction[] = [
         matchConfidence: null,
         rawData: { invoiceNumber: 'INV-2026-0003', amount: '0.10' },
         createdAt: '2026-03-01T10:03:00Z',
+    },
+]
+
+export const mockReviewItems: ReviewItem[] = [
+    {
+        id: 'review-001',
+        transactionRef: 'INV-2026-0050',
+        amount: '1234.56',
+        currency: 'USD',
+        transactionDate: '2026-03-10',
+        counterparty: 'Stark Industries',
+        description: 'Q1 consulting invoice',
+        matchStatus: 'AI_SUGGESTED',
+        matchConfidence: '87.50',
+        aiReasoning: 'Amount within 2% of bank deposit DEP-9981',
+        aiModel: 'finops-matcher-v3',
+        approvedAt: null,
+        approvedBy: null,
+        reviewRationale: null,
+        batchId: 'batch-001',
+        createdAt: '2026-03-10T14:00:00Z',
+    },
+    {
+        id: 'review-002',
+        transactionRef: 'INV-2026-0051',
+        amount: '567.89',
+        currency: 'EUR',
+        transactionDate: '2026-03-11',
+        counterparty: 'Oscorp Ltd',
+        description: 'Maintenance fee',
+        matchStatus: 'AI_SUGGESTED',
+        matchConfidence: '72.30',
+        aiReasoning: 'Partial match on reference and date',
+        aiModel: 'finops-matcher-v3',
+        approvedAt: null,
+        approvedBy: null,
+        reviewRationale: null,
+        batchId: 'batch-001',
+        createdAt: '2026-03-11T09:00:00Z',
+    },
+]
+
+export const mockHistoricalTransactions: HistoricalTransaction[] = [
+    {
+        rowId: 'hist-001',
+        logicalTransactionId: 'ltx-001',
+        sourceType: 'INVOICE',
+        transactionRef: 'INV-2026-0001',
+        amount: '100.10',
+        currency: 'USD',
+        transactionDate: '2026-03-01',
+        counterparty: 'Acme Corp',
+        description: 'Original entry',
+        matchStatus: 'MATCHED',
+        matchConfidence: '99.50',
+        validFrom: '2026-03-01T10:00:00Z',
+        validTo: null,
+        systemFrom: '2026-03-01T10:01:00Z',
+        systemTo: null,
+        aiReasoning: null,
+        aiModel: null,
+        approvedAt: '2026-03-01T11:00:00Z',
+        approvedBy: 'john.doe',
+        reviewRationale: 'Verified against bank statement',
+        uploadedBy: 'jane.smith',
+        createdAt: '2026-03-01T10:01:00Z',
+        rawData: { invoiceNumber: 'INV-2026-0001', amount: '100.10' },
+    },
+    {
+        rowId: 'hist-002',
+        logicalTransactionId: 'ltx-001',
+        sourceType: 'INVOICE',
+        transactionRef: 'INV-2026-0001',
+        amount: '100.00',
+        currency: 'USD',
+        transactionDate: '2026-03-01',
+        counterparty: 'Acme Corp',
+        description: 'Corrected amount',
+        matchStatus: 'MATCHED',
+        matchConfidence: '99.80',
+        validFrom: '2026-03-01T10:00:00Z',
+        validTo: '2026-03-05T14:00:00Z',
+        systemFrom: '2026-03-05T14:00:00Z',
+        systemTo: null,
+        aiReasoning: null,
+        aiModel: null,
+        approvedAt: '2026-03-05T15:00:00Z',
+        approvedBy: 'admin',
+        reviewRationale: 'Amount corrected per vendor invoice',
+        uploadedBy: 'jane.smith',
+        createdAt: '2026-03-05T14:00:00Z',
+        rawData: { invoiceNumber: 'INV-2026-0001', amount: '100.00' },
     },
 ]
