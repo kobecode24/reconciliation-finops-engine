@@ -50,7 +50,7 @@ class AuditProxyControllerTest {
     void listAuditLogs() {
         // Mock the WebClient call chain
         WebClient.RequestHeadersUriSpec<?> uriSpec = mockWebClientGet();
-        when(uriSpec.uri(anyString())).thenReturn(uriSpec);
+        org.mockito.Mockito.doReturn(uriSpec).when(uriSpec).uri(anyString());
         mockWebClientRetrieve(uriSpec, "[{\"id\":\"1\",\"eventType\":\"BATCH_COMPLETED\"}]");
 
         webTestClient
@@ -70,7 +70,7 @@ class AuditProxyControllerTest {
     @DisplayName("GET /api/v1/audit/entity/BATCH/{id} → proxies entity query")
     void getByEntity() {
         WebClient.RequestHeadersUriSpec<?> uriSpec = mockWebClientGet();
-        when(uriSpec.uri(anyString())).thenReturn(uriSpec);
+        org.mockito.Mockito.doReturn(uriSpec).when(uriSpec).uri(anyString());
         mockWebClientRetrieve(uriSpec, "{\"content\":[]}");
 
         webTestClient
@@ -85,7 +85,7 @@ class AuditProxyControllerTest {
     @DisplayName("GET /api/v1/audit/actor/{actor} → proxies actor query")
     void getByActor() {
         WebClient.RequestHeadersUriSpec<?> uriSpec = mockWebClientGet();
-        when(uriSpec.uri(anyString())).thenReturn(uriSpec);
+        org.mockito.Mockito.doReturn(uriSpec).when(uriSpec).uri(anyString());
         mockWebClientRetrieve(uriSpec, "{\"content\":[]}");
 
         webTestClient
@@ -101,14 +101,14 @@ class AuditProxyControllerTest {
     @SuppressWarnings("unchecked")
     private WebClient.RequestHeadersUriSpec<?> mockWebClientGet() {
         WebClient.RequestHeadersUriSpec uriSpec = org.mockito.Mockito.mock(WebClient.RequestHeadersUriSpec.class);
-        when(auditWebClient.get()).thenReturn(uriSpec);
+        org.mockito.Mockito.doReturn(uriSpec).when(auditWebClient).get();
         return uriSpec;
     }
 
     @SuppressWarnings("unchecked")
     private void mockWebClientRetrieve(WebClient.RequestHeadersUriSpec<?> uriSpec, String responseBody) {
         WebClient.ResponseSpec responseSpec = org.mockito.Mockito.mock(WebClient.ResponseSpec.class);
-        when(((WebClient.RequestHeadersSpec<?>) uriSpec).retrieve()).thenReturn(responseSpec);
+        org.mockito.Mockito.doReturn(responseSpec).when((WebClient.RequestHeadersSpec<?>) uriSpec).retrieve();
         when(responseSpec.bodyToMono(String.class)).thenReturn(Mono.just(responseBody));
     }
 

@@ -59,7 +59,7 @@ class AuditQueryControllerTest {
                 .andExpect(jsonPath("$.content").isArray())
                 .andExpect(jsonPath("$.content[0].eventType").value("BATCH_COMPLETED"))
                 .andExpect(jsonPath("$.content[0].entityType").value("BATCH"))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.page.totalElements").value(1));
 
         verify(auditService).findAll(any(Pageable.class));
     }

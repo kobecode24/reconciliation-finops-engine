@@ -291,12 +291,16 @@ class CsvFormatParserTest {
     class ErrorHandling {
 
         @Test
-        @DisplayName("Malformed row (non-numeric amount) → skip row, continue parsing")
+        @DisplayName("Malformed row (invalid date) → skip row, continue parsing")
         void malformedRowSkipped() {
+            // CsvFormatParser error handling:
+            //   IllegalArgumentException (bad amount) → FATAL, re-thrown (line 89-92)
+            //   Generic Exception (bad date, etc.) → SKIPPED, logged as warning (line 93-95)
+            // This test uses a valid amount but invalid date to trigger the skip path
             String csv = STANDARD_HEADER + "\n"
                     + "BANK,REF-001,100.00,USD,2025-01-01,Good,Valid row\n"
-                    + "BANK,REF-002,INVALID_DATE,USD,not-a-date,Bad,Invalid date\n"
-                    + "BANK,REF-003,200.00,USD,2025-01-02,Good,Another valid row\n";
+                    + "BANK,REF-002,200.00,USD,not-a-valid-date,Bad,Invalid date\n"
+                    + "BANK,REF-003,300.00,USD,2025-01-02,Good,Another valid row\n";
 
             List<Transaction> txns = parseBuffered(csv);
 

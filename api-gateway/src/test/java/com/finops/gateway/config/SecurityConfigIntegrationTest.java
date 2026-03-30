@@ -22,8 +22,7 @@ import reactor.core.publisher.Mono;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import org.springframework.kafka.core.KafkaTemplate;
 
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+
 
 /**
  * Integration test for {@link SecurityConfig} — RBAC enforcement via mockJwt().
@@ -157,8 +156,8 @@ class SecurityConfigIntegrationTest {
         @Test
         @DisplayName("ANALYST can GET /api/v1/batches")
         void analystCanGetBatches() {
-            // Mock so the proxy doesn't NPE on the WebClient call
-            when(workerWebClient.get()).thenReturn(WebClient.builder().build().get());
+            // No WebClient mocking needed — security test only checks 401/403
+            // A 500 from un-mocked downstream proves security passed
 
             webTestClient
                     .mutateWith(mockJwtWithRole("ROLE_FINOPS_ANALYST"))
@@ -174,7 +173,6 @@ class SecurityConfigIntegrationTest {
         @Test
         @DisplayName("AUDITOR can GET /api/v1/batches (read-only)")
         void auditorCanGetBatches() {
-            when(workerWebClient.get()).thenReturn(WebClient.builder().build().get());
 
             webTestClient
                     .mutateWith(mockJwtWithRole("ROLE_FINOPS_AUDITOR"))
@@ -188,7 +186,6 @@ class SecurityConfigIntegrationTest {
         @Test
         @DisplayName("ADMIN can GET /api/v1/batches")
         void adminCanGetBatches() {
-            when(workerWebClient.get()).thenReturn(WebClient.builder().build().get());
 
             webTestClient
                     .mutateWith(mockJwtWithRole("ROLE_FINOPS_ADMIN"))

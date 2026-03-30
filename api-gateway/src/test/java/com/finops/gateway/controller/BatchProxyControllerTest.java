@@ -104,23 +104,23 @@ class BatchProxyControllerTest {
     @SuppressWarnings("unchecked")
     private void mockWorkerGetResponse(String expectedUri, String responseBody) {
         WebClient.RequestHeadersUriSpec uriSpec = mock(WebClient.RequestHeadersUriSpec.class);
-        when(workerWebClient.get()).thenReturn(uriSpec);
-        when(uriSpec.uri(eq(expectedUri))).thenReturn(uriSpec);
-        when(uriSpec.uri(eq(expectedUri), any(Object.class))).thenReturn(uriSpec);
+        doReturn(uriSpec).when(workerWebClient).get();
+        doReturn(uriSpec).when(uriSpec).uri(eq(expectedUri));
+        doReturn(uriSpec).when(uriSpec).uri(eq(expectedUri), any(Object.class));
 
         WebClient.ResponseSpec responseSpec = mock(WebClient.ResponseSpec.class);
-        when(uriSpec.retrieve()).thenReturn(responseSpec);
+        doReturn(responseSpec).when(uriSpec).retrieve();
         when(responseSpec.bodyToMono(String.class)).thenReturn(Mono.just(responseBody));
     }
 
     @SuppressWarnings("unchecked")
     private void mockWorkerGetResponseWithUri(String responseBody) {
         WebClient.RequestHeadersUriSpec uriSpec = mock(WebClient.RequestHeadersUriSpec.class);
-        when(workerWebClient.get()).thenReturn(uriSpec);
-        when(uriSpec.uri(any(Function.class))).thenReturn(uriSpec);
+        doReturn(uriSpec).when(workerWebClient).get();
+        doReturn(uriSpec).when(uriSpec).uri(any(Function.class));
 
         WebClient.ResponseSpec responseSpec = mock(WebClient.ResponseSpec.class);
-        when(uriSpec.retrieve()).thenReturn(responseSpec);
+        doReturn(responseSpec).when(uriSpec).retrieve();
         when(responseSpec.bodyToMono(String.class)).thenReturn(Mono.just(responseBody));
     }
 
