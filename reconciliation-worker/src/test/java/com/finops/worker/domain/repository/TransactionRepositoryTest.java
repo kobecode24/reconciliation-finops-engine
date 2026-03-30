@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TransactionRepositoryTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_test")
             .withUsername("test")
             .withPassword("test");
