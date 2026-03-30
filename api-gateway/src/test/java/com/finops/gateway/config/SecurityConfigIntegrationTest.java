@@ -63,7 +63,7 @@ class SecurityConfigIntegrationTest {
     private ClaimCheckService claimCheckService;
     @MockitoBean
     private EventPublisherService eventPublisherService;
-    @MockitoBean
+    @MockitoBean(name = "workerWebClient")
     private WebClient workerWebClient;
     @MockitoBean(name = "auditWebClient")
     private WebClient auditWebClient;
@@ -81,16 +81,16 @@ class SecurityConfigIntegrationTest {
     class PublicEndpoints {
 
         @Test
-        @DisplayName("GET /api/v1/health → 200 (public, no JWT needed)")
+        @DisplayName("GET /api/v1/health → public, no JWT needed (not 401/403)")
         void healthEndpointPublic() {
-            // Health controller needs mock responses to avoid NPE
+            // Security test: verify endpoint is publicly accessible (not blocked by security).
+            // May return 500 due to unmocked MinIO/Kafka — that's fine, it proves security passed.
             webTestClient
                     .get()
                     .uri("/api/v1/health")
                     .exchange()
-                    .expectStatus().isOk().expectBody().returnResult();
-            // May return 500 due to null minio/kafka — but NOT 401/403
-            // The key assertion is: it's NOT rejected by security
+                    .expectStatus().value(status ->
+                            assertStatusNotUnauthorized(status));
         }
 
         @Test

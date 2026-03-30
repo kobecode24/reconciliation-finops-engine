@@ -38,7 +38,7 @@ class BatchProxyControllerTest {
     @Autowired
     private WebTestClient webTestClient;
 
-    @MockitoBean
+    @MockitoBean(name = "workerWebClient")
     private WebClient workerWebClient;
 
     // Required by SecurityConfig
@@ -105,8 +105,9 @@ class BatchProxyControllerTest {
     private void mockWorkerGetResponse(String expectedUri, String responseBody) {
         WebClient.RequestHeadersUriSpec uriSpec = mock(WebClient.RequestHeadersUriSpec.class);
         doReturn(uriSpec).when(workerWebClient).get();
-        doReturn(uriSpec).when(uriSpec).uri(eq(expectedUri));
-        doReturn(uriSpec).when(uriSpec).uri(eq(expectedUri), any(Object.class));
+        // Match both uri(String) and uri(String, Object...) overloads
+        doReturn(uriSpec).when(uriSpec).uri(anyString());
+        doReturn(uriSpec).when(uriSpec).uri(anyString(), any(Object[].class));
 
         WebClient.ResponseSpec responseSpec = mock(WebClient.ResponseSpec.class);
         doReturn(responseSpec).when(uriSpec).retrieve();

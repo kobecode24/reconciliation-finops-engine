@@ -59,7 +59,7 @@ class AuditProxyControllerTest {
                 .uri("/api/v1/audit")
                 .exchange()
                 .expectStatus().isOk()
-                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .expectBody(String.class)
                 .value(body -> {
                     assert body.contains("BATCH_COMPLETED");
