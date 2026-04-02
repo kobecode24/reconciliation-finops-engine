@@ -186,6 +186,7 @@ class LiveAIInferenceE2ETest {
         // ── Scenario 1: Obvious exact match ─────────────────────────
         bankExact = txRepo.save(Transaction.builder()
                 .batch(testBatch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("TXN-EXACT-001")
                 .counterparty("Acme Corp International")
@@ -196,6 +197,7 @@ class LiveAIInferenceE2ETest {
 
         erpExact = txRepo.save(Transaction.builder()
                 .batch(testBatch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("ERP")
                 .transactionRef("TXN-EXACT-001-ERP")
                 .counterparty("ACME CORP INTERNATIONAL")
@@ -207,6 +209,7 @@ class LiveAIInferenceE2ETest {
         // ── Scenario 2: Wire fee ($15 deduction) ────────────────────
         bankWireFee = txRepo.save(Transaction.builder()
                 .batch(testBatch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("TXN-WIRE-001")
                 .counterparty("GlobalPay Ltd")
@@ -218,6 +221,7 @@ class LiveAIInferenceE2ETest {
 
         erpWireFee = txRepo.save(Transaction.builder()
                 .batch(testBatch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("ERP")
                 .transactionRef("TXN-WIRE-001-ERP")
                 .counterparty("GlobalPay Limited")
@@ -230,6 +234,7 @@ class LiveAIInferenceE2ETest {
         // ── Scenario 3: Orphan (no match exists) ────────────────────
         orphanBank = txRepo.save(Transaction.builder()
                 .batch(testBatch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("TXN-ORPHAN-001")
                 .counterparty("Unknown Foreign Entity XYZ")
