@@ -125,7 +125,10 @@ class ReconciliationPipelineIntegrationTest {
                 .matchStatus(MatchStatus.UNMATCHED)
                 .build();
 
-        transactionRepository.saveAll(List.of(bankTx, erpTx, unmatchedTx));
+        List<Transaction> savedTxs = transactionRepository.saveAll(List.of(bankTx, erpTx, unmatchedTx));
+        bankTx = savedTxs.get(0);
+        erpTx = savedTxs.get(1);
+        unmatchedTx = savedTxs.get(2);
 
         // 4. Simulate matching engine: find candidates for bank transaction
         List<Transaction> candidates = transactionRepository
@@ -134,7 +137,7 @@ class ReconciliationPipelineIntegrationTest {
         assertThat(candidates).hasSize(1);
         assertThat(candidates.get(0).getTransactionRef()).isEqualTo("INV-2026-00042");
 
-        // 5. Mark matched transactions
+        // 5. Mark matched transactions (modify managed entities directly)
         bankTx.setMatchStatus(MatchStatus.MATCHED);
         bankTx.setMatchedWithId(erpTx.getRowId());
         erpTx.setMatchStatus(MatchStatus.MATCHED);
