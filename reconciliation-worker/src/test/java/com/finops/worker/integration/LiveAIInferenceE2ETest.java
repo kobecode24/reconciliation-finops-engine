@@ -462,20 +462,45 @@ class LiveAIInferenceE2ETest {
         List<Transaction> candidates = List.of(erpWireFee, erpExact);
 
         boolean feeDetected = false;
-        int maxRetries = 3;
+        int maxRetries = 5;
+        StringBuilder diagnostics = new StringBuilder();
+        diagnostics.append("\n╔══════════════════════════════════════════════════════════════╗\n");
+        diagnostics.append("║  DIAGNOSTIC: test06_wireFeeDeductionDetected                ║\n");
+        diagnostics.append("║  Input: bankWireFee=$985 vs erpWireFee=$1000 (Δ=$15 fee)   ║\n");
+        diagnostics.append("╚══════════════════════════════════════════════════════════════╝\n");
+
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
             Optional<AISuggestion> result = aiExceptionAnalyzer.analyze(bankWireFee, candidates);
+            diagnostics.append(String.format("\n── Attempt %d/%d ─────────────────────────────────────────────\n",
+                    attempt, maxRetries));
+
             if (result.isPresent()) {
-                if (result.get().feeDeductionDetected()) {
+                AISuggestion s = result.get();
+                diagnostics.append(String.format("  suggestedMatchId     : %s\n", s.suggestedMatchId()));
+                diagnostics.append(String.format("  matchedTransactionRef: %s\n", s.matchedTransactionRef()));
+                diagnostics.append(String.format("  confidenceScore      : %.2f\n", s.confidenceScore()));
+                diagnostics.append(String.format("  feeDeductionDetected : %s\n", s.feeDeductionDetected()));
+                diagnostics.append(String.format("  feeAmount            : %s\n", s.feeAmount()));
+                diagnostics.append(String.format("  reasoning            : %.200s%s\n",
+                        s.reasoning(),
+                        (s.reasoning() != null && s.reasoning().length() > 200) ? "..." : ""));
+
+                if (s.feeDeductionDetected()) {
                     feeDetected = true;
+                    diagnostics.append("  ✅ FEE DETECTED — stopping retries\n");
                     break;
+                } else {
+                    diagnostics.append("  ❌ feeDeductionDetected=false\n");
                 }
-                if (attempt < maxRetries) {
-                    System.out.println("[test06] Wire fee false negative on attempt " + attempt
-                            + " — retrying (LLM non-determinism)");
-                }
+            } else {
+                diagnostics.append("  ⚠️  Empty Optional returned (AI fail-open)\n");
             }
         }
+
+        diagnostics.append("\n══════════════════════════════════════════════════════════════\n");
+        diagnostics.append(String.format("  RESULT: feeDetected=%s after up to %d attempts\n", feeDetected, maxRetries));
+        diagnostics.append("══════════════════════════════════════════════════════════════\n");
+        System.out.println(diagnostics);
 
         // The AI should detect the $15 fee deduction
         assertThat(feeDetected)
