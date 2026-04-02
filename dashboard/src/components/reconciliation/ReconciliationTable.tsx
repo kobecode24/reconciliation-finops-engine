@@ -154,6 +154,7 @@ export function ReconciliationTable({ data, onRowClick }: ReconciliationTablePro
 
                 {/* Status filter */}
                 <select
+                    aria-label="Filter by match status"
                     value={(columnFilters.find((f) => f.id === 'matchStatus')?.value as string) ?? ''}
                     onChange={(e) =>
                         setColumnFilters(
