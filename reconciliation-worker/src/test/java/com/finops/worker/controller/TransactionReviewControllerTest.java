@@ -4,6 +4,7 @@ import com.finops.worker.domain.entity.ReconciliationBatch;
 import com.finops.worker.domain.entity.Transaction;
 import com.finops.worker.domain.enums.MatchStatus;
 import com.finops.worker.domain.repository.TransactionRepository;
+import com.finops.worker.service.SeparationOfDutiesValidator;
 import com.finops.worker.workflow.ReconciliationWorkflow;
 import io.temporal.client.WorkflowClient;
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +50,9 @@ class TransactionReviewControllerTest {
 
     @MockitoBean
     private WorkflowClient workflowClient;
+
+    @MockitoBean
+    private SeparationOfDutiesValidator sodValidator;
 
     // ── GET Endpoints ───────────────────────────────────────────────
 

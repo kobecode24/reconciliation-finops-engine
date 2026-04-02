@@ -93,6 +93,7 @@ class ReconciliationPipelineIntegrationTest {
         LocalDate txDate = LocalDate.of(2026, 3, 1);
 
         Transaction bankTx = Transaction.builder()
+                .logicalTransactionId(java.util.UUID.randomUUID())
                 .batch(savedBatch)
                 .sourceType("BANK")
                 .transactionRef("SWIFT-2026030100001")
@@ -103,6 +104,7 @@ class ReconciliationPipelineIntegrationTest {
                 .build();
 
         Transaction erpTx = Transaction.builder()
+                .logicalTransactionId(java.util.UUID.randomUUID())
                 .batch(savedBatch)
                 .sourceType("ERP")
                 .transactionRef("INV-2026-00042")
@@ -113,6 +115,7 @@ class ReconciliationPipelineIntegrationTest {
                 .build();
 
         Transaction unmatchedTx = Transaction.builder()
+                .logicalTransactionId(java.util.UUID.randomUUID())
                 .batch(savedBatch)
                 .sourceType("BANK")
                 .transactionRef("SWIFT-2026030100002")
