@@ -142,7 +142,8 @@ public class Transaction {
     // ── Phase 2: Bitemporality (SQL:2011) ────────────────────────────────
     /** When the fact became true in the real world */
     @Column(name = "valid_from", nullable = false)
-    private Instant validFrom;
+    @Builder.Default
+    private Instant validFrom = Instant.now();
 
     /** When the fact stopped being true (infinity = still current) */
     @Column(name = "valid_to", nullable = false)

@@ -171,6 +171,7 @@ class TransactionRepositoryAITest {
     private Transaction txBuilder(String ref, String amount, MatchStatus status) {
         return Transaction.builder()
                 .batch(batch)
+                .logicalTransactionId(UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef(ref)
                 .amount(new BigDecimal(amount))

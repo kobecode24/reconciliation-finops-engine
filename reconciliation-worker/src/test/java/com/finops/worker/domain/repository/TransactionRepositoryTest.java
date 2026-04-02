@@ -74,6 +74,7 @@ class TransactionRepositoryTest {
 
         Transaction tx = Transaction.builder()
                 .batch(batch)
+                .logicalTransactionId(java.util.UUID.randomUUID())
                 .sourceType("BANK")
                 .transactionRef("TX-001")
                 .amount(new BigDecimal("123456789012345.6789"))
@@ -100,17 +101,17 @@ class TransactionRepositoryTest {
         LocalDate date = LocalDate.of(2026, 3, 1);
 
         Transaction bankTx = Transaction.builder()
-                .batch(batch).sourceType("BANK").transactionRef("TX-B1")
+                .batch(batch).logicalTransactionId(java.util.UUID.randomUUID()).sourceType("BANK").transactionRef("TX-B1")
                 .amount(amount).transactionDate(date)
                 .matchStatus(MatchStatus.UNMATCHED).build();
 
         Transaction erpTx = Transaction.builder()
-                .batch(batch).sourceType("ERP").transactionRef("TX-E1")
+                .batch(batch).logicalTransactionId(java.util.UUID.randomUUID()).sourceType("ERP").transactionRef("TX-E1")
                 .amount(amount).transactionDate(date)
                 .matchStatus(MatchStatus.UNMATCHED).build();
 
         Transaction differentAmount = Transaction.builder()
-                .batch(batch).sourceType("ERP").transactionRef("TX-E2")
+                .batch(batch).logicalTransactionId(java.util.UUID.randomUUID()).sourceType("ERP").transactionRef("TX-E2")
                 .amount(new BigDecimal("2000.0000")).transactionDate(date)
                 .matchStatus(MatchStatus.UNMATCHED).build();
 
@@ -131,12 +132,12 @@ class TransactionRepositoryTest {
         ReconciliationBatch batch = createBatch();
 
         Transaction matched = Transaction.builder()
-                .batch(batch).sourceType("BANK").transactionRef("TX-1")
+                .batch(batch).logicalTransactionId(java.util.UUID.randomUUID()).sourceType("BANK").transactionRef("TX-1")
                 .amount(new BigDecimal("100.0000")).transactionDate(LocalDate.now())
                 .matchStatus(MatchStatus.MATCHED).build();
 
         Transaction unmatched = Transaction.builder()
-                .batch(batch).sourceType("BANK").transactionRef("TX-2")
+                .batch(batch).logicalTransactionId(java.util.UUID.randomUUID()).sourceType("BANK").transactionRef("TX-2")
                 .amount(new BigDecimal("200.0000")).transactionDate(LocalDate.now())
                 .matchStatus(MatchStatus.UNMATCHED).build();
 
