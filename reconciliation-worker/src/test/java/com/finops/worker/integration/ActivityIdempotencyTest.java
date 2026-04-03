@@ -105,7 +105,7 @@ class ActivityIdempotencyTest extends AbstractIntegrationTest {
 
         // Capture the generated ID
         UUID firstId = jdbcTemplate.queryForObject(
-                "SELECT id FROM transactions WHERE batch_id = ?::uuid AND transaction_ref = ?",
+                "SELECT row_id FROM transactions WHERE batch_id = ?::uuid AND transaction_ref = ?",
                 UUID.class, batchId.toString(), "TXN-001");
 
         // Delete the row (simulating a different scenario where we re-derive the ID)
@@ -115,7 +115,7 @@ class ActivityIdempotencyTest extends AbstractIntegrationTest {
         batchWriter.batchInsert(batch);
 
         UUID secondId = jdbcTemplate.queryForObject(
-                "SELECT id FROM transactions WHERE batch_id = ?::uuid AND transaction_ref = ?",
+                "SELECT row_id FROM transactions WHERE batch_id = ?::uuid AND transaction_ref = ?",
                 UUID.class, batchId.toString(), "TXN-001");
 
         // Both inserts MUST produce the identical UUID — proves determinism
@@ -143,7 +143,7 @@ class ActivityIdempotencyTest extends AbstractIntegrationTest {
 
         // All 4 rows must have distinct IDs — any single field change = different UUID
         Integer distinctIds = jdbcTemplate.queryForObject(
-                "SELECT COUNT(DISTINCT id) FROM transactions WHERE batch_id = ?::uuid",
+                "SELECT COUNT(DISTINCT row_id) FROM transactions WHERE batch_id = ?::uuid",
                 Integer.class, batchId.toString());
         Integer totalRows = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM transactions WHERE batch_id = ?::uuid",

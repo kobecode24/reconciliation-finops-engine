@@ -67,12 +67,13 @@ public class TransactionBatchWriter {
      * silently skip the duplicate without throwing a constraint violation.
      */
     private static final String INSERT_SQL = """
-        INSERT INTO transactions (id, batch_id, source_type, transaction_ref,
+        INSERT INTO transactions (row_id, logical_transaction_id, batch_id,
+                                  source_type, transaction_ref,
                                   amount, currency, transaction_date,
                                   counterparty, description, match_status,
-                                  raw_data, created_at)
-        VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
-        ON CONFLICT (id) DO NOTHING
+                                  raw_data, created_at, valid_from)
+        VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+        ON CONFLICT (row_id) DO NOTHING
         """;
 
     /**
@@ -97,19 +98,26 @@ public class TransactionBatchWriter {
                 // CRITICAL: Deterministic UUIDv5 — same CSV row = same UUID on every retry
                 UUID deterministicId = generateDeterministicId(tx);
 
-                ps.setObject(1, deterministicId.toString());
-                ps.setObject(2, tx.getBatch().getId().toString());
-                ps.setString(3, tx.getSourceType());
-                ps.setString(4, tx.getTransactionRef());
-                ps.setBigDecimal(5, tx.getAmount());
-                ps.setString(6, tx.getCurrency());
-                ps.setObject(7, java.sql.Date.valueOf(tx.getTransactionDate()));
-                ps.setString(8, tx.getCounterparty());
-                ps.setString(9, tx.getDescription());
-                ps.setString(10, tx.getMatchStatus().name());
-                ps.setString(11, serializeRawData(tx));
-                ps.setTimestamp(12, Timestamp.from(
-                        tx.getCreatedAt() != null ? tx.getCreatedAt() : Instant.now()));
+                ps.setObject(1, deterministicId.toString());                          // row_id (PK)
+                ps.setObject(2, tx.getLogicalTransactionId() != null
+                        ? tx.getLogicalTransactionId().toString()
+                        : deterministicId.toString());                                // logical_transaction_id
+                ps.setObject(3, tx.getBatch().getId().toString());                    // batch_id
+                ps.setString(4, tx.getSourceType());                                  // source_type
+                ps.setString(5, tx.getTransactionRef());                              // transaction_ref
+                ps.setBigDecimal(6, tx.getAmount());                                  // amount
+                ps.setString(7, tx.getCurrency());                                    // currency
+                ps.setObject(8, java.sql.Date.valueOf(tx.getTransactionDate()));       // transaction_date
+                ps.setString(9, tx.getCounterparty());                                // counterparty
+                ps.setString(10, tx.getDescription());                                // description
+                ps.setString(11, tx.getMatchStatus().name());                         // match_status
+                ps.setString(12, serializeRawData(tx));                               // raw_data
+                ps.setTimestamp(13, Timestamp.from(
+                        tx.getCreatedAt() != null ? tx.getCreatedAt() : Instant.now())); // created_at
+                ps.setTimestamp(14, Timestamp.from(
+                        tx.getValidFrom() != null ? tx.getValidFrom()
+                                : tx.getTransactionDate().atStartOfDay(
+                                        java.time.ZoneOffset.UTC).toInstant()));      // valid_from
             }
 
             @Override
