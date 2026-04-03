@@ -44,11 +44,8 @@ test.describe('Reconciliation Flow', () => {
         const select = page.locator('select')
         await expect(select).toBeVisible()
 
-        // Wait for batch options to load from API
-        await page.waitForFunction(
-            () => document.querySelectorAll('select option').length > 1,
-            { timeout: 15_000 }
-        )
+        // Wait for batch options to load from API (Playwright-native polling)
+        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
 
         // Select the first available batch
         const options = await select.locator('option').all()
@@ -74,10 +71,7 @@ test.describe('Reconciliation Flow', () => {
         test.setTimeout(45_000)
 
         const select = page.locator('select')
-        await page.waitForFunction(
-            () => document.querySelectorAll('select option').length > 1,
-            { timeout: 15_000 }
-        )
+        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
         const options = await select.locator('option').all()
         if (options.length <= 1) {
             test.skip(true, 'No completed batches available')
@@ -109,10 +103,7 @@ test.describe('Reconciliation Flow', () => {
         test.setTimeout(45_000)
 
         const select = page.locator('select')
-        await page.waitForFunction(
-            () => document.querySelectorAll('select option').length > 1,
-            { timeout: 15_000 }
-        )
+        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
         const options = await select.locator('option').all()
         if (options.length <= 1) {
             test.skip(true, 'No completed batches available')

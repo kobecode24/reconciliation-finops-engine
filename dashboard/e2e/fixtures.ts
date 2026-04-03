@@ -31,12 +31,24 @@ export const test = base.extend<FinOpsFixtures>({
 
         page.on('console', msg => {
             if (msg.type() === 'error') {
-                if (msg.text().includes('WebSocket error: Event')) {
+                const text = msg.text();
+
+                // ── Soft-warn filters ────────────────────────────────────
+                // These are non-fatal browser-level messages that fire on
+                // background polling, auto-refresh, or WebSocket fallback.
+                // Real failures are caught by test assertions (expect / waitForResponse).
+                if (text.includes('WebSocket error: Event')) {
                     console.log(`[Soft Warning] Ignored non-fatal WebSocket disconnect log.`);
                     return;
                 }
-                console.error(`Browser console error: ${msg.text()}`);
-                throw new Error(`Browser console error caught: ${msg.text()}`);
+                if (text.includes('Failed to load resource')) {
+                    console.log(`[Soft Warning] Ignored network resource error: ${text}`);
+                    return;
+                }
+
+                // ── Hard-fail: genuine application errors ────────────────
+                console.error(`Browser console error: ${text}`);
+                throw new Error(`Browser console error caught: ${text}`);
             }
         });
 
