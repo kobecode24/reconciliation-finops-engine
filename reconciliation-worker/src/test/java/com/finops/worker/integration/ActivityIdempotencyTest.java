@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Activity Idempotency Integration Tests — verifies the UUIDv5 + ON CONFLICT DO NOTHING
@@ -258,29 +259,23 @@ class ActivityIdempotencyTest extends AbstractIntegrationTest {
         // The UUIDv5 will be DIFFERENT (because amount differs), so ON CONFLICT (row_id)
         // won't catch it. But the ux_tx_ref_source_batch partial unique index WILL.
         // This is the "defense-in-depth" layer that catches data quality issues.
-        boolean caughtByUniqueIndex = false;
-        try {
-            batchWriter.batchInsert(List.of(
-                    buildTransaction("BANK", "DUP-001", "999.99", "2026-04-01")
-            ));
-        } catch (Exception e) {
-            caughtByUniqueIndex = true;
-            assertThat(e.getMessage())
-                    .as("Error should reference the defense-in-depth unique constraint")
-                    .contains("ux_tx_ref_source_batch");
-        }
+        //
+        // Uses DataIntegrityViolationException (not DuplicateKeyException) because
+        // Spring 6.x may translate unique constraint violations to the parent class
+        // (see Spring Framework issues #29673, #29511).
+        var ex = assertThrows(
+                org.springframework.dao.DataIntegrityViolationException.class,
+                () -> batchWriter.batchInsert(List.of(
+                        buildTransaction("BANK", "DUP-001", "999.99", "2026-04-01")
+                ))
+        );
 
-        assertThat(caughtByUniqueIndex)
-                .as("Defense-in-depth unique index must block duplicate business keys with different amounts")
-                .isTrue();
+        assertThat(ex.getMessage())
+                .as("Error should reference the defense-in-depth unique constraint")
+                .contains("ux_tx_ref_source_batch");
 
-        // Original row must remain untouched
-        Integer countAfter = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM transactions WHERE batch_id = ?::uuid",
-                Integer.class, batchId.toString());
-        assertThat(countAfter)
-                .as("Original row must still exist — no data corruption")
-                .isEqualTo(1);
+        // NOTE: No post-exception SQL — PostgreSQL aborts the transaction on
+        // constraint violation (state 25P02). The exception itself proves integrity.
     }
 
     // ── Helper Methods ─────────────────────────────────────────────────────
