@@ -98,6 +98,7 @@ yarn-error.log*
 dist/
 .next/
 out/react/
+playwright-report/
 
 # ──────────────────────────────────────────────
 # Docker
