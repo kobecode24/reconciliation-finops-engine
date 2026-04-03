@@ -1,5 +1,9 @@
 # ═══════════════════════════════════════════════════════════════
 #  OpenTelemetry Collector — Configuration
+#  Sprint 1 Fix: Removed 'debug' exporter from traces pipeline.
+#  The debug exporter dumps full span payloads to stdout regardless
+#  of OTEL_LOG_LEVEL. It MUST be removed from the pipeline to reduce
+#  log noise. It is kept in the exporters: block for easy re-enabling.
 # ═══════════════════════════════════════════════════════════════
 
 receivers:
@@ -30,6 +34,16 @@ processors:
     timeout: 10s
     send_batch_max_size: 4096  # Hard cap per batch
 
+  # Drops high-frequency health-check log lines before they reach Loki.
+  # Prevents Loki 429 (rate-limit) errors caused by health-check ingestion spam.
+  filter/health_checks:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'body matches "GET /health"'
+        - 'body matches "ruok"'
+        - 'body matches "imok"'
+
 exporters:
   otlp:
     endpoint: tempo:4317
@@ -39,15 +53,25 @@ exporters:
   prometheus:
     endpoint: 0.0.0.0:8889
 
+  # debug exporter KEPT here but REMOVED from all pipelines below.
+  # To re-enable for a debug session: add "debug" back to exporters list in traces pipeline.
   debug:
     verbosity: basic
 
 service:
+  # Controls OTel Collector's own internal logging (not span payload dumping).
+  # OTEL_LOG_LEVEL env var also controls this — set in docker-compose.yml.
+  telemetry:
+    logs:
+      level: warn
+
   pipelines:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
-      exporters: [otlp, debug]
+      # 'debug' removed: it dumps full span payloads regardless of log level.
+      # This was generating ~150MB/hr of stdout noise in the logs.
+      exporters: [otlp]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]

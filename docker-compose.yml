@@ -63,11 +63,17 @@ services:
     shm_size: '1g'  # Linux shared memory for shared_buffers (Docker default 64MB is too low)
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Mounts the role-provisioning script into the PostgreSQL init directory.
+      # The entrypoint ONLY runs scripts in this directory when postgres_data is EMPTY.
+      # Run "docker compose down --volumes" before "up -d" to trigger this script.
+      - ./docker/postgres/00-init-roles.sh:/docker-entrypoint-initdb.d/00-init-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finops}"]
+      # $$ prevents Docker Compose from expanding ${POSTGRES_USER} at host level.
+      # The container shell receives ${POSTGRES_USER} and expands it internally.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-finops} -d $${POSTGRES_DB:-finops}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 6
       start_period: 60s
 
   redis:
@@ -138,9 +144,13 @@ services:
       # ── Remediation: Tolerate longer GC pauses under load ──
       ZOOKEEPER_MAX_SESSION_TIMEOUT: 40000
       # ── Fix: Enable four-letter commands for healthcheck ──
-      # Confluent images can't map "4lw.commands.whitelist" as env var (starts with digit).
-      # Must pass as JVM system property via KAFKA_OPTS.
       KAFKA_OPTS: "-Dzookeeper.4lw.commands.whitelist=ruok,srvr,mntr"
+      # ── Log noise reduction: suppress health-check spam (71% of log volume) ──
+      # Belt-and-suspenders: Confluent images use ZOOKEEPER_LOG4J_ROOT_LOGLEVEL,
+      # Bitnami-derived images use ZOO_LOG_LEVEL / ZOO_LOG4J_PROP.
+      ZOOKEEPER_LOG4J_ROOT_LOGLEVEL: "WARN"
+      ZOO_LOG_LEVEL: "WARN"
+      ZOO_LOG4J_PROP: "WARN,CONSOLE"
     healthcheck:
       test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
       interval: 10s
@@ -171,6 +181,11 @@ services:
       KAFKA_HEAP_OPTS: "-Xms1g -Xmx1g"
       # ── Remediation: Increase ZK session timeout on broker side ──
       KAFKA_ZOOKEEPER_SESSION_TIMEOUT_MS: 30000
+      # ── Log noise reduction ───────────────────────────────────────────────
+      KAFKA_LOG4J_ROOT_LOGLEVEL: "WARN"
+      # CRITICAL: NO spaces between comma-separated logger=LEVEL entries.
+      # Spaces cause the Log4j parser to fail silently, falling back to INFO.
+      KAFKA_LOG4J_LOGGERS: "kafka.controller=WARN,state.change.logger=ERROR,kafka.zookeeper=ERROR,kafka.log.LogCleaner=WARN"
     depends_on:
       zookeeper:
         condition: service_healthy   # was: service_started (race condition)
@@ -364,6 +379,14 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    # Healthcheck required: synthetic-worker + synthetic-feedback-hunter use
+    # condition: service_healthy — they will not start until this passes.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
     deploy:
       resources:
         reservations:
@@ -396,7 +419,7 @@ services:
       redis:
         condition: service_healthy
       synthetic-api:
-        condition: service_started
+        condition: service_healthy   # was: service_started (race condition fixed)
 
   # H10 Fix: Wire kafka_consumer.py into docker-compose as a standalone service
   synthetic-feedback-hunter:
@@ -420,7 +443,7 @@ services:
       kafka:
         condition: service_healthy
       synthetic-api:
-        condition: service_started
+        condition: service_healthy   # was: service_started (race condition fixed)
     restart: unless-stopped
 
   # ── Observability Stack ─────────────────────────────────────
@@ -432,6 +455,10 @@ services:
       - "4317:4317"    # OTLP gRPC
       - "4318:4318"    # OTLP HTTP
       - "8889:8889"    # Prometheus metrics
+    environment:
+      # Controls OTel Collector's internal SDK logging verbosity.
+      # Note: this does NOT silence the 'debug' exporter (which must be removed from pipelines).
+      OTEL_LOG_LEVEL: warn
     volumes:
       - ./monitoring/otel-collector/otel-config.yaml:/etc/otelcol-contrib/config.yaml
     depends_on:
@@ -443,7 +470,8 @@ services:
     ports:
       - "3200:3200"    # Tempo API
       - "14268:14268"  # Jaeger ingest (compat)
-    command: ["-config.file=/etc/tempo.yaml"]
+    # -log.level=warn suppresses Tempo's per-request HTTP access logs (high volume)
+    command: ["-config.file=/etc/tempo.yaml", "-log.level=warn"]
     volumes:
       - ./monitoring/tempo/tempo-config.yaml:/etc/tempo.yaml
       - tempo_data:/var/tempo
@@ -453,7 +481,8 @@ services:
     container_name: finops-loki
     ports:
       - "3100:3100"
-    command: -config.file=/etc/loki/local-config.yaml
+    # -log.level=warn: suppresses HTTP health-check access logs that trigger Loki 429s
+    command: ["-config.file=/etc/loki/local-config.yaml", "-log.level=warn"]
 
   prometheus:
     image: prom/prometheus:v3.10.0

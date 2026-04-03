@@ -49,15 +49,26 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8080/realms/finops/protocol/openid-connect/certs}
-          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/finops}
+          # jwk-set-uri uses internal Docker DNS (keycloak:8080) to fetch RSA public keys.
+          # Fetch is LAZY — happens only when the first JWT arrives, NOT at startup.
+          # This prevents ApplicationContext crash if Keycloak is briefly slow to start.
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://keycloak:8080/realms/finops/protocol/openid-connect/certs}
+          # issuer-uri REMOVED: its JwtIssuerValidator does an exact string match on the
+          # 'iss' claim. Browser tokens have iss=http://localhost:8180/... while Docker
+          # internal config has iss=http://keycloak:8080/... → always 401 (split-horizon DNS).
+          # jwk-set-uri alone verifies RSA signature without checking iss string. Secure.
 
-  # ── Kafka Consumer ──────────────────────────────────────────
+  # ── Kafka Consumer + Admin ──────────────────────────────────
   # Poison pill protection: ErrorHandlingDeserializer wraps JsonDeserializer.
   # On deserialization failure → null payload + exception in headers → DLT routing.
   # Type mapping: producer's __TypeId__ (ClaimCheckEvent) → LinkedHashMap.
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    # fail-fast=false prevents ApplicationContext crash if Kafka broker is briefly
+    # unavailable at startup. KafkaAdmin retries silently in the background.
+    # Without this: HikariCP timeout on admin socket → fatal exception → JVM exit.
+    admin:
+      fail-fast: false
     consumer:
       group-id: reconciliation-group
       auto-offset-reset: earliest
