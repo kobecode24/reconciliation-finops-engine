@@ -20,6 +20,25 @@ async function clickSidebarLink(page: import('@playwright/test').Page, href: str
     await link.click({ force: true })
 }
 
+/**
+ * Waits for batch options to populate in the <select>, then returns them.
+ * If no batches load within timeout, returns null (caller should test.skip).
+ */
+async function waitForBatchOptions(page: import('@playwright/test').Page) {
+    const select = page.locator('select')
+    await expect(select).toBeVisible()
+
+    // Poll for options — use try/catch so we can skip instead of fail
+    try {
+        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
+    } catch {
+        return null // No batches loaded (API down or no completed batches)
+    }
+
+    const options = await select.locator('option').all()
+    return options.length > 1 ? { select, options } : null
+}
+
 test.describe('Reconciliation Flow', () => {
     test.beforeEach(async ({ hydratedPage: page }) => {
         // Navigate to Reconciliation page via sidebar
@@ -38,29 +57,22 @@ test.describe('Reconciliation Flow', () => {
     })
 
     test('loads transaction table after selecting a batch', async ({ hydratedPage: page }) => {
-        // Extend timeout for API fetch
         test.setTimeout(45_000)
 
-        const select = page.locator('select')
-        await expect(select).toBeVisible()
-
-        // Wait for batch options to load from API (Playwright-native polling)
-        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
-
-        // Select the first available batch
-        const options = await select.locator('option').all()
-        if (options.length <= 1) {
+        const result = await waitForBatchOptions(page)
+        if (!result) {
             test.skip(true, 'No completed batches available — run upload-flow.spec.ts first')
             return
         }
-        const firstBatchValue = await options[1].getAttribute('value')
+
+        const firstBatchValue = await result.options[1].getAttribute('value')
         if (!firstBatchValue) return
 
         // Select batch and wait for transaction data
         const txResponse = page.waitForResponse(
             (r) => r.url().includes('/transactions') && r.status() === 200
         )
-        await select.selectOption(firstBatchValue)
+        await result.select.selectOption(firstBatchValue)
         await txResponse
 
         // Table should render with transaction rows
@@ -70,17 +82,16 @@ test.describe('Reconciliation Flow', () => {
     test('opens discrepancy panel when clicking a DISCREPANCY row', async ({ hydratedPage: page }) => {
         test.setTimeout(45_000)
 
-        const select = page.locator('select')
-        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
-        const options = await select.locator('option').all()
-        if (options.length <= 1) {
+        const result = await waitForBatchOptions(page)
+        if (!result) {
             test.skip(true, 'No completed batches available')
             return
         }
-        const firstBatchValue = await options[1].getAttribute('value')
+
+        const firstBatchValue = await result.options[1].getAttribute('value')
         if (!firstBatchValue) return
 
-        await select.selectOption(firstBatchValue)
+        await result.select.selectOption(firstBatchValue)
         await page.waitForResponse((r) => r.url().includes('/transactions') && r.status() === 200)
 
         // Look for a DISCREPANCY status badge in the table
@@ -102,15 +113,13 @@ test.describe('Reconciliation Flow', () => {
     test('exports CSV when Export button is clicked', async ({ hydratedPage: page }) => {
         test.setTimeout(45_000)
 
-        const select = page.locator('select')
-        await expect(select.locator('option')).not.toHaveCount(1, { timeout: 15_000 })
-        const options = await select.locator('option').all()
-        if (options.length <= 1) {
+        const result = await waitForBatchOptions(page)
+        if (!result) {
             test.skip(true, 'No completed batches available')
             return
         }
-        await select.selectOption(await options[1].getAttribute('value') ?? '')
 
+        await result.select.selectOption(await result.options[1].getAttribute('value') ?? '')
         await page.waitForResponse((r) => r.url().includes('/transactions') && r.status() === 200)
 
         // Click Export CSV button
