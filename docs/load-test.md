@@ -67,7 +67,7 @@ pair means three new rows and two changed ones. What made it faster:
 ## Repeat it
 
 ```bash
-docker compose up -d && make run
+make up build services
 python3 k6/prepare.py                      # 100 users with some reconciliations
 VUS=300 k6 run k6/api-load.js
 python3 k6/throughput.py 500000            # rows per side

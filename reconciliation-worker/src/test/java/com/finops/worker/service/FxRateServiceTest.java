@@ -3,6 +3,7 @@ package com.finops.worker.service;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -73,7 +74,20 @@ class FxRateServiceTest {
     void unknownCurrencyOrOutageGivesNoRate() {
         answer = "{\"rates\":{}}";
         assertThat(service.rate("EUR", "XXX", DAY)).isEmpty();
+        status = 404;
+        assertThat(service.rate("EUR", "XXX", DAY)).isEmpty();
         status = 500;
         assertThat(service.rate("EUR", "USD", DAY)).isEmpty();
+        assertThat(calls).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("while the service is down, a run does not ask it for every item")
+    void pauseAfterOutage() {
+        status = 500;
+        for (int day = 1; day <= 20; day++) {
+            assertThat(service.rate("EUR", "USD", DAY.withDayOfMonth(day))).isEmpty();
+        }
+        assertThat(calls).hasSize(1);
     }
 }

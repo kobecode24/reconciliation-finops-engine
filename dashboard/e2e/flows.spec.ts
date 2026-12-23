@@ -141,3 +141,30 @@ test('a scanned statement is read, checked by a person and imported', async ({ b
     await expect(maker.getByText('38 transactions')).toBeVisible()
     await expect(maker.getByText('Imported', { exact: true })).toBeVisible()
 })
+
+test('script text from a file or a form is shown as text and never runs', async ({ browser }) => {
+    const script = '<img src=x onerror=alert(1)><script>alert(2)</script>'
+    const page = await login(browser, 'maker')
+    let ran = false
+    page.on('dialog', dialog => { ran = true; void dialog.dismiss() })
+
+    await page.getByRole('link', { name: 'New reconciliation' }).click()
+    await page.getByRole('button', { name: 'New', exact: true }).click()
+    await page.getByLabel('Name').fill(`${script} ${Date.now()}`)
+    await page.getByRole('button', { name: 'Create' }).click()
+    const inputs = page.locator('input[type=file]')
+    await expect(inputs).toHaveCount(2)
+    await inputs.nth(0).setInputFiles(file('bank.csv', `reference,date,amount,counterparty\n${script},2026-03-01,77.00,${script}\n`))
+    await inputs.nth(1).setInputFiles(file('ledger.csv', `reference,date,amount,counterparty\nother,2026-03-01,12.00,${script}\n`))
+    await expect(page.getByText('Imported', { exact: true })).toHaveCount(2)
+    await page.getByLabel('From').fill('2026-03-01')
+    await page.getByLabel('To', { exact: true }).fill('2026-03-31')
+    await page.getByRole('button', { name: 'Start reconciliation' }).click()
+    await expect(page.getByRole('cell', { name: script }).first()).toBeVisible()
+
+    for (const place of ['Files', 'Reconciliations']) {
+        await menu(page, place)
+        await expect(page.getByRole('row').getByText('onerror=alert').first()).toBeVisible()
+    }
+    expect(ran).toBe(false)
+})

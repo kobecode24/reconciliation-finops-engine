@@ -5,10 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -22,8 +25,12 @@ import java.util.Optional;
 @Service
 public class FxRateService implements ExchangeRates {
 
+    private static final Duration PAUSE = Duration.ofMinutes(1);
+
     private final JdbcClient jdbc;
     private final RestClient api;
+    /** Asking again for each of a thousand items would hold up a run while the service is down. */
+    private volatile Instant pauseUntil = Instant.MIN;
 
     public FxRateService(JdbcClient jdbc, RestClient.Builder builder, @Value("${fx.url}") String url) {
         this.jdbc = jdbc;
@@ -44,6 +51,9 @@ public class FxRateService implements ExchangeRates {
     }
 
     private Optional<BigDecimal> fetch(String from, String to, LocalDate date) {
+        if (Instant.now().isBefore(pauseUntil)) {
+            return Optional.empty();
+        }
         Rates response;
         try {
             response = api.get()
@@ -51,6 +61,9 @@ public class FxRateService implements ExchangeRates {
                     .retrieve().body(Rates.class);
         } catch (RestClientException e) {
             log.warn("No rate {} to {} for {}: {}", from, to, date, e.getMessage());
+            if (!(e instanceof HttpClientErrorException)) { // 4xx is about this rate, not about the service
+                pauseUntil = Instant.now().plus(PAUSE);
+            }
             return Optional.empty();
         }
         BigDecimal rate = response == null || response.rates() == null ? null : response.rates().get(to);

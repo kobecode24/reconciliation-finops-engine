@@ -1,4 +1,4 @@
-.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation
+.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan
 
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
@@ -47,3 +47,7 @@ ai-eval:
 # Changes the matching code in hundreds of ways: does a test fail each time? Report in target/pit-reports
 mutation:
 	mvn -B -q test-compile -Pmutation -pl common,reconciliation-worker
+
+# Attacks the running system with OWASP ZAP, about 10 minutes. How to start the system for it: zap/scan.py
+security-scan:
+	python3 zap/scan.py

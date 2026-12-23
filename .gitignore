@@ -197,3 +197,6 @@ monitoring/alertmanager/slack-url
 
 # Tokens of the load test
 k6/tokens.json
+
+# Reports of the security scan
+zap/out/

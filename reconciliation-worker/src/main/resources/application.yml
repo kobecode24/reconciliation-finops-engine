@@ -53,6 +53,11 @@ spring:
       observation-enabled: true
       auto-startup: ${reconciliation.worker.enabled}
 
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s   # the model gets more, see reconciliation.ai.timeout
+
   ai:
     retry:
       max-attempts: 2          # the default of 10 would hold up every run while the model is down
@@ -113,6 +118,7 @@ reconciliation:
     max-items-per-run: ${AI_MAX_ANALYZE:100}
     min-materiality-amount: ${AI_MIN_AMOUNT:50.00}
     samples: ${AI_SAMPLES:3}                         # how often a suggestion has to be confirmed by the model
+    timeout: ${AI_TIMEOUT:2m}                       # for one answer; loading the model after a pause takes most of it
   sod:
     enabled: ${SOD_ENABLED:true}                     # false only for local tests with one user
 

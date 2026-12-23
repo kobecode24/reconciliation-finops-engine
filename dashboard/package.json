@@ -16,6 +16,8 @@
     "contract": "openapi-typescript ../contracts/openapi/worker.json -o src/api/generated/worker.ts && openapi-typescript ../contracts/openapi/gateway.json -o src/api/generated/gateway.ts && openapi-typescript ../contracts/openapi/audit.json -o src/api/generated/audit.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@stomp/stompjs": "^7.3.0",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.90.21",

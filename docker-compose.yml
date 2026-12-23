@@ -330,6 +330,20 @@ services:
 
   # ── Observability Stack ─────────────────────────────────────
 
+  # The dashboard as it is delivered, instead of "make dashboard": docker compose --profile dashboard up -d --build dashboard
+  dashboard:
+    profiles: [dashboard]
+    build: ./dashboard
+    container_name: finops-dashboard
+    environment:
+      GATEWAY_URL: http://host.docker.internal:8080
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:5173:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      retries: 10
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.147.0
     container_name: finops-otel-collector

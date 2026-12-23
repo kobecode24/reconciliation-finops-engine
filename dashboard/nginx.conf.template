@@ -5,7 +5,11 @@ server {
 
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
-    add_header Content-Security-Policy "frame-ancestors 'none'" always;
+    # Only scripts of this server run, so script text that gets into a page stays harmless
+    add_header Content-Security-Policy "default-src 'self'; connect-src 'self' ${CONNECT_ORIGINS}; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
 
     # File names contain a hash of the content, so they never change
     location /assets/ {
