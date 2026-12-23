@@ -50,7 +50,9 @@ ALTER TABLE reconciliation_batches
     ADD COLUMN side            VARCHAR(4) CHECK (side IN ('BANK', 'ERP')),
     ADD COLUMN opening_balance NUMERIC(19, 4),
     ADD COLUMN closing_balance NUMERIC(19, 4),
-    ADD COLUMN sha256          CHAR(64);
+    ADD COLUMN sha256          CHAR(64),
+    ADD COLUMN auto_reconcile  BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN synthetic       BOOLEAN NOT NULL DEFAULT false;
 UPDATE reconciliation_batches SET tenant_id = '${legacyTenant}';
 ALTER TABLE reconciliation_batches
     ALTER COLUMN tenant_id SET NOT NULL,

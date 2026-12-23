@@ -105,13 +105,14 @@ class BatchController {
 
     record BatchView(UUID id, String fileName, String fileType, Long fileSizeBytes, UUID accountId, String side,
                      BatchStatus status, Integer totalRecords, BigDecimal openingBalance, BigDecimal closingBalance,
-                     String uploadedBy, String errorMessage, Instant createdAt, Instant completedAt) {
+                     String uploadedBy, boolean synthetic, String errorMessage, Instant createdAt,
+                     Instant completedAt) {
 
         static BatchView of(ReconciliationBatch batch) {
             return new BatchView(batch.getId(), batch.getFileName(), batch.getFileType(), batch.getFileSizeBytes(),
                     batch.getAccountId(), batch.getSide() == null ? null : batch.getSide().name(), batch.getStatus(),
                     batch.getTotalRecords(), batch.getOpeningBalance(), batch.getClosingBalance(), batch.getUploadedBy(),
-                    batch.getErrorMessage(), batch.getCreatedAt(), batch.getCompletedAt());
+                    batch.isSynthetic(), batch.getErrorMessage(), batch.getCreatedAt(), batch.getCompletedAt());
         }
     }
 }

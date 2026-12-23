@@ -8,8 +8,8 @@ public interface ImportActivities {
     void importFile(WorkItem batch);
 
     /**
-     * Reconciles a file that holds both sides, or the account of a file that came over SFTP. For an
-     * uploaded statement a user starts the run.
+     * Reconciles a file that holds both sides, or the account of a file that nobody uploaded by hand.
+     * Otherwise a user starts the run.
      */
     void startRun(WorkItem batch);
 

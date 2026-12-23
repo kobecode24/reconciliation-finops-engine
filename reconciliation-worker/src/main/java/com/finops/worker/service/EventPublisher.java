@@ -27,6 +27,9 @@ public class EventPublisher {
     public static final String AUDIT_TOPIC = "finops.audit.events";
     public static final String NOTIFICATION_TOPIC = "finops.notification.events";
 
+    /** Answers to the data synthesis service. */
+    public static final String SYNTHESIS_FEEDBACK_TOPIC = "synthesis.feedback";
+
     /** Read by this service itself, see {@code RunRequestConsumer}. */
     public static final String RUN_TOPIC = "finops.run.requests";
 
@@ -68,6 +71,13 @@ public class EventPublisher {
         event.put("recipientEmail", userId == null ? null : users.emailOf(userId).orElse(null));
         event.put("newState", details);
         store(NOTIFICATION_TOPIC, entityId, event);
+    }
+
+    /** Tells the data synthesis service what became of one of its files. */
+    public void synthesisFeedback(UUID batchId, Map<String, ?> result) {
+        Map<String, Object> feedback = new HashMap<>(result);
+        feedback.put("batchId", batchId);
+        store(SYNTHESIS_FEEDBACK_TOPIC, batchId, feedback);
     }
 
     /** Starts the workflow of a run. Over the outbox, so that no run is left without one. */

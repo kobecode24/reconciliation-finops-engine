@@ -77,16 +77,20 @@ public class RunService {
                 ReconciliationRun.builder().name(batch.getFileName()).batchId(batchId), batch.getUploadedBy()));
     }
 
-    /** Reconciles the account of a statement that arrived without a user, if the other side is there. */
-    public void startAutomatically(UUID batchId) {
-        ReconciliationBatch batch = batches.findById(batchId).orElseThrow(() -> new NotFoundException("Batch"));
-        Period period = jdbc.sql("SELECT min(transaction_date) AS first, max(transaction_date) AS last FROM transactions WHERE batch_id = :id")
-                .param("id", batchId).query(Period.class).single();
-        if (period.last() != null
-                && !runs.existsByAccountIdAndStatus(batch.getAccountId(), RunStatus.MATCHING)
-                && hasOpenItems(batch.getAccountId(), batch.getSide().other().name(), period.last())) {
-            start(batch.getAccountId(), period.first(), period.last(), batch.getUploadedBy());
-        }
+    /**
+     * Starts a run over everything that is open on the account.
+     *
+     * @throws ConflictException if one side is missing or a run is already working
+     */
+    public void startAutomatically(UUID accountId) {
+        Period period = jdbc.sql("""
+                        SELECT coalesce(min(t.transaction_date), current_date) AS first,
+                               coalesce(max(t.transaction_date), current_date) AS last
+                        FROM transactions t JOIN reconciliation_batches b ON b.id = t.batch_id
+                        WHERE b.account_id = :account AND b.status = 'IMPORTED' AND t.match_status = 'UNMATCHED'
+                          AND t.system_to = '9999-12-31T23:59:59Z'""")
+                .param("account", accountId).query(Period.class).single();
+        start(accountId, period.first(), period.last(), EventPublisher.SYSTEM);
     }
 
     private record Period(LocalDate first, LocalDate last) {

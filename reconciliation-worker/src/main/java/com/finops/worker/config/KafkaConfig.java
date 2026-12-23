@@ -23,6 +23,9 @@ public class KafkaConfig {
     @Bean
     public KafkaAdmin.NewTopics topics() {
         return new KafkaAdmin.NewTopics(
+                TopicBuilder.name("synthesis.files.generated").build(),
+                TopicBuilder.name("synthesis.files.generated" + DeadLetterErrorHandler.SUFFIX).build(),
+                TopicBuilder.name(EventPublisher.SYNTHESIS_FEEDBACK_TOPIC).build(),
                 TopicBuilder.name("finops.batch.ingestion").partitions(3).build(),
                 TopicBuilder.name("finops.batch.ingestion" + DeadLetterErrorHandler.SUFFIX).build(),
                 TopicBuilder.name(EventPublisher.RUN_TOPIC).partitions(3).build(),

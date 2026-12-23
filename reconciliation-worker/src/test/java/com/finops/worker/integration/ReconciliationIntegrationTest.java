@@ -175,6 +175,43 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         });
     }
 
+    @Test
+    @DisplayName("generated test data is imported and reconciled without a user, and the generator gets an answer")
+    void syntheticFiles() throws Exception {
+        String key = "synthetic/" + tenant + "/";
+        UUID bank = UUID.randomUUID();
+        UUID broken = UUID.randomUUID();
+        storage.put(key + "bank", BANK_STATEMENT.getBytes(StandardCharsets.UTF_8));
+        storage.put(key + "ledger", LEDGER.getBytes(StandardCharsets.UTF_8));
+        storage.put(key + "broken", "date\n".getBytes(StandardCharsets.UTF_8));
+        UUID ledger = UUID.randomUUID();
+        kafka.send("synthesis.files.generated", json.writeValueAsString(Map.of(
+                "jobId", UUID.randomUUID(), "tenantId", tenant, "accountName", "Demo", "currency", "EUR", "files", List.of(
+                        Map.of("batchId", bank, "side", "BANK", "fileName", "b.sta", "objectKey", key + "bank", "sizeBytes", 1),
+                        Map.of("batchId", broken, "side", "BANK", "fileName", "x.csv", "objectKey", key + "broken", "sizeBytes", 1),
+                        Map.of("batchId", ledger, "side", "ERP", "fileName", "l.csv", "objectKey", key + "ledger", "sizeBytes", 1)))));
+
+        assertThat(waitForBatch(bank, "IMPORTED").get("synthetic").asBoolean()).isTrue();
+        await().atMost(Duration.ofSeconds(20)).until(() -> {
+            JsonNode runs = read(fetch("checker", "/runs")).get("content");
+            return runs.size() == 1 && runs.get(0).get("matched").asInt() == 4;
+        });
+        List<String> answers = new ArrayList<>();
+        try (var consumer = new KafkaConsumer<String, String>(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, UUID.randomUUID().toString(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class))) {
+            consumer.subscribe(List.of("synthesis.feedback"));
+            await().atMost(Duration.ofSeconds(20)).until(() -> {
+                consumer.poll(Duration.ofMillis(200)).forEach(record -> answers.add(record.value()));
+                return answers.size() >= 3;
+            });
+        }
+        assertThat(answers).anyMatch(answer -> answer.contains(broken.toString()) && answer.contains("FAILED"));
+    }
+
     // ── Two people ────────────────────────────────────────────────────
 
     @Test

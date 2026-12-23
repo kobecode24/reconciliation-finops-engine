@@ -105,7 +105,7 @@ public class SftpPickup {
             registration.register(ReconciliationBatch.builder()
                     .id(batchId).fileName(name).filePath(key).fileSizeBytes((long) content.length)
                     .fileType(extension(name)).uploadedBy(USER)
-                    .accountId(directory.accountId()).side(directory.side())
+                    .accountId(directory.accountId()).side(directory.side()).autoReconcile(true)
                     .build());
             workflows.startImport(batchId);
         });

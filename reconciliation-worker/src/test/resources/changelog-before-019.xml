@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <!-- The database as it was before accounts, runs and tenants -->
+    <include file="db/changelog/changes/001-create-batches.sql"/>
+    <include file="db/changelog/changes/002-create-transactions.sql"/>
+    <include file="db/changelog/changes/003-create-outbox.sql"/>
+    <include file="db/changelog/changes/004-outbox-optimizations.sql"/>
+    <include file="db/changelog/changes/005-add-unique-constraint.sql"/>
+    <include file="db/changelog/changes/006-outbox-index-alignment.sql"/>
+    <include file="db/changelog/changes/007-create-dead-letter-events.sql"/>
+    <include file="db/changelog/changes/008-create-outbox-archive.sql"/>
+    <include file="db/changelog/changes/009-add-ai-columns.sql"/>
+    <include file="db/changelog/changes/010-add-review-columns.sql"/>
+    <include file="db/changelog/changes/011-create-fx-rates-and-rules.sql"/>
+    <include file="db/changelog/changes/012-create-processed-files.sql"/>
+    <include file="db/changelog/changes/013-add-sod-and-version-columns.sql"/>
+    <include file="db/changelog/changes/014-add-bitemporal-columns.sql"/>
+    <include file="db/changelog/changes/015-create-match-groups.sql"/>
+    <include file="db/changelog/changes/016-create-semantic-cache.sql"/>
+    <include file="db/changelog/changes/017-align-infinity-defaults.sql"/>
+    <include file="db/changelog/changes/018-backfill-uploaded-by.sql"/>
+</databaseChangeLog>

@@ -4,17 +4,19 @@ import com.finops.common.tenant.TenantContext;
 import com.finops.worker.domain.entity.ReconciliationBatch;
 import com.finops.worker.domain.repository.BatchRepository;
 import com.finops.worker.parser.StatementFormatException;
+import com.finops.worker.service.ConflictException;
 import com.finops.worker.service.RunService;
 import com.finops.worker.service.StatementImportService;
-import com.finops.worker.sftp.SftpPickup;
 import io.temporal.activity.Activity;
 import io.temporal.activity.ActivityExecutionContext;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ImportActivitiesImpl implements ImportActivities {
@@ -44,8 +46,13 @@ public class ImportActivitiesImpl implements ImportActivities {
             ReconciliationBatch imported = batches.findById(batch.id()).orElseThrow();
             if (imported.getAccountId() == null) {
                 runs.startForSingleFile(batch.id());
-            } else if (SftpPickup.USER.equals(imported.getUploadedBy())) {
-                runs.startAutomatically(batch.id());
+            } else if (imported.isAutoReconcile()) {
+                try {
+                    runs.startAutomatically(imported.getAccountId());
+                } catch (ConflictException e) {
+                    // The other side is still missing, or its import has already started the run
+                    log.info("No run for batch {}: {}", batch.id(), e.getMessage());
+                }
             }
         });
     }

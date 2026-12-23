@@ -45,7 +45,8 @@ public final class FormatDetector {
         if (text.startsWith("{1:") || text.stripLeading().startsWith(":20:") || text.contains("\n:20:")) {
             return "MT940";
         }
-        String line = text.lines().findFirst().orElse("").stripTrailing();
+        String padded = text.lines().findFirst().orElse("");
+        String line = padded.stripTrailing();
         if (line.startsWith("01REMESSA") || line.startsWith("02RETORNO")) {
             throw new StatementFormatException("CNAB 400 files are not supported, only CNAB 240");
         }
@@ -54,9 +55,9 @@ public final class FormatDetector {
         }
         boolean table = line.contains(",") || line.contains(";") || line.contains("\t");
         if (!table) {
-            // Fixed-width formats, by record type and length of the first line. Trailing spaces may
-            // be cut off, so only the longest line that fits is excluded.
-            if (line.length() > 120 && line.length() <= 240 && line.charAt(7) == '0') {
+            // Fixed-width formats, by record type and length of the first line. Some systems cut off
+            // the spaces at the end, so shorter lines are accepted as well.
+            if (padded.length() > 120 && padded.length() <= 240 && padded.charAt(7) == '0') {
                 return "CNAB";
             }
             if (line.matches("^101[ \\d].{20,90}$")) {

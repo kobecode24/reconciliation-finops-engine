@@ -124,6 +124,9 @@ public class StatementImportService {
         events.audit("BATCH_IMPORTED", EventPublisher.Action.STATUS_CHANGE, "ReconciliationBatch", batchId,
                 EventPublisher.SYSTEM, null, state);
         events.notify("BATCH_IMPORTED", batchId, null, state);
+        if (batch.isSynthetic()) {
+            events.synthesisFeedback(batchId, state);
+        }
         log.info("Imported batch {}: {} rows, {}", batchId, writer.count, batch.getFileType());
     }
 
@@ -137,6 +140,9 @@ public class StatementImportService {
         events.audit("BATCH_FAILED", EventPublisher.Action.STATUS_CHANGE, "ReconciliationBatch", batchId,
                 EventPublisher.SYSTEM, null, state);
         events.notify("BATCH_FAILED", batchId, batch.getUploadedBy(), state);
+        if (batch.isSynthetic()) {
+            events.synthesisFeedback(batchId, state);
+        }
     }
 
     private ReconciliationBatch batch(UUID batchId) {

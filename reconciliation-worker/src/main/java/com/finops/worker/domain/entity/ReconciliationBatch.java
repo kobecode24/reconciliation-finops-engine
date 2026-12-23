@@ -74,6 +74,14 @@ public class ReconciliationBatch implements Persistable<UUID> {
     @Column(name = "closing_balance", precision = 19, scale = 4)
     private BigDecimal closingBalance;
 
+    /** Reconcile the account after the import, without a user who starts the run. */
+    @Column(name = "auto_reconcile", nullable = false)
+    private boolean autoReconcile;
+
+    /** Generated test data. */
+    @Column(nullable = false)
+    private boolean synthetic;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     @Builder.Default

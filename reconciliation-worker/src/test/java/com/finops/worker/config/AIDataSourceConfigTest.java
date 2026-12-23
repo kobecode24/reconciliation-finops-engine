@@ -1,5 +1,6 @@
 package com.finops.worker.config;
 
+import com.finops.common.tenant.TenantAwareDataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -92,8 +93,10 @@ class AIDataSourceConfigTest {
                     JdbcTemplate jt = context.getBean("aiReadOnlyJdbcTemplate", JdbcTemplate.class);
                     assertThat(jt).isNotNull();
                     assertThat(jt.getDataSource()).isNotNull();
-                    assertThat(jt.getDataSource()).isSameAs(
-                            context.getBean("aiReadOnlyDataSource", DataSource.class));
+                    // The tools of the model see only the data of the current tenant
+                    assertThat(jt.getDataSource()).isInstanceOfSatisfying(TenantAwareDataSource.class,
+                            wrapper -> assertThat(wrapper.getTargetDataSource()).isSameAs(
+                                    context.getBean("aiReadOnlyDataSource", DataSource.class)));
                 });
     }
 }

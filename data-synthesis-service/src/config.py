@@ -1,18 +1,11 @@
 import os
 
-class Config:
-    MINIO_URL = os.getenv("MINIO_URL", "http://localhost:9000")
-    OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    KAFKA_BROKERS = os.getenv("KAFKA_BROKERS", "localhost:29092")
-    SCHEMA_REGISTRY_URL = os.getenv("SCHEMA_REGISTRY_URL", "http://localhost:8081")
-    REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-    POSTGRES_DSN = os.getenv(
-        "POSTGRES_DSN", "postgresql+asyncpg://finops:finops_secret@localhost:5433/finops"
-    )
-    KEYCLOAK_CERTS_URL = os.getenv(
-        "KEYCLOAK_CERTS_URL", "http://localhost:8180/realms/finops/protocol/openid-connect/certs"
-    )
-    HF_DATASETS_OFFLINE = os.getenv("HF_DATASETS_OFFLINE", "0")
-    OTEL_EXPORTER_OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
-
-settings = Config()
+KAFKA_BROKERS = os.getenv("KAFKA_BROKERS", "localhost:9092")
+REDIS_URL = os.getenv("REDIS_URL", "redis://:redis_secret@localhost:6379/0")
+MINIO_URL = os.getenv("MINIO_URL", "http://localhost:9000")
+MINIO_USER = os.getenv("MINIO_ROOT_USER", "finops_minio")
+MINIO_PASSWORD = os.getenv("MINIO_ROOT_PASSWORD", "minio_secret_key")
+BUCKET = os.getenv("MINIO_BUCKET", "finops-batches")
+# Must equal the 'iss' of the tokens, the Keycloak URL the browser uses
+ISSUER = os.getenv("KEYCLOAK_ISSUER_URI", "http://localhost:8180/realms/finops")
+JWKS_URL = os.getenv("KEYCLOAK_JWKS_URI", f"{ISSUER}/protocol/openid-connect/certs")
