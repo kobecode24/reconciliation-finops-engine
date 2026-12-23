@@ -68,10 +68,10 @@
       "fullScopeAllowed": true,
       "defaultClientScopes": [
         "basic",
-        "openid",
         "profile",
         "email",
-        "roles"
+        "roles",
+        "organization"
       ],
       "protocolMappers": [
         {
@@ -111,10 +111,26 @@
       ],
       "defaultClientScopes": [
         "basic",
-        "openid",
         "profile",
         "email",
-        "roles"
+        "roles",
+        "organization"
+      ]
+    },
+    {
+      "clientId": "finops-audit",
+      "name": "Audit service: reads login events",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "secret": "${KEYCLOAK_AUDIT_CLIENT_SECRET}",
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
       ]
     }
   ],
@@ -208,6 +224,118 @@
       "realmRoles": [
         "finops-checker"
       ]
+    },
+    {
+      "username": "globex-maker",
+      "email": "globex-maker@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Globex",
+      "lastName": "Maker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "globex-maker123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-maker"
+      ]
+    },
+    {
+      "username": "globex-checker",
+      "email": "globex-checker@finops.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Globex",
+      "lastName": "Checker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "globex-checker123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finops-checker"
+      ]
+    },
+    {
+      "username": "service-account-finops-audit",
+      "enabled": true,
+      "serviceAccountClientId": "finops-audit",
+      "clientRoles": {
+        "realm-management": [
+          "view-events",
+          "view-users",
+          "view-organizations"
+        ]
+      }
     }
+  ],
+  "organizationsEnabled": true,
+  "organizations": [
+    {
+      "name": "Acme Corporation",
+      "alias": "acme",
+      "enabled": true,
+      "domains": [
+        {
+          "name": "acme.example",
+          "verified": true
+        }
+      ],
+      "members": [
+        {
+          "username": "analyst",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "admin",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "auditor",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "maker",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "checker",
+          "membershipType": "UNMANAGED"
+        }
+      ]
+    },
+    {
+      "name": "Globex Corporation",
+      "alias": "globex",
+      "enabled": true,
+      "domains": [
+        {
+          "name": "globex.example",
+          "verified": true
+        }
+      ],
+      "members": [
+        {
+          "username": "globex-maker",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "globex-checker",
+          "membershipType": "UNMANAGED"
+        }
+      ]
+    }
+  ],
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT"
   ]
 }

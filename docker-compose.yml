@@ -18,7 +18,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finops_secret}
       # Read-only role for the AI tools, created by 00-init-roles.sh. The script only runs on
       # an empty volume: with an existing one, set the password with ALTER ROLE.
-      AI_DB_PASSWORD: ${AI_DB_PASSWORD:-finops_ai_secret}
     # ── T7-1: PostgreSQL Memory Tuning ────────────────────────────
     # Formulas (for 2GB container RAM):
     #   shared_buffers     = 25% of RAM = 512MB
@@ -69,7 +68,6 @@ services:
       # Mounts the role-provisioning script into the PostgreSQL init directory.
       # The entrypoint ONLY runs scripts in this directory when postgres_data is EMPTY.
       # Run "docker compose down --volumes" before "up -d" to trigger this script.
-      - ./docker/postgres/00-init-roles.sh:/docker-entrypoint-initdb.d/00-init-roles.sh:ro
     healthcheck:
       # $$ prevents Docker Compose from expanding ${POSTGRES_USER} at host level.
       # The container shell receives ${POSTGRES_USER} and expands it internally.
@@ -78,6 +76,26 @@ services:
       timeout: 5s
       retries: 6
       start_period: 60s
+
+  # Creates the users the services connect with. Runs at every start, so it also helps a database
+  # that existed before.
+  postgres-roles:
+    image: pgvector/pgvector:pg17-trixie
+    container_name: finops-postgres-roles
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-finops}
+      PGUSER: ${POSTGRES_USER:-finops}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-finops_secret}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-finops_app_secret}
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:-finops_ai_secret}
+    volumes:
+      - ./docker/postgres/create-roles.sh:/create-roles.sh:ro
+    command: ["bash", "/create-roles.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   redis:
     image: redis:7-alpine
@@ -130,101 +148,50 @@ services:
       /bin/sh -c "
       mc alias set finops http://minio:9000 $${MINIO_ROOT_USER:-finops_minio} $${MINIO_ROOT_PASSWORD:-minio_secret_key};
       mc mb --ignore-existing finops/finops-batches;
+      mc ilm rule ls finops/finops-batches 2>/dev/null | grep -q synthetic || mc ilm rule add --expire-days 30 --prefix synthetic/ finops/finops-batches;
       echo 'Bucket finops-batches ready';
       "
 
   # ── Messaging Layer ─────────────────────────────────────────
 
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.7.1
-    container_name: finops-zookeeper
-    ports:
-      - "2181:2181"
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-      ZOOKEEPER_SERVER_ID: 1
-      # ── Remediation: ZK JVM Heap (forensic: 512MB default → GC pause → session expiry) ──
-      KAFKA_HEAP_OPTS: "-Xms1g -Xmx1g"
-      # ── Remediation: Tolerate longer GC pauses under load ──
-      ZOOKEEPER_MAX_SESSION_TIMEOUT: 40000
-      # ── Fix: Enable four-letter commands for healthcheck ──
-      KAFKA_OPTS: "-Dzookeeper.4lw.commands.whitelist=ruok,srvr,mntr"
-      # ── Log noise reduction: suppress health-check spam (71% of log volume) ──
-      # Belt-and-suspenders: Confluent images use ZOOKEEPER_LOG4J_ROOT_LOGLEVEL,
-      # Bitnami-derived images use ZOO_LOG_LEVEL / ZOO_LOG4J_PROP.
-      ZOOKEEPER_LOG4J_ROOT_LOGLEVEL: "WARN"
-      ZOO_LOG_LEVEL: "WARN"
-      ZOO_LOG4J_PROP: "WARN,CONSOLE"
-    healthcheck:
-      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
-    deploy:
-      resources:
-        limits:
-          memory: 1536m
-        reservations:
-          memory: 1024m
-
+  # KRaft: Kafka keeps its own metadata, there is no ZooKeeper any more
   kafka:
-    image: confluentinc/cp-kafka:7.7.1
+    image: apache/kafka:4.4.0
     container_name: finops-kafka
     ports:
       - "9092:9092"
-      - "29092:29092"
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: HOST://:9092,CONTROLLER://:9093,DOCKER://:29092
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,HOST:PLAINTEXT,DOCKER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-      # ── Remediation: Kafka Broker JVM Heap ──
-      KAFKA_HEAP_OPTS: "-Xms1g -Xmx1g"
-      # ── Remediation: Increase ZK session timeout on broker side ──
-      KAFKA_ZOOKEEPER_SESSION_TIMEOUT_MS: 30000
-      # ── Log noise reduction ───────────────────────────────────────────────
-      KAFKA_LOG4J_ROOT_LOGLEVEL: "WARN"
-      # CRITICAL: NO spaces between comma-separated logger=LEVEL entries.
-      # Spaces cause the Log4j parser to fail silently, falling back to INFO.
-      KAFKA_LOG4J_LOGGERS: "kafka.controller=WARN,state.change.logger=ERROR,kafka.zookeeper=ERROR,kafka.log.LogCleaner=WARN"
-    depends_on:
-      zookeeper:
-        condition: service_healthy   # was: service_started (race condition)
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # every service declares its topics
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
-      interval: 15s
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
       timeout: 10s
       retries: 10
-      start_period: 60s
-    deploy:
-      resources:
-        limits:
-          memory: 2g
-        reservations:
-          memory: 1536m
+      start_period: 20s
 
-  schema-registry:
-    image: confluentinc/cp-schema-registry:7.7.1
-    container_name: finops-schema-registry
+  # Catches all mail of the notification service: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: finops-mailpit
     ports:
-      - "8085:8081"  # Host 8085 (avoid collision with reconciliation-worker:8081)
-    environment:
-      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "PLAINTEXT://kafka:29092"
-      SCHEMA_REGISTRY_HOST_NAME: schema-registry
-      SCHEMA_REGISTRY_LISTENERS: "http://0.0.0.0:8081"
-    depends_on:
-      kafka:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8081/subjects || exit 1"]
-      interval: 15s
-      timeout: 10s
-      retries: 15
-      start_period: 40s
+      - "1025:1025"
+      - "8025:8025"
 
   # ── Workflow Engine ─────────────────────────────────────────
 
@@ -260,7 +227,7 @@ services:
   # ── Identity & Security ────────────────────────────────────
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.5.4
+    image: quay.io/keycloak/keycloak:26.8.4
     container_name: finops-keycloak
     ports:
       - "8180:8080"
@@ -272,36 +239,19 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: true
+      KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-audit-secret}
     command: start-dev --import-realm
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ./keycloak:/opt/keycloak/data/import
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q '200'"]
       interval: 15s
       timeout: 10s
       retries: 15
       start_period: 30s
-
-  # Idempotent realm configuration — runs after Keycloak is healthy.
-  # Ensures 'basic' scope (with sub claim) is assigned to all clients.
-  # Safe to run N times — DevOps never needs to touch the Admin Console.
-  keycloak-init:
-    build:
-      context: ./keycloak
-      dockerfile: Dockerfile.init
-    container_name: finops-keycloak-init
-    command: ["http://keycloak:8080"]
-    environment:
-      KC_ADMIN_USER: ${KC_ADMIN_USER:-admin}
-      KC_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-admin}
-      KC_MGMT_PORT: "9000"
-    depends_on:
-      keycloak:
-        condition: service_healthy
-    restart: "no"
 
   # ── AI Layer (Local LLM Inference) ────────────────────────────
 
@@ -354,102 +304,28 @@ services:
 
   # ── Synthetic Data Microservice (Python / Local-Only / VLM) ──
 
+  # Test data: http://localhost:8000/synthesize-docs, or "Demo data" in the dashboard
   synthetic-api:
-    build:
-      context: ./data-synthesis-service
-      dockerfile: Dockerfile.python
-      secrets:
-        - hf_token
+    build: ./data-synthesis-service
+    image: finops/data-synthesis-service:local
     container_name: finops-synthetic-api
     ports:
       - "8000:8000"
-    volumes:
-      - ./data-synthesis-service/data/hf_cache:/app/data/hf_cache
-      - ./data-synthesis-service/data/samples:/app/data/samples
-      - ./data-synthesis-service/src:/app/src
     environment:
-      MINIO_URL: "http://minio:9000"
-      OLLAMA_HOST: "http://ollama:11434"
-      KAFKA_BROKERS: "kafka:29092"
-      SCHEMA_REGISTRY_URL: "http://schema-registry:8081"
-      REDIS_URL: "redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0"
-      POSTGRES_DSN: "postgresql+asyncpg://${POSTGRES_USER:-finops}:${POSTGRES_PASSWORD:-finops_secret}@postgres:5432/${POSTGRES_DB:-finops}"
-      HF_DATASETS_OFFLINE: "1"
-      KEYCLOAK_CERTS_URL: "http://keycloak:8080/realms/finops/protocol/openid-connect/certs"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+      MINIO_URL: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-finops_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_key}
+      KAFKA_BROKERS: kafka:29092
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/finops
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/finops/protocol/openid-connect/certs
     depends_on:
-      postgres:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
-    # Healthcheck required: synthetic-worker + synthetic-feedback-hunter use
-    # condition: service_healthy — they will not start until this passes.
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 15s
-      timeout: 10s
-      retries: 10
-      start_period: 60s
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-
-  synthetic-worker:
-    build:
-      context: ./data-synthesis-service
-      dockerfile: Dockerfile.python
-      secrets:
-        - hf_token
-    container_name: finops-synthetic-worker
-    command: ["celery", "-A", "src.celery_app", "worker", "--loglevel=info", "-c", "4"]
-    volumes:
-      - ./data-synthesis-service/data/hf_cache:/app/data/hf_cache
-      - ./data-synthesis-service/src:/app/src
-    environment:
-      MINIO_URL: "http://minio:9000"
-      OLLAMA_HOST: "http://ollama:11434"
-      KAFKA_BROKERS: "kafka:29092"
-      SCHEMA_REGISTRY_URL: "http://schema-registry:8081"
-      REDIS_URL: "redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0"
-      POSTGRES_DSN: "postgresql+asyncpg://${POSTGRES_USER:-finops}:${POSTGRES_PASSWORD:-finops_secret}@postgres:5432/${POSTGRES_DB:-finops}"
-      HF_DATASETS_OFFLINE: "1"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
-    depends_on:
       redis:
         condition: service_healthy
-      synthetic-api:
-        condition: service_healthy   # was: service_started (race condition fixed)
-
-  # H10 Fix: Wire kafka_consumer.py into docker-compose as a standalone service
-  synthetic-feedback-hunter:
-    build:
-      context: ./data-synthesis-service
-      dockerfile: Dockerfile.python
-      secrets:
-        - hf_token
-    container_name: finops-synthetic-feedback-hunter
-    command: ["python", "-m", "src.infrastructure.kafka_consumer"]
-    volumes:
-      - ./data-synthesis-service/data:/app/data
-      - ./data-synthesis-service/src:/app/src
-    environment:
-      MINIO_URL: "http://minio:9000"
-      OLLAMA_HOST: "http://ollama:11434"
-      KAFKA_BROKERS: "kafka:29092"
-      REDIS_URL: "redis://:${REDIS_PASSWORD:-redis_secret}@redis:6379/0"
-      POSTGRES_DSN: "postgresql+asyncpg://${POSTGRES_USER:-finops}:${POSTGRES_PASSWORD:-finops_secret}@postgres:5432/${POSTGRES_DB:-finops}"
-    depends_on:
-      kafka:
-        condition: service_healthy
-      synthetic-api:
-        condition: service_healthy   # was: service_started (race condition fixed)
-    restart: unless-stopped
 
   # ── Observability Stack ─────────────────────────────────────
 
@@ -514,14 +390,12 @@ services:
 
 # ── Secrets ──────────────────────────────────────────────────
 
-secrets:
-  hf_token:
-    environment: HF_TOKEN
 
 # ── Volumes ───────────────────────────────────────────────────
 
 volumes:
   postgres_data:
+  kafka_data:
   minio_data:
   prometheus_data:
   grafana_data:

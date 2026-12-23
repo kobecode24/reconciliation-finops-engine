@@ -30,6 +30,28 @@ spring:
               uri: ${AUDIT_BASE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/v1/audit/**
+            - id: synthesis
+              uri: ${SYNTHESIS_BASE_URL:http://localhost:8000}
+              predicates:
+                - Path=/api/v1/synthesize,/api/v1/synthesize/**
+            - id: worker-docs
+              uri: ${WORKER_BASE_URL:http://localhost:8081}
+              predicates:
+                - Path=/v3/api-docs/worker
+              filters:
+                - SetPath=/v3/api-docs
+            - id: audit-docs
+              uri: ${AUDIT_BASE_URL:http://localhost:8083}
+              predicates:
+                - Path=/v3/api-docs/audit
+              filters:
+                - SetPath=/v3/api-docs
+            - id: synthesis-docs
+              uri: ${SYNTHESIS_BASE_URL:http://localhost:8000}
+              predicates:
+                - Path=/v3/api-docs/synthesis
+              filters:
+                - SetPath=/api/v1/synthesize/openapi.json
             - id: batches
               uri: ${WORKER_BASE_URL:http://localhost:8081}
               predicates:
@@ -38,7 +60,7 @@ spring:
             - id: worker
               uri: ${WORKER_BASE_URL:http://localhost:8081}
               predicates:
-                - Path=/api/v1/accounts/**,/api/v1/runs/**,/api/v1/breaks/**,/api/v1/rules/**,/api/v1/review/**,/api/v1/transactions/**,/api/v1/history/**,/api/v1/reports/**
+                - Path=/api/v1/accounts/**,/api/v1/runs/**,/api/v1/breaks/**,/api/v1/rules/**,/api/v1/review/**,/api/v1/transactions/**,/api/v1/history/**,/api/v1/users/**
 
   # ── WebFlux Codec Limits (replaces servlet.multipart) ───────
   http:
@@ -77,6 +99,18 @@ minio:
   access-key: ${MINIO_ROOT_USER:finops_minio}
   secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
   bucket: ${MINIO_BUCKET:finops-batches}
+
+# ── API documentation: http://localhost:8080/swagger-ui.html ──
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+    urls:
+      - { name: Upload, url: /v3/api-docs }
+      - { name: Reconciliation, url: /v3/api-docs/worker }
+      - { name: Audit, url: /v3/api-docs/audit }
+      - { name: Test data, url: /v3/api-docs/synthesis }
 
 # ── Gateway limits ────────────────────────────────────────────
 app:

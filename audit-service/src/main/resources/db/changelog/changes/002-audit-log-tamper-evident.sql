@@ -219,7 +219,7 @@ SELECT audit_create_partitions(
 INSERT INTO audit_log (id, tenant_id, event_id, event_type, entity_type, entity_id, action, actor,
                        previous_state, new_state, metadata, ip_address, trace_id, created_at,
                        chain_seq, prev_hash, row_hash)
-SELECT id, 'default', id, event_type, entity_type, entity_id, action, actor,
+SELECT id, '${legacyTenant}', id, event_type, entity_type, entity_id, action, actor,
        previous_state, new_state, metadata, ip_address, trace_id, created_at, 0, '', ''
 FROM audit_log_v1 ORDER BY created_at, id;
 

@@ -60,7 +60,7 @@ public class SecurityConfig {
             .authorizeExchange(exchanges -> exchanges
                 // Public endpoints
                 .pathMatchers("/actuator/**").permitAll()
-                .pathMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**").permitAll()
                 .pathMatchers("/api/v1/health/**").permitAll()
                 // Allow SockJS HTTP handshake routing to Notification Service
                 .pathMatchers("/ws/**").permitAll()

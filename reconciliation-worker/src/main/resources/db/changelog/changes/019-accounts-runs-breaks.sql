@@ -290,6 +290,16 @@ BEGIN
 END
 $$;
 
+--changeset finops:019-grants-model splitStatements:false
+--comment: The user of the model's tools exists only where the model is used
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'finops_ai_agent') THEN
+        GRANT SELECT ON transactions TO finops_ai_agent;
+    END IF;
+END
+$$;
+
 --changeset finops:019-grants
 GRANT USAGE ON SCHEMA public TO finops_app;
 -- History that must not be changed later

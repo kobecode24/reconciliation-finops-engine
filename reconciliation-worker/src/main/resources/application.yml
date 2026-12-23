@@ -85,6 +85,10 @@ minio:
   secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
   bucket: ${MINIO_BUCKET:finops-batches}
 
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+
 fx:
   url: ${FX_URL:https://api.frankfurter.dev}
 
