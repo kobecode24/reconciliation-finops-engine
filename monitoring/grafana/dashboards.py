@@ -209,8 +209,10 @@ dashboard("finops-postgres", "FinOps: PostgreSQL", [
 
 # OpenCost writes the hourly price of every node and what every container has reserved or used
 POD = 'namespace="finops",container!=""'
-CPU = f"sum by (label) (label_replace(avg_over_time(container_cpu_allocation{{{POD}}}[1h]) * on (node) group_left () node_cpu_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))"
-RAM = f"sum by (label) (label_replace(avg_over_time(container_memory_allocation_bytes{{{POD}}}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))"
+# "worker-5d8f-x2k" belongs to "worker", and "kafka-0" to "kafka"
+BY_NAME = "sum by (label) (label_replace(label_replace(%s, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+'))"
+CPU = BY_NAME % f"avg_over_time(container_cpu_allocation{{{POD}}}[1h]) * on (node) group_left () node_cpu_hourly_cost"
+RAM = BY_NAME % f"avg_over_time(container_memory_allocation_bytes{{{POD}}}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost"
 TOTAL = f"(sum({CPU}) + sum({RAM}))"
 dashboard("finops-cost", "FinOps: Cost", [
     stat("Per month at this rate", f"{TOTAL} * 730", "currencyUSD", width=6, decimals=2,

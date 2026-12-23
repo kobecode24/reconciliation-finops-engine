@@ -111,7 +111,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "(sum(sum by (label) (label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))) + sum(sum by (label) (label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\")))) * 730",
+     "expr": "(sum(sum by (label) (label_replace(label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+'))) + sum(sum by (label) (label_replace(label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+')))) * 730",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -160,7 +160,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "(sum(sum by (label) (label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))) + sum(sum by (label) (label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\")))) / (sum(increase(finops_transactions_imported_total[1h])) / 1000 > 0)",
+     "expr": "(sum(sum by (label) (label_replace(label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+'))) + sum(sum by (label) (label_replace(label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+')))) / (sum(increase(finops_transactions_imported_total[1h])) / 1000 > 0)",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -544,7 +544,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (label) (label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\")) + sum by (label) (label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))",
+     "expr": "sum by (label) (label_replace(label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+')) + sum by (label) (label_replace(label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+'))",
      "legendFormat": "{{label}}",
      "instant": false,
      "range": true
@@ -826,7 +826,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "(sum(sum by (label) (label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\"))) + sum(sum by (label) (label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, \"label\", \"$1\", \"pod\", \"(.*)-[^-]+-[^-]+\")))) / (sum(increase(finops_transactions_imported_total[1h])) / 1000 > 0)",
+     "expr": "(sum(sum by (label) (label_replace(label_replace(avg_over_time(container_cpu_allocation{namespace=\"finops\",container!=\"\"}[1h]) * on (node) group_left () node_cpu_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+'))) + sum(sum by (label) (label_replace(label_replace(avg_over_time(container_memory_allocation_bytes{namespace=\"finops\",container!=\"\"}[1h]) / 1024^3 * on (node) group_left () node_ram_hourly_cost, 'label', '$1', 'pod', '(.*)-[^-]+-[^-]+'), 'label', '$1', 'pod', '(.+)-[0-9]+')))) / (sum(increase(finops_transactions_imported_total[1h])) / 1000 > 0)",
      "legendFormat": "Cost",
      "instant": false,
      "range": true
