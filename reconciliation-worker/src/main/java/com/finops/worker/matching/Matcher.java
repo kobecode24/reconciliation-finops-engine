@@ -1,0 +1,509 @@
+package com.finops.worker.matching;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+
+/**
+ * Matches bank items with ERP items in five passes, from the strictest to the most tolerant. What
+ * a pass matches is not available to the next ones.
+ *
+ * <p>Two properties hold for every pass, and the tests check them with random data:
+ * <ul>
+ *   <li>The result does not depend on the order of the items. No pass takes "the first fitting"
+ *       candidate; it compares all of them.</li>
+ *   <li>If two candidates fit equally well, none is taken and a person decides. A wrong match
+ *       costs more than an open item.</li>
+ * </ul>
+ */
+public final class Matcher {
+
+    /** More candidates than this would make the search for combinations slow and the result random. */
+    private static final int MAX_GROUP_CANDIDATES = 20;
+
+    private final RuleSet rules;
+    private final ExchangeRates rates;
+
+    private final Map<Side, Map<UUID, Item>> open = new HashMap<>();
+    private final Map<UUID, BreakReason> reasons = new HashMap<>();
+    private final Map<String, String> normalizedNames = new HashMap<>();
+    private final Map<String, Double> similarities = new HashMap<>();
+    private final List<MatchResult.Group> groups = new ArrayList<>();
+
+    private Matcher(Collection<Item> items, RuleSet rules, ExchangeRates rates) {
+        this.rules = rules;
+        this.rates = rates;
+        open.put(Side.BANK, new LinkedHashMap<>());
+        open.put(Side.ERP, new LinkedHashMap<>());
+        items.stream().sorted(Comparator.comparing(Item::id))
+                .forEach(item -> open.get(item.side()).put(item.id(), item));
+    }
+
+    public static MatchResult match(Collection<Item> items, RuleSet rules, ExchangeRates rates) {
+        Matcher matcher = new Matcher(items, rules, rates);
+        matcher.matchReferences();
+        matcher.matchExact();
+        matcher.matchTolerant();
+        if (rules.maxGroupSize() > 1) {
+            matcher.matchGroups();
+        }
+        if (rules.fxTolerancePercent().signum() > 0) {
+            matcher.matchCurrencies();
+        }
+        return new MatchResult(List.copyOf(matcher.groups), matcher.explainOpenItems());
+    }
+
+    // ── Pass 1: same reference ────────────────────────────────────────
+
+    /**
+     * Connects items that name each other: equal references, or a reference that appears in the
+     * other item's text ("Payment of INV-1 and INV-2"). A pair always belongs together, even if the
+     * amounts differ. Larger clusters count only if their sums are equal.
+     */
+    private void matchReferences() {
+        for (List<Item> cluster : referenceClusters()) {
+            List<Item> bank = cluster.stream().filter(item -> item.side() == Side.BANK).toList();
+            List<Item> erp = cluster.stream().filter(item -> item.side() == Side.ERP).toList();
+            Item first = cluster.getFirst();
+            if (cluster.stream().anyMatch(item -> !item.currency().equals(first.currency()))) {
+                continue; // left to the currency pass
+            }
+            BigDecimal residual = sum(bank).subtract(sum(erp));
+            if (bank.size() == 1 && erp.size() == 1) {
+                if (sameDirection(bank.getFirst(), erp.getFirst())) {
+                    boolean discrepancy = residual.abs().compareTo(rules.tolerance(erp.getFirst().amount())) > 0;
+                    accept(MatchRule.REFERENCE, bank, erp, residual, first.currency(), discrepancy);
+                }
+            } else if (residual.signum() == 0) {
+                accept(MatchRule.REFERENCE, bank, erp, residual, first.currency(), false);
+            }
+        }
+    }
+
+    private List<List<Item>> referenceClusters() {
+        Map<String, List<Item>> byReference = new HashMap<>();
+        for (Side side : Side.values()) {
+            for (Item item : items(side)) {
+                String key = referenceKey(item.reference());
+                if (key != null) {
+                    byReference.computeIfAbsent(side + key, k -> new ArrayList<>()).add(item);
+                }
+            }
+        }
+        Map<Item, Set<Item>> links = new LinkedHashMap<>();
+        for (Side side : Side.values()) {
+            for (Item item : items(side)) {
+                for (String key : mentionedReferences(item)) {
+                    for (Item other : byReference.getOrDefault(item.side().other() + key, List.of())) {
+                        if (daysBetween(item, other) <= rules.referenceWindowDays()) {
+                            links.computeIfAbsent(item, k -> new HashSet<>()).add(other);
+                            links.computeIfAbsent(other, k -> new HashSet<>()).add(item);
+                        }
+                    }
+                }
+            }
+        }
+        List<List<Item>> clusters = new ArrayList<>();
+        Set<Item> visited = new HashSet<>();
+        for (Item start : links.keySet()) {
+            if (visited.add(start)) {
+                List<Item> cluster = new ArrayList<>();
+                Deque<Item> queue = new ArrayDeque<>(List.of(start));
+                while (!queue.isEmpty()) {
+                    Item item = queue.remove();
+                    cluster.add(item);
+                    links.get(item).stream().filter(visited::add).forEach(queue::add);
+                }
+                cluster.sort(Comparator.comparing(Item::id));
+                clusters.add(cluster);
+            }
+        }
+        return clusters;
+    }
+
+    private static Set<String> mentionedReferences(Item item) {
+        Set<String> keys = new HashSet<>();
+        keys.add(referenceKey(item.reference()));
+        if (item.description() != null) {
+            for (String word : item.description().split("[\\s,;:?/+]+")) {
+                keys.add(referenceKey(word));
+            }
+        }
+        keys.remove(null);
+        return keys;
+    }
+
+    /** @return the reference without separators, or null if it is too short or generic to identify anything */
+    static String referenceKey(String reference) {
+        if (reference == null) {
+            return null;
+        }
+        String key = reference.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "").replaceFirst("^0+", "");
+        return key.length() >= 4 && key.matches(".*\\d.*") ? key : null;
+    }
+
+    // ── Pass 2: same amount ───────────────────────────────────────────
+
+    private void matchExact() {
+        Map<String, List<Cluster>> erpByAmount = new HashMap<>();
+        for (Cluster cluster : clusters(Side.ERP)) {
+            erpByAmount.computeIfAbsent(amountKey(cluster.item()), k -> new ArrayList<>()).add(cluster);
+        }
+        matchBestPairs(MatchRule.EXACT,
+                bank -> erpByAmount.getOrDefault(amountKey(bank), List.of()),
+                (bank, erp) -> {
+                    long days = daysBetween(bank, erp);
+                    if (days > rules.dateWindowDays() || namesContradict(bank, erp)) {
+                        return null;
+                    }
+                    return new Score(similar(bank, erp) ? 0 : 1, days);
+                });
+    }
+
+    private static String amountKey(Item item) {
+        return item.currency() + item.amount().stripTrailingZeros().toPlainString();
+    }
+
+    // ── Pass 3: similar amount, same party ────────────────────────────
+
+    private void matchTolerant() {
+        Map<String, NavigableMap<BigDecimal, List<Cluster>>> erpByAmount = new HashMap<>();
+        for (Cluster cluster : clusters(Side.ERP)) {
+            erpByAmount.computeIfAbsent(cluster.item().currency(), k -> new TreeMap<>())
+                    .computeIfAbsent(cluster.item().amount(), k -> new ArrayList<>()).add(cluster);
+        }
+        matchBestPairs(MatchRule.TOLERANCE,
+                bank -> {
+                    // The tolerance belongs to the ERP amount; twice the bank's covers it safely
+                    BigDecimal range = rules.tolerance(bank.amount()).multiply(BigDecimal.TWO);
+                    return erpByAmount.getOrDefault(bank.currency(), new TreeMap<>())
+                            .subMap(bank.amount().subtract(range), true, bank.amount().add(range), true)
+                            .values().stream().flatMap(List::stream).toList();
+                },
+                (bank, erp) -> {
+                    BigDecimal difference = bank.amount().subtract(erp.amount()).abs();
+                    long days = daysBetween(bank, erp);
+                    if (difference.compareTo(rules.tolerance(erp.amount())) > 0 || !sameDirection(bank, erp)
+                            || days > rules.dateWindowDays() || !similar(bank, erp)) {
+                        return null;
+                    }
+                    return new Score(difference.doubleValue(), days);
+                });
+    }
+
+    // ── Pass 4: one item settles several ──────────────────────────────
+
+    private void matchGroups() {
+        List<Combination> combinations = new ArrayList<>();
+        for (Side side : Side.values()) {
+            Map<String, List<Item>> othersByName = itemsByName(side.other());
+            for (Item single : items(side)) {
+                combinations.addAll(findCombinations(single, othersByName));
+            }
+        }
+        // An item that is part of more than one solution makes all of them doubtful
+        Map<UUID, Integer> uses = new HashMap<>();
+        combinations.forEach(combination -> combination.all()
+                .forEach(item -> uses.merge(item.id(), 1, Integer::sum)));
+        for (Combination combination : combinations) {
+            if (combination.all().stream().allMatch(item -> uses.get(item.id()) == 1)) {
+                List<Item> single = List.of(combination.single());
+                boolean bankPays = combination.single().side() == Side.BANK;
+                accept(MatchRule.AGGREGATE, bankPays ? single : combination.parts(),
+                        bankPays ? combination.parts() : single, BigDecimal.ZERO,
+                        combination.single().currency(), false);
+            } else {
+                combination.all().forEach(item -> reasons.put(item.id(), BreakReason.AMBIGUOUS));
+            }
+        }
+    }
+
+    private List<Combination> findCombinations(Item single, Map<String, List<Item>> othersByName) {
+        List<Item> candidates = similarNames(single, othersByName).stream()
+                .filter(other -> other.currency().equals(single.currency())
+                        && sameDirection(single, other)
+                        && other.amount().abs().compareTo(single.amount().abs()) < 0
+                        && daysBetween(single, other) <= rules.groupWindowDays())
+                .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::id))
+                .toList();
+        if (candidates.size() > MAX_GROUP_CANDIDATES) {
+            reasons.put(single.id(), BreakReason.TOO_MANY_CANDIDATES);
+            return List.of();
+        }
+        long[] amounts = candidates.stream().mapToLong(item -> units(item.amount())).toArray();
+        return SubsetFinder.find(amounts, units(single.amount()), rules.maxGroupSize()).stream()
+                .map(indexes -> new Combination(single,
+                        Arrays.stream(indexes).mapToObj(candidates::get).toList()))
+                .toList();
+    }
+
+    /** Amounts have at most four decimals, see the database column. */
+    private static long units(BigDecimal amount) {
+        return amount.abs().movePointRight(4).longValueExact();
+    }
+
+    private record Combination(Item single, List<Item> parts) {
+        List<Item> all() {
+            List<Item> all = new ArrayList<>(parts);
+            all.add(single);
+            return all;
+        }
+    }
+
+    // ── Pass 5: different currencies ──────────────────────────────────
+
+    /** Compares in the bank's currency with the rate of the day the money moved. */
+    private void matchCurrencies() {
+        Map<String, List<Cluster>> erpByName = new HashMap<>();
+        Map<String, List<Cluster>> erpByReference = new HashMap<>();
+        for (Cluster cluster : clusters(Side.ERP)) {
+            erpByName.computeIfAbsent(name(cluster.item()), k -> new ArrayList<>()).add(cluster);
+            String key = referenceKey(cluster.item().reference());
+            if (key != null) {
+                erpByReference.computeIfAbsent(key, k -> new ArrayList<>()).add(cluster);
+            }
+        }
+        matchBestPairs(MatchRule.FX,
+                bank -> {
+                    Set<Cluster> candidates = new HashSet<>(similarNames(bank, erpByName));
+                    mentionedReferences(bank).forEach(key ->
+                            candidates.addAll(erpByReference.getOrDefault(key, List.of())));
+                    return candidates;
+                },
+                (bank, erp) -> {
+                    long days = daysBetween(bank, erp);
+                    boolean sameReference = mentionedReferences(bank).contains(
+                            Optional.ofNullable(referenceKey(erp.reference())).orElse(""));
+                    if (bank.currency().equals(erp.currency()) || !sameDirection(bank, erp)
+                            || days > (sameReference ? rules.referenceWindowDays() : rules.dateWindowDays())) {
+                        return null;
+                    }
+                    Optional<BigDecimal> rate = rates.rate(erp.currency(), bank.currency(), bank.date());
+                    if (rate.isEmpty()) {
+                        reasons.put(bank.id(), BreakReason.FX_RATE_MISSING);
+                        reasons.put(erp.id(), BreakReason.FX_RATE_MISSING);
+                        return null;
+                    }
+                    BigDecimal difference = bank.amount().subtract(erp.amount().multiply(rate.get())).abs();
+                    if (difference.compareTo(rules.fxTolerance(bank.amount())) > 0) {
+                        return null;
+                    }
+                    return new Score(sameReference ? 0 : 1, difference.doubleValue());
+                });
+    }
+
+    // ── Pairing ───────────────────────────────────────────────────────
+
+    /** Items without any difference that matters. Which of them is matched makes no difference. */
+    private record Cluster(List<Item> items) {
+        Item item() {
+            return items.getFirst();
+        }
+    }
+
+    /** Lower is better, the first value counts more. */
+    private record Score(double first, double second) implements Comparable<Score> {
+        @Override
+        public int compareTo(Score other) {
+            return Comparator.comparingDouble(Score::first).thenComparingDouble(Score::second).compare(this, other);
+        }
+    }
+
+    private record Pair(Cluster bank, Cluster erp, Score score) {
+    }
+
+    /**
+     * Matches two clusters if each is the only best candidate of the other, then repeats with the
+     * remaining ones. If equal items are not equally many on both sides (paid twice?), a person
+     * has to look.
+     *
+     * @param score null if the two do not fit at all
+     */
+    private void matchBestPairs(MatchRule rule, Function<Item, Collection<Cluster>> candidates,
+                                BiFunction<Item, Item, Score> score) {
+        List<Pair> pairs = new ArrayList<>();
+        for (Cluster bank : clusters(Side.BANK)) {
+            for (Cluster erp : candidates.apply(bank.item())) {
+                Score value = score.apply(bank.item(), erp.item());
+                if (value != null) {
+                    pairs.add(new Pair(bank, erp, value));
+                }
+            }
+        }
+        while (!pairs.isEmpty()) {
+            Map<Cluster, List<Pair>> best = new HashMap<>();
+            for (Pair pair : pairs) {
+                keepBest(best, pair.bank(), pair);
+                keepBest(best, pair.erp(), pair);
+            }
+            Set<Cluster> done = new HashSet<>();
+            for (Pair pair : pairs) {
+                if (best.get(pair.bank()).equals(List.of(pair)) && best.get(pair.erp()).equals(List.of(pair))
+                        && pair.bank().items().size() == pair.erp().items().size()) {
+                    acceptPairs(rule, pair);
+                    done.add(pair.bank());
+                    done.add(pair.erp());
+                }
+            }
+            if (done.isEmpty()) {
+                pairs.forEach(pair -> {
+                    pair.bank().items().forEach(item -> reasons.put(item.id(), BreakReason.AMBIGUOUS));
+                    pair.erp().items().forEach(item -> reasons.put(item.id(), BreakReason.AMBIGUOUS));
+                });
+                return;
+            }
+            pairs.removeIf(pair -> done.contains(pair.bank()) || done.contains(pair.erp()));
+        }
+    }
+
+    private static void keepBest(Map<Cluster, List<Pair>> best, Cluster cluster, Pair pair) {
+        List<Pair> current = best.computeIfAbsent(cluster, k -> new ArrayList<>());
+        int comparison = current.isEmpty() ? -1 : pair.score().compareTo(current.getFirst().score());
+        if (comparison < 0) {
+            current.clear();
+        }
+        if (comparison <= 0) {
+            current.add(pair);
+        }
+    }
+
+    private void acceptPairs(MatchRule rule, Pair pair) {
+        for (int i = 0; i < pair.bank().items().size(); i++) {
+            Item bank = pair.bank().items().get(i);
+            Item erp = pair.erp().items().get(i);
+            BigDecimal residual = rule == MatchRule.FX
+                    ? bank.amount().subtract(erp.amount().multiply(
+                            rates.rate(erp.currency(), bank.currency(), bank.date()).orElseThrow()))
+                    : bank.amount().subtract(erp.amount());
+            accept(rule, List.of(bank), List.of(erp), residual, bank.currency(), false);
+        }
+    }
+
+    private void accept(MatchRule rule, List<Item> bank, List<Item> erp, BigDecimal residual, String currency,
+                        boolean discrepancy) {
+        groups.add(new MatchResult.Group(rule, bank, erp,
+                residual.setScale(4, RoundingMode.HALF_EVEN), currency, discrepancy));
+        bank.forEach(item -> open.get(Side.BANK).remove(item.id()));
+        erp.forEach(item -> open.get(Side.ERP).remove(item.id()));
+    }
+
+    private List<Cluster> clusters(Side side) {
+        Map<List<Object>, List<Item>> equal = new LinkedHashMap<>();
+        for (Item item : items(side)) {
+            List<Object> key = List.of(amountKey(item), item.date(), name(item),
+                    Optional.ofNullable(referenceKey(item.reference())));
+            equal.computeIfAbsent(key, k -> new ArrayList<>()).add(item);
+        }
+        return equal.values().stream().map(Cluster::new).toList();
+    }
+
+    // ── Reasons ───────────────────────────────────────────────────────
+
+    private Map<UUID, BreakReason> explainOpenItems() {
+        Map<UUID, BreakReason> result = new LinkedHashMap<>();
+        for (Side side : Side.values()) {
+            Map<String, List<Item>> othersByAmount = new HashMap<>();
+            items(side.other()).forEach(other ->
+                    othersByAmount.computeIfAbsent(amountKey(other), k -> new ArrayList<>()).add(other));
+            Map<String, List<Item>> othersByName = itemsByName(side.other());
+            for (Item item : items(side)) {
+                result.put(item.id(), Optional.ofNullable(reasons.get(item.id()))
+                        .orElseGet(() -> explain(item, othersByAmount, othersByName)));
+            }
+        }
+        return result;
+    }
+
+    private BreakReason explain(Item item, Map<String, List<Item>> othersByAmount,
+                                Map<String, List<Item>> othersByName) {
+        List<Item> sameAmount = othersByAmount.getOrDefault(amountKey(item), List.of());
+        if (sameAmount.stream().anyMatch(other -> daysBetween(item, other) <= rules.dateWindowDays())) {
+            return BreakReason.COUNTERPARTY_MISMATCH;
+        }
+        if (sameAmount.stream().anyMatch(other -> !namesContradict(item, other))) {
+            return BreakReason.DATE_OUT_OF_WINDOW;
+        }
+        boolean sameParty = similarNames(item, othersByName).stream()
+                .anyMatch(other -> sameDirection(item, other) && other.currency().equals(item.currency())
+                        && daysBetween(item, other) <= rules.dateWindowDays());
+        return sameParty ? BreakReason.AMOUNT_OUT_OF_TOLERANCE : BreakReason.NO_CANDIDATE;
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────
+
+    private List<Item> items(Side side) {
+        return List.copyOf(open.get(side).values());
+    }
+
+    private Map<String, List<Item>> itemsByName(Side side) {
+        Map<String, List<Item>> byName = new HashMap<>();
+        items(side).forEach(item -> byName.computeIfAbsent(name(item), k -> new ArrayList<>()).add(item));
+        return byName;
+    }
+
+    /** Compares each distinct name once instead of every item with every other. */
+    private <T> List<T> similarNames(Item item, Map<String, List<T>> byName) {
+        String name = name(item);
+        if (name.isEmpty()) {
+            return List.of();
+        }
+        List<T> result = new ArrayList<>();
+        byName.forEach((other, values) -> {
+            if (similarity(name, other) >= rules.nameSimilarity()) {
+                result.addAll(values);
+            }
+        });
+        return result;
+    }
+
+    private String name(Item item) {
+        return item.name() == null ? "" : normalizedNames.computeIfAbsent(item.name(), NameSimilarity::normalize);
+    }
+
+    private boolean similar(Item a, Item b) {
+        return similarity(name(a), name(b)) >= rules.nameSimilarity();
+    }
+
+    /** Both names are known and they differ. */
+    private boolean namesContradict(Item a, Item b) {
+        return !name(a).isEmpty() && !name(b).isEmpty() && !similar(a, b);
+    }
+
+    private double similarity(String a, String b) {
+        String key = a.compareTo(b) < 0 ? a + '|' + b : b + '|' + a;
+        return similarities.computeIfAbsent(key, k -> NameSimilarity.of(a, b));
+    }
+
+    private static boolean sameDirection(Item a, Item b) {
+        return a.amount().signum() == b.amount().signum();
+    }
+
+    private static long daysBetween(Item a, Item b) {
+        LocalDate first = a.date();
+        return Math.abs(ChronoUnit.DAYS.between(first, b.date()));
+    }
+
+    private static BigDecimal sum(List<Item> items) {
+        return items.stream().map(Item::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+}

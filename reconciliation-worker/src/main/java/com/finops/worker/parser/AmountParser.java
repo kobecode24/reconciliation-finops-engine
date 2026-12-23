@@ -1,8 +1,5 @@
 package com.finops.worker.parser;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,9 +23,10 @@ import java.util.regex.Pattern;
  * the last comma and last period. The character that appears later is the decimal separator.
  * If ambiguous (e.g. "1,500" could be US 1500 or EU 1.5), defaults to US locale.
  */
-@Slf4j
-@Component
-public class LocaleAwareParser {
+final class AmountParser {
+
+    private AmountParser() {
+    }
 
     // Accounting-style negative: (500.00) or (1,000.50)
     private static final Pattern ACCOUNTING_NEGATIVE = Pattern.compile(
@@ -49,12 +47,12 @@ public class LocaleAwareParser {
      * @return parsed BigDecimal, never null
      * @throws IllegalArgumentException if the value cannot be parsed
      */
-    public BigDecimal parseAmount(String value) {
+    static BigDecimal parse(String value) {
         if (value == null || value.isBlank()) {
             return BigDecimal.ZERO;
         }
 
-        String cleaned = value.trim();
+        String cleaned = value.replaceAll("[$€£¥]", "").strip();
         boolean negate = false;
 
         // ── Step 1: Handle sign indicators ─────────────────────────
@@ -87,6 +85,9 @@ public class LocaleAwareParser {
         }
 
         // Leading minus sign
+        if (cleaned.endsWith("-") && cleaned.length() > 1) {
+            cleaned = "-" + cleaned.substring(0, cleaned.length() - 1).strip();
+        }
         if (cleaned.startsWith("-")) {
             negate = !negate;  // Double negative = positive
             cleaned = cleaned.substring(1).trim();
@@ -151,7 +152,7 @@ public class LocaleAwareParser {
         }
     }
 
-    private boolean isAllDigits(String s) {
+    private static boolean isAllDigits(String s) {
         for (char c : s.toCharArray()) {
             if (!Character.isDigit(c)) return false;
         }

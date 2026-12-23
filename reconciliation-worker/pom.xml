@@ -101,6 +101,13 @@
             <version>2.9.1</version>
         </dependency>
 
+        <!-- Name similarity for matching -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>1.15.0</version>
+        </dependency>
+
         <!-- juniversalchardet — encoding detection (Phase 3) -->
         <!-- Mozilla-based, 200KB, detects Shift-JIS, GBK, Windows-1252, ISO-8859-*, etc. -->
         <dependency>

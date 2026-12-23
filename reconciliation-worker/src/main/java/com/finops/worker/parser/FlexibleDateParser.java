@@ -40,7 +40,7 @@ public class FlexibleDateParser {
             DateTimeFormatter.ofPattern("dd/MM/yyyy"),               // EU
             DateTimeFormatter.ofPattern("dd.MM.yyyy"),               // DE/CH
             DateTimeFormatter.ofPattern("dd-MM-yyyy"),               // EU dash
-            DateTimeFormatter.ofPattern("yyMMdd"),                   // MT940 (SWIFT)
+            DateParser.strict("uuMMdd"),                   // MT940 (SWIFT)
             DateTimeFormatter.ofPattern("MM/dd/yy"),                 // US short
             DateTimeFormatter.ofPattern("dd/MM/yy"),                 // EU short
             DateTimeFormatter.ofPattern("yyyy/MM/dd"),               // JP/KR
