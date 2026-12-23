@@ -1,6 +1,7 @@
 package com.finops.worker.domain;
 
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -15,9 +16,8 @@ public final class TimeOrderedId {
     }
 
     public static UUID next() {
-        long time = System.currentTimeMillis();
-        // Within a millisecond the nanoseconds keep the order
-        long fraction = (System.nanoTime() / 250) & 0xFFF;
-        return new UUID(time << 16 | 0x7000 | fraction, RANDOM.nextLong() >>> 2 | 0x8000000000000000L);
+        Instant now = Instant.now();
+        int fraction = now.getNano() % 1_000_000 / 250; // keeps the order within a millisecond
+        return new UUID(now.toEpochMilli() << 16 | 0x7000 | fraction, RANDOM.nextLong() >>> 2 | 0x8000000000000000L);
     }
 }

@@ -83,8 +83,7 @@ class BatchController {
     Page<TransactionView> transactions(@PathVariable UUID id,
                                        @RequestParam(defaultValue = "0") int page,
                                        @RequestParam(defaultValue = "100") int size) {
-        return transactions.findByBatchIdAndSystemTo(id, Transaction.CURRENT,
-                PageRequest.of(page, Math.min(size, 1000), Sort.by("rowNumber"))).map(TransactionView::of);
+        return transactions.currentRows(id, PageRequest.of(page, Math.min(size, 1000))).map(TransactionView::of);
     }
 
     /** What was read from a PDF that needs a person. */

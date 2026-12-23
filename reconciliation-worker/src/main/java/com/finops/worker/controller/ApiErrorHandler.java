@@ -5,9 +5,9 @@ import com.finops.worker.service.ConflictException;
 import com.finops.worker.service.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,7 +34,7 @@ class ApiErrorHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ExceptionHandler(ConcurrencyFailureException.class)
     ProblemDetail changedMeanwhile() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Somebody else changed this in the meantime. Reload and try again");

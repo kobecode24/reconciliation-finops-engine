@@ -10,6 +10,7 @@ import io.temporal.opentelemetry.OpenTelemetryWorker;
 import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.WorkerFactoryOptions;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -133,6 +135,21 @@ abstract class IntegrationTest {
     @BeforeEach
     void newTenant() {
         tenant = "t-" + UUID.randomUUID();
+    }
+
+    /** Triggers keep the totals of the runs. Whatever a test did, they must be what adding everything up gives. */
+    @AfterEach
+    void totalsAreRight() {
+        assertThat(inTenant(() -> jdbc.queryForList("""
+                SELECT r.id, n.matched, n.discrepancies, n.pending, c.*
+                FROM reconciliation_runs r LEFT JOIN run_totals n ON n.run_id = r.id
+                LEFT JOIN LATERAL (
+                    SELECT count(m.transaction_id) FILTER (WHERE g.status IN ('CONFIRMED', 'UNMATCH_PROPOSED') AND NOT g.discrepancy) AS real_matched,
+                           count(DISTINCT g.id) FILTER (WHERE g.discrepancy AND g.status IN ('PROPOSED', 'CONFIRMED', 'UNMATCH_PROPOSED')) AS real_discrepancies,
+                           count(DISTINCT g.id) FILTER (WHERE g.status IN ('PROPOSED', 'UNMATCH_PROPOSED')) AS real_pending
+                    FROM match_groups g JOIN match_group_members m ON m.group_id = g.id WHERE g.run_id = r.id) c ON true
+                WHERE (coalesce(n.matched, 0), coalesce(n.discrepancies, 0), coalesce(n.pending, 0))
+                      IS DISTINCT FROM (real_matched, real_discrepancies, real_pending)"""))).isEmpty();
     }
 
     // ── API ───────────────────────────────────────────────────────────

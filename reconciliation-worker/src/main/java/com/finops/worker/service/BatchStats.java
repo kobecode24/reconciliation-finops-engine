@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Numbers for the start page. They count all transactions of a tenant, and every open dashboard asks
@@ -26,13 +27,27 @@ public class BatchStats {
         this.maxAgeNanos = maxAge.toNanos();
     }
 
-    private record Entry(Stats stats, long time) {
+    private record Entry(Stats stats, long time, AtomicBoolean counting) {
     }
 
+    /** While one request counts again, all others get the last numbers and do not wait. */
     public Stats current() {
-        // compute(): of many requests at the same time only one asks the database
-        return cache.compute(TenantContext.require(), (tenant, entry) ->
-                entry != null && System.nanoTime() - entry.time() < maxAgeNanos ? entry : new Entry(count(), System.nanoTime())).stats();
+        String tenant = TenantContext.require();
+        Entry entry = cache.computeIfAbsent(tenant, t -> counted());
+        if (System.nanoTime() - entry.time() < maxAgeNanos || !entry.counting().compareAndSet(false, true)) {
+            return entry.stats();
+        }
+        try {
+            Entry fresh = counted();
+            cache.put(tenant, fresh);
+            return fresh.stats();
+        } finally {
+            entry.counting().set(false);
+        }
+    }
+
+    private Entry counted() {
+        return new Entry(count(), System.nanoTime(), new AtomicBoolean());
     }
 
     private Stats count() {

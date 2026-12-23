@@ -34,17 +34,12 @@ public class RunQueries {
             SELECT r.id, r.name, r.account_id, a.name AS account_name, r.batch_id, r.period_from, r.period_to,
                    r.rule_version, r.status, r.error_message, r.created_by, r.created_at, r.completed_at,
                    r.signed_off_by, r.signed_off_at, r.sign_off_note, r.report_sha256,
-                   coalesce(g.matched, 0) AS matched, coalesce(g.discrepancies, 0) AS discrepancies,
-                   coalesce(g.pending, 0) AS pending,
+                   coalesce(n.matched, 0) AS matched, coalesce(n.discrepancies, 0) AS discrepancies,
+                   coalesce(n.pending, 0) AS pending,
                    (SELECT count(*) FROM breaks b WHERE b.run_id = r.id AND b.status = 'OPEN') AS open
             FROM reconciliation_runs r
             LEFT JOIN accounts a ON a.id = r.account_id
-            LEFT JOIN LATERAL (
-                SELECT count(m.transaction_id) FILTER (WHERE g.status IN ('CONFIRMED', 'UNMATCH_PROPOSED') AND NOT g.discrepancy) AS matched,
-                       count(DISTINCT g.id) FILTER (WHERE g.discrepancy AND g.status IN ('PROPOSED', 'CONFIRMED', 'UNMATCH_PROPOSED')) AS discrepancies,
-                       count(DISTINCT g.id) FILTER (WHERE g.status IN ('PROPOSED', 'UNMATCH_PROPOSED')) AS pending
-                FROM match_groups g JOIN match_group_members m ON m.group_id = g.id WHERE g.run_id = r.id
-            ) g ON true
+            LEFT JOIN run_totals n ON n.run_id = r.id
             """;
 
     private static final String GROUP = """
@@ -78,12 +73,8 @@ public class RunQueries {
     /** The files whose items the run looked at. */
     public List<StatementView> statements(UUID runId) {
         return jdbc.sql("""
-                        SELECT DISTINCT b.id, b.file_name, b.side, b.total_records, b.opening_balance, b.closing_balance, b.created_at
-                        FROM reconciliation_batches b JOIN transactions t ON t.batch_id = b.id
-                        WHERE t.row_id IN (
-                            SELECT m.transaction_id FROM match_group_members m JOIN match_groups g ON g.id = m.group_id
-                            WHERE g.run_id = :run
-                            UNION SELECT k.transaction_id FROM breaks k WHERE k.run_id = :run)
+                        SELECT b.id, b.file_name, b.side, b.total_records, b.opening_balance, b.closing_balance, b.created_at
+                        FROM run_files f JOIN reconciliation_batches b ON b.id = f.batch_id WHERE f.run_id = :run
                         ORDER BY b.created_at""")
                 .param("run", runId).query(StatementView.class).list();
     }
@@ -91,8 +82,9 @@ public class RunQueries {
     public Page<GroupView> groups(UUID runId, Collection<GroupStatus> statuses, Pageable page) {
         List<String> names = statuses.stream().filter(Objects::nonNull).map(Enum::name).toList(); // "status=," gives nulls
         return names.isEmpty()
-                ? groups("WHERE g.run_id = :run", "g.created_at, g.id", Map.of("run", runId), page)
-                : groups("WHERE g.run_id = :run AND g.status IN (:statuses)", "g.created_at, g.id",
+                ? groups("WHERE g.run_id = :run", "g.id", Map.of("run", runId), page)
+                : groups("WHERE g.run_id = :run AND g.status IN (:statuses)", "g.id", // they begin with the time
+                       
                         Map.of("run", runId, "statuses", names), page);
     }
 

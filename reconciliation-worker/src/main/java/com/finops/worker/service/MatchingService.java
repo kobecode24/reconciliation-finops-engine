@@ -69,7 +69,11 @@ public class MatchingService {
         List<Item> items = openItems(run, ITEM_COLUMNS).query(MatchingService::item).list();
         MatchResult result = Matcher.match(items, run.getRules(), rates);
         Map<MatchGroup, List<UUID>> groups = groups(runId, result);
-        transaction.executeWithoutResult(status -> save(runId, groups, result));
+        transaction.executeWithoutResult(status -> {
+            openItems(run, "INSERT INTO run_files (run_id, batch_id) SELECT DISTINCT :run::uuid, t.batch_id FROM transactions t ")
+                    .param("run", runId).update();
+            save(runId, groups, result);
+        });
         metrics.matched(groups);
         metrics.unmatched(result.open().values());
         log.info("Run {}: {} items, {} matches, {} open", runId, items.size(), result.groups().size(),

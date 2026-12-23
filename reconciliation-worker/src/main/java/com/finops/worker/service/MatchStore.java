@@ -44,10 +44,8 @@ public class MatchStore {
     public void insert(Map<MatchGroup, List<UUID>> groups) {
         jdbc.batchUpdate("""
                 INSERT INTO match_groups (id, run_id, rule, status, residual, currency, discrepancy, confidence,
-                    reason, model, proposed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                groups.keySet().stream().map(g -> new Object[]{g.getId(), g.getRunId(), g.getRule().name(),
-                        g.getStatus().name(), g.getResidual(), g.getCurrency(), g.isDiscrepancy(), g.getConfidence(),
-                        g.getReason(), g.getModel(), g.getProposedBy()}).toList());
+                    reason, model, proposed_by, members) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                groups.entrySet().stream().map(entry -> row(entry.getKey(), entry.getValue().size())).toList());
 
         List<Member> members = groups.entrySet().stream().flatMap(group -> group.getValue().stream().map(id -> new Member(
                 group.getKey().getId(), id, group.getKey().getStatus().isPending() ? MatchStatus.PROPOSED : MatchStatus.MATCHED))).toList();
@@ -91,6 +89,11 @@ public class MatchStore {
                             WHERE transaction_id = ANY (?::uuid[]) AND status = 'OPEN'""",
                     user, array("uuid", chunk, Function.identity()));
         }
+    }
+
+    private static Object[] row(MatchGroup g, int members) {
+        return new Object[]{g.getId(), g.getRunId(), g.getRule().name(), g.getStatus().name(), g.getResidual(), g.getCurrency(),
+                g.isDiscrepancy(), g.getConfidence(), g.getReason(), g.getModel(), g.getProposedBy(), members};
     }
 
     private static <T> SqlArrayValue array(String type, Collection<T> values, Function<T, ?> element) {

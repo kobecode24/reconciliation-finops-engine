@@ -14,7 +14,11 @@ import java.util.UUID;
 
 public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
 
-    Page<Transaction> findByBatchIdAndSystemTo(UUID batchId, Instant systemTo, Pageable pageable);
+    /** The end of time is part of the text: as a parameter PostgreSQL would not use the index for it. */
+    @Query(value = "SELECT * FROM transactions WHERE batch_id = :batchId AND system_to = '9999-12-31T23:59:59Z' ORDER BY row_number",
+            countQuery = "SELECT coalesce(total_records, 0) FROM reconciliation_batches WHERE id = :batchId",
+            nativeQuery = true)
+    Page<Transaction> currentRows(UUID batchId, Pageable pageable);
 
     List<Transaction> findByRowIdInAndSystemTo(Collection<UUID> rowIds, Instant systemTo);
 
