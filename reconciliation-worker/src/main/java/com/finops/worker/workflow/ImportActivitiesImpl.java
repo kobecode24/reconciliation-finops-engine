@@ -63,6 +63,6 @@ public class ImportActivitiesImpl implements ImportActivities {
 
     @Override
     public void markFailed(WorkItem batch, String message) {
-        TenantContext.run(batch.tenantId(), () -> imports.markFailed(batch.id(), message));
+        TenantContext.run(batch.tenantId(), () -> imports.markFailed(batch.id(), message, !Failures.INTERNAL.equals(message)));
     }
 }

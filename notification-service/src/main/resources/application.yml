@@ -49,6 +49,10 @@ notification:
     webhook-url: ${SLACK_WEBHOOK_URL:}
 
 management:
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2500ms,5s
   observations:
     enable:                      # they would fill the traces with noise
       spring.security: false

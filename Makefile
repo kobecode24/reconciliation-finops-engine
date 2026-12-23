@@ -1,4 +1,4 @@
-.PHONY: up down build test services dashboard e2e
+.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval
 
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
@@ -24,3 +24,22 @@ dashboard:
 
 e2e:
 	cd dashboard && npm run test:e2e
+
+# Prometheus, Grafana (http://localhost:3000), Tempo, Loki and the alerts to Slack
+monitoring:
+	test -f monitoring/alertmanager/slack-url || cp monitoring/alertmanager/slack-url.example monitoring/alertmanager/slack-url
+	mkdir -p logs
+	docker compose up -d otel-collector tempo loki prometheus alertmanager postgres-exporter grafana
+
+# After a change of monitoring/slo/finops.yml. Needs Sloth: https://github.com/slok/sloth
+slo:
+	sloth generate -i monitoring/slo/finops.yml -o monitoring/prometheus/rules/slo.yml
+
+# After a change of monitoring/grafana/dashboards.py
+dashboards:
+	python3 monitoring/grafana/dashboards.py
+
+# Asks a real model about the labelled cases: make ai-eval MODEL=qwen3.5:4b
+ai-eval:
+	mvn -B -q test -pl common,reconciliation-worker -Dtest=AiEvaluation -Dsurefire.failIfNoSpecifiedTests=false -Dai.model=$(MODEL)
+	python3 scripts/ai_report.py -v reconciliation-worker/target/ai/*.jsonl

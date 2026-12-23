@@ -1,0 +1,49 @@
+# Service level objectives. "make slo" turns them into monitoring/prometheus/rules/slo.yml with Sloth.
+#
+# "or vector(0)": without a single error there is no series, and without it no budget either.
+# "> 0": minutes without any traffic would count as 0/0 and make the average of 30 days unknown.
+version: prometheus/v1
+service: finops
+labels:
+  owner: finops
+slos:
+  - name: api-availability
+    objective: 99.9
+    description: Requests to the API that do not end with an error of ours. 43 minutes of downtime a month.
+    sli:
+      events:
+        error_query: sum(rate(http_server_requests_seconds_count{service="api-gateway",uri!~"/actuator.*",outcome="SERVER_ERROR"}[{{.window}}])) or vector(0)
+        total_query: sum(rate(http_server_requests_seconds_count{service="api-gateway",uri!~"/actuator.*"}[{{.window}}])) > 0
+    alerting: &alerting
+      name: AvailabilityBudgetBurn
+      annotations:
+        summary: "The error budget of {{ $labels.sloth_slo }} is being used up too fast"
+        runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      page_alert:
+        labels: { severity: critical }
+      ticket_alert:
+        labels: { severity: warning }
+
+  - name: api-latency
+    objective: 99
+    description: Requests answered within 500 ms. Without WebSocket connections, which stay open for hours.
+    sli:
+      events:
+        error_query: |
+          sum(rate(http_server_requests_seconds_count{service="api-gateway",uri!~"/actuator.*",outcome!="UNKNOWN"}[{{.window}}]))
+          - sum(rate(http_server_requests_seconds_bucket{service="api-gateway",uri!~"/actuator.*",outcome!="UNKNOWN",le="0.5"}[{{.window}}]))
+        total_query: sum(rate(http_server_requests_seconds_count{service="api-gateway",uri!~"/actuator.*",outcome!="UNKNOWN"}[{{.window}}])) > 0
+    alerting:
+      <<: *alerting
+      name: LatencyBudgetBurn
+
+  - name: reconciliation-success
+    objective: 99.5
+    description: Imports and reconciliations that finish. A file that the user has to repair is not an error.
+    sli:
+      events:
+        error_query: sum(rate(finops_work_finished_total{result="ERROR"}[{{.window}}])) or vector(0)
+        total_query: sum(rate(finops_work_finished_total[{{.window}}])) > 0
+    alerting:
+      <<: *alerting
+      name: ReconciliationBudgetBurn

@@ -12,6 +12,7 @@ import com.finops.worker.parser.StatementFormatException;
 import com.finops.worker.parser.StatementParser;
 import com.finops.worker.parser.StatementSink;
 import com.finops.worker.pdf.StatementDraft;
+import com.finops.worker.service.BusinessMetrics.Result;
 import com.finops.worker.service.StatementDraftService.Reviewed;
 import com.finops.worker.storage.ObjectStorage;
 import lombok.extern.slf4j.Slf4j;
@@ -144,6 +145,7 @@ public class StatementImportService {
         if (batch.isSynthetic()) {
             events.synthesisFeedback(batchId, state);
         }
+        metrics.finished("import", Result.COMPLETED);
         metrics.imported(batch.getSide(), writer.count);
         log.info("Imported batch {}: {} rows, {}", batchId, writer.count, batch.getFileType());
         return batch.getStatus();
@@ -182,10 +184,11 @@ public class StatementImportService {
         sink.closing(statement.closingBalance());
     }
 
+    /** @param refused the user has to repair the file */
     @Transactional
-    public void markFailed(UUID batchId, String message) {
+    public void markFailed(UUID batchId, String message, boolean refused) {
         ReconciliationBatch batch = batch(batchId);
-        metrics.failed();
+        metrics.finished("import", refused ? Result.REFUSED : Result.ERROR);
         batch.setStatus(BatchStatus.FAILED);
         batch.setErrorMessage(message);
         batch.setCompletedAt(Instant.now());

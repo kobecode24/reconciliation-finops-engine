@@ -7,6 +7,8 @@ final class Failures {
 
     private static final String USER_ERROR = "UserError";
 
+    static final String INTERNAL = "Internal error. The details are in the log of the worker";
+
     private Failures() {
     }
 
@@ -18,6 +20,6 @@ final class Failures {
     static String message(Exception e) {
         return e.getCause() instanceof ApplicationFailure failure && USER_ERROR.equals(failure.getType())
                 ? failure.getOriginalMessage()
-                : "Internal error. The details are in the log of the worker";
+                : INTERNAL;
     }
 }

@@ -1,7 +1,9 @@
 package com.finops.worker.service;
 
 import com.finops.worker.domain.entity.MatchGroup;
+import com.finops.worker.domain.enums.GroupStatus;
 import com.finops.worker.matching.BreakReason;
+import com.finops.worker.matching.MatchRule;
 import com.finops.worker.matching.Side;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -31,6 +33,30 @@ class BusinessMetrics {
         gauge("finops.breaks.overdue", "Open items past their due date", Stats::overdueItems);
         gauge("finops.proposals.pending", "Matches that wait for a second person", Stats::pendingProposals);
         gauge("finops.batches.stuck", "Files that are being imported for more than 15 minutes", Stats::unfinishedBatches);
+        startAtZero();
+    }
+
+    /** Prometheus sees no increase if a counter appears with its first value. */
+    private void startAtZero() {
+        for (Side side : Side.values()) {
+            imported(side, 0);
+        }
+        imported(null, 0);
+        for (MatchRule rule : MatchRule.values()) {
+            matched(rule, false, 0);
+            matched(rule, true, 0);
+        }
+        for (BreakReason reason : BreakReason.values()) {
+            unmatched(reason, 0);
+        }
+        for (String work : List.of("import", "run")) {
+            for (Result result : Result.values()) {
+                finished(work, result, 0);
+            }
+        }
+        for (GroupStatus status : List.of(GroupStatus.CONFIRMED, GroupStatus.REJECTED)) {
+            decided(MatchRule.AI, status, 0);
+        }
     }
 
     private void gauge(String name, String description, Function<Stats, Long> value) {
@@ -47,22 +73,41 @@ class BusinessMetrics {
         metrics.counter("finops.transactions.imported", "side", side == null ? "BOTH" : side.name()).increment(rows);
     }
 
-    void failed() {
-        metrics.counter("finops.batches.failed").increment();
+    /** Files that a user has to repair are refused. Only errors are our fault and count against the SLO. */
+    enum Result { COMPLETED, REFUSED, ERROR }
+
+    /** @param what "import" or "run" */
+    void finished(String what, Result result) {
+        finished(what, result, 1);
+    }
+
+    private void finished(String what, Result result, int count) {
+        metrics.counter("finops.work.finished", "work", what, "result", result.name()).increment(count);
     }
 
     void matched(Map<MatchGroup, List<UUID>> groups) {
-        groups.forEach((group, members) -> metrics.counter("finops.transactions.matched", "rule", group.getRule().name(),
-                "result", group.isDiscrepancy() ? "discrepancy" : "matched").increment(members.size()));
+        groups.forEach((group, members) -> matched(group.getRule(), group.isDiscrepancy(), members.size()));
+    }
+
+    private void matched(MatchRule rule, boolean discrepancy, int count) {
+        metrics.counter("finops.transactions.matched", "rule", rule.name(),
+                "result", discrepancy ? "discrepancy" : "matched").increment(count);
     }
 
     void unmatched(Collection<BreakReason> reasons) {
-        reasons.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting())).forEach((reason, count) ->
-                metrics.counter("finops.transactions.unmatched", "reason", reason.name()).increment(count));
+        reasons.stream().collect(Collectors.groupingBy(Function.identity(), Collectors.counting())).forEach(this::unmatched);
+    }
+
+    private void unmatched(BreakReason reason, long count) {
+        metrics.counter("finops.transactions.unmatched", "reason", reason.name()).increment(count);
     }
 
     void decided(MatchGroup group) {
-        metrics.counter("finops.proposals.decided", "rule", group.getRule().name(), "result", group.getStatus().name()).increment();
+        decided(group.getRule(), group.getStatus(), 1);
+    }
+
+    private void decided(MatchRule rule, GroupStatus status, int count) {
+        metrics.counter("finops.proposals.decided", "rule", rule.name(), "result", status.name()).increment(count);
     }
 
     record Stats(long openItems, long overdueItems, long pendingProposals, long unfinishedBatches) {

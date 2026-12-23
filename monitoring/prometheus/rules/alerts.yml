@@ -1,0 +1,109 @@
+# What fires when something breaks. The slow loss of quality is covered by the SLOs in slo.yml.
+# Every alert has a section in docs/runbooks/alerts.md with the same name.
+groups:
+  - name: finops-services
+    rules:
+      - alert: ServiceDown
+        expr: up{job="finops-services"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} does not answer"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{outcome="SERVER_ERROR"}[5m]))
+            / sum by (service) (rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the requests to {{ $labels.service }} fail"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#higherrorrate
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99, sum by (service, le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*",outcome!="UNKNOWN"}[5m]))) > 2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "1% of the requests to {{ $labels.service }} take longer than {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#highlatencyp99
+
+      - alert: HighMemoryUsage
+        expr: |
+          sum by (service) (jvm_memory_used_after_last_gc_bytes{area="heap"})
+            / sum by (service) (jvm_memory_max_bytes{area="heap"} > 0) > 0.9
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The heap of {{ $labels.service }} is full, also after a garbage collection"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#highmemoryusage
+
+  - name: finops-database
+    rules:
+      - alert: DatabasePoolExhausted
+        expr: hikaricp_connections_pending > 0 and on (service, pool) hikaricp_connections_active == hikaricp_connections_max
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} requests of {{ $labels.service }} wait for a database connection"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasepoolexhausted
+
+      - alert: DatabaseDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "PostgreSQL does not answer"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasedown
+
+  - name: finops-messages
+    rules:
+      - alert: DeadLetterEvents
+        expr: sum by (topic) (increase(finops_dlq_received_total[10m])) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "A message of {{ $labels.topic }} could not be processed and is in its dead-letter topic"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#deadletterevents
+
+      - alert: OutboxBacklog
+        expr: max(finops_outbox_pending) > 1000
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} events wait to be sent to Kafka"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxbacklog
+
+      - alert: KafkaConsumerLag
+        expr: sum by (service, topic) (kafka_consumer_fetch_manager_records_lag) > 1000
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} is {{ $value }} messages behind on {{ $labels.topic }}"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#kafkaconsumerlag
+
+  - name: finops-business
+    rules:
+      - alert: ReconciliationFailing
+        expr: sum by (work) (increase(finops_work_finished_total{result="ERROR"}[1h])) > 3
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value | humanize }} failures of the kind '{{ $labels.work }}' in the last hour"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#reconciliationfailing
+
+      - alert: ImportsStuck
+        expr: max(finops_batches_stuck) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} files have been importing for more than 15 minutes"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#importsstuck
+
+      - alert: LanguageModelUnreachable
+        expr: sum(increase(finops_ai_questions_total{result="unreachable"}[15m])) > 0
+        for: 15m
+        labels: { severity: info }
+        annotations:
+          summary: "The language model does not answer. Runs go on, but without suggestions"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#languagemodelunreachable

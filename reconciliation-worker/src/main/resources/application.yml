@@ -126,6 +126,12 @@ sftp:
   known-hosts: ${SFTP_KNOWN_HOSTS:/etc/finops/sftp/known_hosts}
 
 management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        finops.ai.answer: true
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2500ms,5s
   observations:
     enable:                      # they would fill the traces with noise
       spring.security: false

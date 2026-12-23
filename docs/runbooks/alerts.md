@@ -1,0 +1,112 @@
+# What to do when an alert fires
+
+Every alert in Slack links to its section here. The commands are for Docker Compose; in Kubernetes use
+`kubectl -n finops logs deploy/<service>` and `kubectl -n finops rollout restart deploy/<service>`.
+
+Start with the [overview](http://localhost:3000/d/finops-overview). From there: error in the
+[services](http://localhost:3000/d/finops-services), then *Explore → Loki*
+(`{service_name="reconciliation-worker"} | level="ERROR"`), and from a log line to its trace.
+
+## ServiceDown
+
+Prometheus could not reach the service for 2 minutes.
+
+1. Is it running? `docker ps`, or `cat logs/<service>.pid` with `make services`.
+2. Why did it stop? The last lines of its log. *OutOfMemory*: see [HighMemoryUsage](#highmemoryusage).
+3. Start it again. Nothing is lost: imports and runs continue where they were, and messages wait in Kafka.
+
+## HighErrorRate
+
+More than 5% of the requests to one service fail with a 5xx.
+
+1. Which endpoint? *Services → Failed requests per second*.
+2. All of them: usually a database, Kafka or Keycloak that is gone. `curl localhost:8081/actuator/health` names it.
+3. One endpoint, since a deployment: go back to the version before.
+
+## HighLatencyP99
+
+1. *Services → Requests waiting for a database connection* above 0: see [DatabasePoolExhausted](#databasepoolexhausted).
+2. Otherwise open a slow trace: *Explore → Tempo*, `{ duration > 2s }`. The longest span is the reason.
+
+## HighMemoryUsage
+
+The heap stays above 90% after a garbage collection.
+
+1. Is a very large file being imported? Then it goes away by itself.
+2. If it only ever grows, it is a leak. Before the restart, save a heap dump:
+   `jcmd $(cat logs/<service>.pid) GC.heap_dump /tmp/heap.hprof`.
+
+## DatabasePoolExhausted
+
+All connections are in use and requests wait.
+
+1. Who holds them?
+
+   ```sql
+   SELECT pid, state, now() - xact_start AS since, left(query, 100) FROM pg_stat_activity
+   WHERE datname = 'finops' ORDER BY since DESC NULLS LAST LIMIT 10;
+   ```
+2. `idle in transaction` for minutes: code waits for something else inside a transaction. End it with
+   `SELECT pg_terminate_backend(<pid>)` and repair the code.
+3. Many short queries: more workers than connections. `spring.datasource.hikari.maximum-pool-size`.
+
+## DatabaseDown
+
+See [database failover](database-failover.md). The services connect again by themselves.
+
+## DeadLetterEvents
+
+A message failed several times and was put aside, so that the ones behind it can go on.
+
+1. The reason is in the header `kafka_dlt-exception-message`:
+
+   ```bash
+   docker exec finops-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+     --topic <topic>-dlt --from-beginning --max-messages 5 --property print.headers=true
+   ```
+2. Repair the cause and send it again: [Kafka recovery](kafka-recovery.md). All consumers ignore what they already know.
+
+## OutboxBacklog
+
+Events are stored but do not reach Kafka. No data is lost, but audit log and notifications are late.
+
+1. Is Kafka running? `docker ps`.
+2. `SELECT topic, count(*), max(retry_count), max(last_error) FROM outbox_events GROUP BY topic;`
+
+## KafkaConsumerLag
+
+1. *Kafka → Messages read per second* is 0: the consumer hangs or has stopped. Restart the service.
+2. It reads, but too slowly: start another instance. A topic with 3 partitions can use 3.
+
+## ReconciliationFailing
+
+More than 3 imports or runs failed within an hour, and not because of the files.
+
+1. <http://localhost:8088>, status *Failed*: the error is in the last event of the workflow.
+2. The same id in Loki shows the log lines and the trace.
+3. After the repair, upload the file again or start the run again.
+
+## ImportsStuck
+
+A file has been importing for more than 15 minutes.
+
+1. Is the workflow running? <http://localhost:8088>, search `import-<id of the file>`.
+2. No workflow: the message is still in Kafka, see [KafkaConsumerLag](#kafkaconsumerlag).
+3. *Pending activity* with many attempts: its last error says why. A scan of 100 pages can need 10 minutes.
+
+## LanguageModelUnreachable
+
+Reconciliation works without it. The items it would have looked at stay open.
+
+1. `curl localhost:11434/api/tags` shows whether Ollama is running and has the model.
+2. If it is slow and not gone: *Overview → Median time per question*.
+
+## Error budgets
+
+An SLO allows a number of errors in 30 days. This alert fires when they are being used up too fast, also if no
+single moment looked alarming: *critical* means that the budget would be gone in 2 days, *warning* in 10.
+
+1. [SLO dashboard](http://localhost:3000/d/finops-slo): since when, and how much is left?
+2. Find the reason as in [HighErrorRate](#higherrorrate), [HighLatencyP99](#highlatencyp99) or
+   [ReconciliationFailing](#reconciliationfailing).
+3. If the budget is used up, reliability comes before new features until it recovers.

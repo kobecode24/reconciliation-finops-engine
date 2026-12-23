@@ -1,0 +1,49 @@
+# promtool test rules: do the alerts fire when they should, and stay silent otherwise?
+rule_files:
+  - rules/alerts.yml
+  - rules/slo.yml
+evaluation_interval: 1m
+
+tests:
+  - name: a service that is gone
+    interval: 1m
+    input_series:
+      - { series: 'up{job="finops-services",service="audit-service"}', values: "1 1 0x5" }
+      - { series: 'up{job="finops-services",service="api-gateway"}', values: "1x7" }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: finops-services, service: audit-service }
+            exp_annotations:
+              summary: "audit-service does not answer"
+              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
+
+  - name: one bad file of a user is no reason to wake anybody, errors of ours are
+    interval: 1m
+    input_series:
+      - { series: 'finops_work_finished_total{work="import",result="REFUSED"}', values: "0+5x120" }
+      - { series: 'finops_work_finished_total{work="import",result="COMPLETED"}', values: "0+5x120" }
+      - { series: 'finops_work_finished_total{work="import",result="ERROR"}', values: "0x60 1+1x60" }
+    alert_rule_test:
+      - { eval_time: 59m, alertname: ReconciliationFailing, exp_alerts: [] }
+      - { eval_time: 59m, alertname: ReconciliationBudgetBurn, exp_alerts: [] }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ReconciliationFailing",alertstate="firing"})
+        eval_time: 75m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - expr: count(ALERTS{alertname="ReconciliationBudgetBurn",alertstate="firing",severity="critical"})
+        eval_time: 119m
+        exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: 2 of 100 requests fail, far too many for 99.9 percent
+    interval: 1m
+    input_series:
+      - { series: 'http_server_requests_seconds_count{service="api-gateway",uri="/x",outcome="SUCCESS"}', values: "0+98x120" }
+      - { series: 'http_server_requests_seconds_count{service="api-gateway",uri="/x",outcome="SERVER_ERROR"}', values: "0+2x120" }
+    alert_rule_test:
+      - { eval_time: 60m, alertname: HighErrorRate, exp_alerts: [] }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="AvailabilityBudgetBurn",alertstate="firing",severity="critical"})
+        eval_time: 60m
+        exp_samples: [{ labels: "{}", value: 1 }]

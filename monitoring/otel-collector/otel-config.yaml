@@ -1,78 +1,54 @@
-# ═══════════════════════════════════════════════════════════════
-#  OpenTelemetry Collector — Configuration
-#  Sprint 1 Fix: Removed 'debug' exporter from traces pipeline.
-#  The debug exporter dumps full span payloads to stdout regardless
-#  of OTEL_LOG_LEVEL. It MUST be removed from the pipeline to reduce
-#  log noise. It is kept in the exporters: block for easy re-enabling.
-# ═══════════════════════════════════════════════════════════════
-
+# Traces of all services go to Tempo, and the log files of the services to Loki.
 receivers:
   otlp:
     protocols:
-      grpc:
-        endpoint: 0.0.0.0:4317
-      http:
-        endpoint: 0.0.0.0:4318
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+  # The JSON lines that scripts/services.sh writes to logs/
+  filelog:
+    include: [/logs/*.log]
+    include_file_name: true
+    start_at: beginning
+    fingerprint_size: 16kb   # the files begin alike, so the default of 1 kB takes them for one file
+    operators:
+      - { type: filter, expr: 'body not startsWith "{"' }
+      - type: json_parser
+        timestamp: { parse_from: 'attributes["@timestamp"]', layout_type: gotime, layout: "2006-01-02T15:04:05.999999999Z07:00" }
+        severity: { parse_from: attributes.level }
+      - { type: regex_parser, parse_from: 'attributes["log.file.name"]', regex: '^(?P<service>.+)\.log$' }
+      - { type: move, from: attributes.service, to: 'resource["service.name"]' }
+      - { type: move, from: attributes.message, to: body }
+      - type: trace_parser
+        if: attributes.traceId != nil
+        trace_id: { parse_from: attributes.traceId }
+        span_id: { parse_from: attributes.spanId }
 
 processors:
-  memory_limiter:
-    limit_mib: 450           # was: 400 — increased for 512MB container budget
-    check_interval: 5s
-    spike_limit_mib: 100     # Allow 100MiB bursts before throttling
-
-  resource:
-    attributes:
-      - key: cluster
-        value: finops-engine
-        action: upsert
-      - key: environment
-        value: development
-        action: upsert
-
-  batch:
-    send_batch_size: 2048    # was: 1000 — larger batches for throughput
-    timeout: 10s
-    send_batch_max_size: 4096  # Hard cap per batch
-
-  # Drops high-frequency health-check log lines before they reach Loki.
-  # Prevents Loki 429 (rate-limit) errors caused by health-check ingestion spam.
-  filter/health_checks:
+  memory_limiter: { check_interval: 5s, limit_mib: 450, spike_limit_mib: 100 }
+  # Health checks and Prometheus ask every few seconds
+  filter/noise:
     error_mode: ignore
-    logs:
-      log_record:
-        - 'body matches "GET /health"'
-        - 'body matches "ruok"'
-        - 'body matches "imok"'
+    traces:
+      span:
+        - IsMatch(attributes["http.url"], "/actuator") or IsMatch(name, "/actuator")
+  batch: { send_batch_size: 2048, timeout: 5s }
 
 exporters:
-  otlp:
+  otlp/tempo:
     endpoint: tempo:4317
-    tls:
-      insecure: true
-
-  prometheus:
-    endpoint: 0.0.0.0:8889
-
-  # debug exporter KEPT here but REMOVED from all pipelines below.
-  # To re-enable for a debug session: add "debug" back to exporters list in traces pipeline.
-  debug:
-    verbosity: basic
+    tls: { insecure: true }
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
 
 service:
-  # Controls OTel Collector's own internal logging (not span payload dumping).
-  # OTEL_LOG_LEVEL env var also controls this — set in docker-compose.yml.
   telemetry:
-    logs:
-      level: warn
-
+    logs: { level: warn }
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, resource, batch]
-      # 'debug' removed: it dumps full span payloads regardless of log level.
-      # This was generating ~150MB/hr of stdout noise in the logs.
-      exporters: [otlp]
-    metrics:
-      receivers: [otlp]
-      processors: [memory_limiter, resource, batch]
-      exporters: [prometheus]
+      processors: [memory_limiter, filter/noise, batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [filelog]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

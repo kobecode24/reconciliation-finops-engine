@@ -191,3 +191,6 @@ Untitledlogs-1.txt
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Secret address of the Slack webhook
+monitoring/alertmanager/slack-url

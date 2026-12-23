@@ -11,6 +11,7 @@ import com.finops.worker.domain.repository.BatchRepository;
 import com.finops.worker.domain.repository.MatchGroupRepository;
 import com.finops.worker.domain.repository.RunRepository;
 import com.finops.worker.report.ReportService;
+import com.finops.worker.service.BusinessMetrics.Result;
 import com.finops.worker.service.EventPublisher.Action;
 import com.finops.worker.storage.ObjectStorage;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,7 @@ public class RunService {
     private final ObjectStorage storage;
     private final SeparationOfDutiesValidator separationOfDuties;
     private final EventPublisher events;
+    private final BusinessMetrics metrics;
     private final JdbcClient jdbc;
 
     /** Starts a run over everything that is open on the account until the end of the period. */
@@ -135,6 +137,7 @@ public class RunService {
         if (run.getStatus() == RunStatus.COMPLETED) {
             return;
         }
+        metrics.finished("run", Result.COMPLETED);
         run.setStatus(RunStatus.COMPLETED);
         run.setCompletedAt(Instant.now());
         runs.flush();
@@ -147,6 +150,7 @@ public class RunService {
 
     public void fail(UUID runId, String message) {
         ReconciliationRun run = run(runId);
+        metrics.finished("run", Result.ERROR);
         run.setStatus(RunStatus.FAILED);
         run.setErrorMessage(message);
         Map<String, Object> state = Map.of("status", RunStatus.FAILED, "name", run.getName(), "error", message);
