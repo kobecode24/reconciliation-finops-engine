@@ -14,6 +14,7 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -78,7 +79,7 @@ class SyntheticFilesTest {
             @Override
             public void row(ParsedRow row) {
                 expected = expected == null ? null : expected.add(row.amount());
-                items.add(new Item(UUID.randomUUID(), side, row.amount(), row.currency(), row.date(), row.reference(),
+                items.add(new Item(UUID.randomUUID(), side, row.amount().setScale(4, RoundingMode.HALF_EVEN), row.currency(), row.date(), row.reference(),
                         row.counterparty(), row.description()));
             }
 

@@ -184,3 +184,5 @@ rapportlogsbulk.txt
 *.csv
 synthetic-ledger.csv
 Untitledlogs-1.txt
+# Samples for the tests, although data files are ignored
+!reconciliation-worker/src/test/resources/**
