@@ -10,16 +10,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Content of a reconciliation report. */
+/** Content of a reconciliation report, without the lists of open items and matches, which can be very long. */
 public record ReportData(
         RunQueries.RunView run,
         String createdBy,
         String signedOffBy,
         List<RunQueries.StatementView> statements,
         List<RuleLine> rules,
-        List<AgeLine> ages,
-        List<OpenItem> openItems,
-        List<MatchLine> matches
+        List<AgeLine> ages
 ) {
     /** Matches found by one rule. */
     public record RuleLine(MatchRule rule, String currency, int groups, int transactions, BigDecimal difference) {

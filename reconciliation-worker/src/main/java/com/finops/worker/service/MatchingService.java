@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,13 +50,23 @@ public class MatchingService {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
     private final BusinessMetrics metrics;
+    private final ItemBudget budget;
 
     public void match(UUID runId) {
         ReconciliationRun run = runs.findById(runId).orElseThrow(() -> new NotFoundException("Run"));
         if (run.getStatus() != RunStatus.MATCHING || hasResults(runId)) {
             return; // the attempt before was committed but not reported
         }
-        List<Item> items = openItems(run);
+        long size = openItems(run, "SELECT count(*) FROM transactions t ").query(Long.class).single();
+        budget.with(size, Duration.ofMinutes(30), () -> {
+            match(run);
+            return null;
+        });
+    }
+
+    private void match(ReconciliationRun run) {
+        UUID runId = run.getId();
+        List<Item> items = openItems(run, ITEM_COLUMNS).query(MatchingService::item).list();
         MatchResult result = Matcher.match(items, run.getRules(), rates);
         Map<MatchGroup, List<UUID>> groups = groups(runId, result);
         transaction.executeWithoutResult(status -> save(runId, groups, result));
@@ -69,37 +80,38 @@ public class MatchingService {
     public Preview preview(UUID runId, RuleSet rules) {
         ReconciliationRun run = runs.findById(runId).orElseThrow(() -> new NotFoundException("Run"));
         // Everything the rules decided in that run, without what people and the model did later
-        List<Item> items = jdbc.sql(ITEM_COLUMNS + """
+        String all = """
                         WHERE t.row_id IN (
                             SELECT m.transaction_id FROM match_group_members m JOIN match_groups g ON g.id = m.group_id
                             WHERE g.run_id = :run
                             UNION SELECT b.transaction_id FROM breaks b WHERE b.run_id = :run)
-                          AND t.system_to = '9999-12-31T23:59:59Z'""")
-                .param("run", runId).query(MatchingService::item).list();
-        return new Preview(items.size(),
-                Summary.of(Matcher.match(items, run.getRules(), rates)),
-                Summary.of(Matcher.match(items, rules, rates)));
+                          AND t.system_to = '9999-12-31T23:59:59Z'""";
+        long size = jdbc.sql("SELECT count(*) FROM transactions t " + all).param("run", runId).query(Long.class).single();
+        return budget.with(size, Duration.ofSeconds(10), () -> {
+            List<Item> items = jdbc.sql(ITEM_COLUMNS + all).param("run", runId).query(MatchingService::item).list();
+            return new Preview(items.size(),
+                    Summary.of(Matcher.match(items, run.getRules(), rates)),
+                    Summary.of(Matcher.match(items, rules, rates)));
+        });
     }
 
     /**
      * All open items of the account up to the end of the period, not only those of the period: what
      * was left over before is carried forward this way.
      */
-    private List<Item> openItems(ReconciliationRun run) {
+    private JdbcClient.StatementSpec openItems(ReconciliationRun run, String select) {
         String open = " AND t.match_status = 'UNMATCHED' AND t.system_to = '9999-12-31T23:59:59Z'";
         if (run.getBatchId() != null) {
-            return jdbc.sql(ITEM_COLUMNS + "WHERE t.batch_id = :batch" + open)
-                    .param("batch", run.getBatchId()).query(MatchingService::item).list();
+            return jdbc.sql(select + "WHERE t.batch_id = :batch" + open).param("batch", run.getBatchId());
         }
         // Items a person has settled are not offered again
-        return jdbc.sql(ITEM_COLUMNS + """
+        return jdbc.sql(select + """
                         JOIN reconciliation_batches b ON b.id = t.batch_id
                         WHERE b.account_id = :account AND b.status = 'IMPORTED' AND t.transaction_date <= :to
                           AND NOT EXISTS (SELECT 1 FROM breaks k WHERE k.transaction_id = t.row_id AND k.status = 'CLOSED')
                         """ + open)
                 .param("account", run.getAccountId())
-                .param("to", run.getPeriodTo())
-                .query(MatchingService::item).list();
+                .param("to", run.getPeriodTo());
     }
 
     private boolean hasResults(UUID runId) {

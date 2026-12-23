@@ -38,6 +38,9 @@ class AiEvaluation {
         Files.createDirectories(file.getParent());
         Files.deleteIfExists(file);
         for (AiCase c : AiCase.read(SPLIT)) {
+            if (!HISTORY && c.history().isEmpty()) {
+                continue; // the same question as with history
+            }
             List<PastDecision> history = HISTORY ? c.history() : List.of();
             List<Item> candidates = Candidates.closest(c.bank(), c.ledger(), HISTORY ? c.partners() : List.of(), 8);
             String question = MatchAssistant.question(c.bank(), candidates, history);
@@ -45,7 +48,7 @@ class AiEvaluation {
             List<String> reasons = new ArrayList<>();
             long start = System.nanoTime();
             long first = 0;
-            for (int i = 0; i < SAMPLES; i++) {
+            for (int i = 0; i < SAMPLES && !chosen.contains(MatchAssistant.NONE); i++) { // like MatchAssistant.suggest
                 MatchAssistant.Answer answer = assistant.ask(question, candidates.size(), i);
                 chosen.add(answer.candidate());
                 reasons.add(answer.analysis());

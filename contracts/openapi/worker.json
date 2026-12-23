@@ -306,14 +306,6 @@
         } ],
         "responses" : {
           "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "byte"
-                }
-              }
-            },
             "description" : "OK"
           }
         },
@@ -1104,14 +1096,6 @@
         } ],
         "responses" : {
           "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "byte"
-                }
-              }
-            },
             "description" : "OK"
           }
         },
@@ -1132,14 +1116,6 @@
         } ],
         "responses" : {
           "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "byte"
-                }
-              }
-            },
             "description" : "OK"
           }
         },

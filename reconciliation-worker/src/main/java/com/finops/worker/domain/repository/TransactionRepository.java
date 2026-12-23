@@ -11,13 +11,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
 
     Page<Transaction> findByBatchIdAndSystemTo(UUID batchId, Instant systemTo, Pageable pageable);
-
-    Stream<Transaction> streamByBatchIdAndSystemToOrderByRowNumber(UUID batchId, Instant systemTo);
 
     List<Transaction> findByRowIdInAndSystemTo(Collection<UUID> rowIds, Instant systemTo);
 

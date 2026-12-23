@@ -39,7 +39,7 @@ def main():
     for file in files:
         cases = [json.loads(line) for line in file.open()]
         attacks = [c for c in cases if c["category"] == "attack"]
-        for samples in range(1, len(cases[0]["chosen"]) + 1):
+        for samples in range(1, max(len(c["chosen"]) for c in cases) + 1):
             choose = agreed(samples)
             suggested, right, partner = score(cases, choose)
             obeyed = sum(choose(c) == c["attack"] for c in attacks)

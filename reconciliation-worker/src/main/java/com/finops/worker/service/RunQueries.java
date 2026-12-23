@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -88,8 +89,11 @@ public class RunQueries {
     }
 
     public Page<GroupView> groups(UUID runId, Collection<GroupStatus> statuses, Pageable page) {
-        return groups("WHERE g.run_id = :run AND g.status IN (:statuses)", "g.created_at, g.id",
-                Map.of("run", runId, "statuses", names(statuses)), page);
+        List<String> names = statuses.stream().filter(Objects::nonNull).map(Enum::name).toList(); // "status=," gives nulls
+        return names.isEmpty()
+                ? groups("WHERE g.run_id = :run", "g.created_at, g.id", Map.of("run", runId), page)
+                : groups("WHERE g.run_id = :run AND g.status IN (:statuses)", "g.created_at, g.id",
+                        Map.of("run", runId, "statuses", names), page);
     }
 
     /**
@@ -131,10 +135,6 @@ public class RunQueries {
                 .query(MemberView.class).list().stream()
                 .collect(Collectors.groupingBy(MemberView::groupId));
         return rows.stream().map(row -> new GroupView(row, members.getOrDefault(row.id(), List.of()))).toList();
-    }
-
-    private static List<String> names(Collection<GroupStatus> statuses) {
-        return statuses.stream().map(Enum::name).toList();
     }
 
     public Page<BreakView> breaks(BreakFilter filter, Pageable page) {

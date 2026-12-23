@@ -172,6 +172,7 @@ class AuditServiceIntegrationTest {
         mvc.perform(get("/api/v1/audit")).andExpect(status().isUnauthorized());
         mvc.perform(as(get("/api/v1/audit"), "ANALYST", tenant)).andExpect(status().isForbidden());
         mvc.perform(as(get("/api/v1/audit"), "AUDITOR", tenant)).andExpect(status().isOk());
+        mvc.perform(as(get("/api/v1/audit?entityType={text}", "\0"), "AUDITOR", tenant)).andExpect(status().isBadRequest());
     }
 
     @Test

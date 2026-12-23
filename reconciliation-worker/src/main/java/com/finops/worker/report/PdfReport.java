@@ -31,7 +31,7 @@ import java.util.Locale;
 final class PdfReport {
 
     /** Longer lists belong into the Excel file. */
-    private static final int MAX_OPEN_ITEMS = 500;
+    static final int MAX_OPEN_ITEMS = 500;
     private static final Color HEADER = new Color(0x1f, 0x29, 0x37);
     private static final Color LINE = new Color(0xd1, 0xd5, 0xdb);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -56,7 +56,8 @@ final class PdfReport {
         }
     }
 
-    byte[] create(ReportData data) {
+    /** @param openItems the first {@link #MAX_OPEN_ITEMS} */
+    byte[] create(ReportData data, List<ReportData.OpenItem> openItems) {
         RunQueries.RunView run = data.run();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 40, 40, 40, 50);
@@ -97,12 +98,12 @@ final class PdfReport {
         section(document, "Open items");
         document.add(rows(new float[]{1, 1.6f, 1, 2.4f, 3, 2, 1, 3.4f},
                 List.of("Side", "Date", "Days", "Reference", "Counterparty", "Amount", "Curr.", "Reason"),
-                data.openItems().stream().limit(MAX_OPEN_ITEMS).map(i -> List.of(i.side().name(), i.date().toString(),
+                openItems.stream().map(i -> List.of(i.side().name(), i.date().toString(),
                         String.valueOf(i.ageDays()), text(i.reference()), text(i.counterparty()), money(i.amount()),
                         i.currency(), i.reason().name().toLowerCase(Locale.ROOT).replace('_', ' '))).toList()));
-        if (data.openItems().size() > MAX_OPEN_ITEMS) {
-            document.add(new Paragraph("%d more open items are in the Excel report."
-                    .formatted(data.openItems().size() - MAX_OPEN_ITEMS), small));
+        int more = data.ages().stream().mapToInt(ReportData.AgeLine::items).sum() - openItems.size();
+        if (more > 0) {
+            document.add(new Paragraph("%d more open items are in the Excel report.".formatted(more), small));
         }
 
         section(document, "Sign-off");

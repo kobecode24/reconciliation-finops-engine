@@ -673,6 +673,17 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("odd input gets a clear answer and never an internal error")
+    void oddInput() throws Exception {
+        send("maker", "/accounts", Map.of("name", "a\0b", "currency", "EUR")).andExpect(status().isBadRequest());
+        fetch("maker", "/breaks?status=OPEN&assignee={text}", "\0").andExpect(status().isBadRequest());
+        UUID run = runOfSingleFile("source_type,reference,date,amount,currency\nBANK,A,2026-03-01,5.00,EUR\nERP,A,2026-03-01,5.00,EUR\n");
+        waitForRun(run, "COMPLETED");
+        fetch("maker", "/runs/{id}/matches?status=,", run).andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
     @DisplayName("every role can do its own work only")
     void roles() throws Exception {
         UUID account = createAccount("Roles", "EUR");

@@ -54,7 +54,7 @@ def contract(ids):
 
     kinds = {"runs": "run", "breaks": "break", "review": "review", "batches": "batch", "transactions": "transaction", "history": "logical"}
     values = {"matchId": ids["match"], "runId": ids["run"], "accountId": ids["account"], "page": 0, "size": 20, "status": "OPEN",
-              "search": "a", "from": "2026-01-01", "to": "2026-12-31", "assignee": "somebody", "reason": "NO_COUNTERPART",
+              "search": "a", "from": "2026-01-01", "to": "2026-12-31", "assignee": "somebody", "reason": "NO_CANDIDATE",
               "overdue": False, "asOf": "2026-12-01T00:00:00Z", "action": "CREATE", "entityType": "Account",
               "entityId": ids["account"], "actor": "somebody"}
     rules = ids["rules"][0] if isinstance(ids["rules"], list) else ids["rules"]
