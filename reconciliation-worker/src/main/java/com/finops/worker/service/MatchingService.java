@@ -66,18 +66,25 @@ public class MatchingService {
 
     private void match(ReconciliationRun run) {
         UUID runId = run.getId();
-        List<Item> items = openItems(run, ITEM_COLUMNS).query(MatchingService::item).list();
-        MatchResult result = Matcher.match(items, run.getRules(), rates);
-        Map<MatchGroup, List<UUID>> groups = groups(runId, result);
+        Found found = find(run);
         transaction.executeWithoutResult(status -> {
             openItems(run, "INSERT INTO run_files (run_id, batch_id) SELECT DISTINCT :run::uuid, t.batch_id FROM transactions t ")
                     .param("run", runId).update();
-            save(runId, groups, result);
+            save(runId, found);
         });
-        metrics.matched(groups);
-        metrics.unmatched(result.open().values());
-        log.info("Run {}: {} items, {} matches, {} open", runId, items.size(), result.groups().size(),
-                result.open().size());
+        metrics.matched(found.groups());
+        metrics.unmatched(found.open().values());
+        log.info("Run {}: {} items, {} matches, {} open", runId, found.items(), found.groups().size(), found.open().size());
+    }
+
+    /** Only the ids of the items: the items themselves need most of the memory, and saving needs some, too. */
+    private record Found(int items, Map<MatchGroup, List<UUID>> groups, Map<UUID, BreakReason> open) {
+    }
+
+    private Found find(ReconciliationRun run) {
+        List<Item> items = openItems(run, ITEM_COLUMNS).query(MatchingService::item).list();
+        MatchResult result = Matcher.match(items, run.getRules(), rates);
+        return new Found(items.size(), groups(run.getId(), result), result.open());
     }
 
     /** What the rules would have done in a finished run. Changes nothing. */
@@ -143,12 +150,12 @@ public class MatchingService {
         return groups;
     }
 
-    private void save(UUID runId, Map<MatchGroup, List<UUID>> groups, MatchResult result) {
-        store.insert(groups);
-        store.closeBreaksAsMatched(groups.entrySet().stream()
+    private void save(UUID runId, Found found) {
+        store.insert(found.groups());
+        store.closeBreaksAsMatched(found.groups().entrySet().stream()
                 .filter(group -> group.getKey().getStatus() == GroupStatus.CONFIRMED)
                 .flatMap(group -> group.getValue().stream()).toList(), EventPublisher.SYSTEM);
-        store.openBreaks(runId, result.open());
+        store.openBreaks(runId, found.open());
     }
 
     private static Item item(ResultSet rs, int row) throws SQLException {

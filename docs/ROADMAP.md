@@ -41,8 +41,8 @@ Phases 0 to 5 are built (✅ done, 🟡 something is open). What differs from th
 - **4.3:** Own tests with random data instead of jqwik. Since version 1.10 its documentation forbids the use with AI tools, and it
   does not support JUnit 6.
 - **4.4:** Pact for the events. For HTTP, the dashboard is compiled against the OpenAPI description of the services.
-- **4.7, 4.8:** P99 is below 500 ms with 300 users, not with 500, and 4,700 transactions per second are not 10,000. Everything ran on one
-  machine with 4 cores, load generator included. See the [load test](load-test.md).
+- **4.7, 4.8:** No request fails with 500 users, but P99 is 1.4 s and not 500 ms, and about 5,000 transactions per second are not
+  10,000. Everything ran on one machine with 4 cores, load generator included. See the [load test](load-test.md).
 - **4.10:** `chaos/run.py` with `kubectl` instead of Chaos Mesh. It checks the data afterwards, which Chaos Mesh cannot do, and needs no
   privileged pods. See the [report](chaos-report.md).
 - **4.11:** Five of the six tests. The one for the service mesh needs 6.6. See [security tests](security-tests.md).

@@ -30,10 +30,11 @@ final class Heartbeat {
         ActivityExecutionContext context = Activity.getExecutionContext();
         var timer = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
         try {
-            timer.scheduleAtFixedRate(() -> context.heartbeat(null), 0, TIMEOUT.toSeconds() / 4, TimeUnit.SECONDS);
+            long interval = TIMEOUT.toSeconds() / 4;
+            timer.scheduleAtFixedRate(() -> context.heartbeat(null), interval, interval, TimeUnit.SECONDS);
             return work.get();
         } finally {
-            timer.shutdownNow();
+            timer.shutdown();
         }
     }
 }

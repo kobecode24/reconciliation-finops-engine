@@ -30,37 +30,48 @@ import java.util.function.Function;
 @Transactional(propagation = Propagation.MANDATORY)
 public class MatchStore {
 
-    private static final int CHUNK_SIZE = 10_000;
+    private static final int CHUNK_SIZE = 5_000;
 
     private final JdbcTemplate jdbc;
 
     @Value("${reconciliation.break-due-days}")
     private int breakDueDays;
 
-    private record Member(UUID groupId, UUID transactionId, MatchStatus status) {
-    }
-
     /** Stores new groups and puts their transactions into the given state. */
     public void insert(Map<MatchGroup, List<UUID>> groups) {
-        jdbc.batchUpdate("""
-                INSERT INTO match_groups (id, run_id, rule, status, residual, currency, discrepancy, confidence,
-                    reason, model, proposed_by, members) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                groups.entrySet().stream().map(entry -> row(entry.getKey(), entry.getValue().size())).toList());
+        for (List<Map.Entry<MatchGroup, List<UUID>>> chunk : chunks(List.copyOf(groups.entrySet()))) {
+            insertChunk(chunk);
+        }
+    }
 
-        List<Member> members = groups.entrySet().stream().flatMap(group -> group.getValue().stream().map(id -> new Member(
+    private void insertChunk(List<Map.Entry<MatchGroup, List<UUID>>> chunk) {
+        List<MatchGroup> groups = chunk.stream().map(Map.Entry::getKey).toList();
+        jdbc.update("""
+                INSERT INTO match_groups (id, run_id, rule, status, residual, currency, discrepancy, confidence, reason, model,
+                    proposed_by, members)
+                SELECT * FROM unnest(?::uuid[], ?::uuid[], ?::text[], ?::text[], ?::numeric[], ?::text[], ?::boolean[], ?::int[],
+                    ?::text[], ?::text[], ?::text[], ?::int[])""",
+                array("uuid", groups, MatchGroup::getId), array("uuid", groups, MatchGroup::getRunId),
+                array("text", groups, g -> g.getRule().name()), array("text", groups, g -> g.getStatus().name()),
+                array("numeric", groups, MatchGroup::getResidual), array("text", groups, MatchGroup::getCurrency),
+                array("boolean", groups, MatchGroup::isDiscrepancy), array("int4", groups, MatchGroup::getConfidence),
+                array("text", groups, MatchGroup::getReason), array("text", groups, MatchGroup::getModel),
+                array("text", groups, MatchGroup::getProposedBy), array("int4", chunk, group -> group.getValue().size()));
+
+        record Member(UUID groupId, UUID transactionId, MatchStatus status) {
+        }
+        List<Member> members = chunk.stream().flatMap(group -> group.getValue().stream().map(id -> new Member(
                 group.getKey().getId(), id, group.getKey().getStatus().isPending() ? MatchStatus.PROPOSED : MatchStatus.MATCHED))).toList();
-        for (List<Member> chunk : chunks(members)) {
-            SqlArrayValue groupIds = array("uuid", chunk, Member::groupId);
-            SqlArrayValue ids = array("uuid", chunk, Member::transactionId);
-            jdbc.update("INSERT INTO match_group_members (group_id, transaction_id) SELECT * FROM unnest(?::uuid[], ?::uuid[])", groupIds, ids);
-            int updated = jdbc.update("""
-                    UPDATE transactions t SET match_status = m.status, match_group_id = m.group_id, version = version + 1
-                    FROM unnest(?::uuid[], ?::uuid[], ?::text[]) AS m (group_id, id, status)
-                    WHERE t.row_id = m.id AND t.match_status = 'UNMATCHED' AND t.system_to = '9999-12-31T23:59:59Z'""",
-                    groupIds, ids, array("text", chunk, member -> member.status().name()));
-            if (updated != chunk.size()) {
-                throw new OptimisticLockingFailureException("A transaction was matched in the meantime");
-            }
+        SqlArrayValue groupIds = array("uuid", members, Member::groupId);
+        SqlArrayValue ids = array("uuid", members, Member::transactionId);
+        jdbc.update("INSERT INTO match_group_members (group_id, transaction_id) SELECT * FROM unnest(?::uuid[], ?::uuid[])", groupIds, ids);
+        int updated = jdbc.update("""
+                UPDATE transactions t SET match_status = m.status, match_group_id = m.group_id, version = version + 1
+                FROM unnest(?::uuid[], ?::uuid[], ?::text[]) AS m (group_id, id, status)
+                WHERE t.row_id = m.id AND t.match_status = 'UNMATCHED' AND t.system_to = '9999-12-31T23:59:59Z'""",
+                groupIds, ids, array("text", members, member -> member.status().name()));
+        if (updated != members.size()) {
+            throw new OptimisticLockingFailureException("A transaction was matched in the meantime");
         }
     }
 
@@ -89,11 +100,6 @@ public class MatchStore {
                             WHERE transaction_id = ANY (?::uuid[]) AND status = 'OPEN'""",
                     user, array("uuid", chunk, Function.identity()));
         }
-    }
-
-    private static Object[] row(MatchGroup g, int members) {
-        return new Object[]{g.getId(), g.getRunId(), g.getRule().name(), g.getStatus().name(), g.getResidual(), g.getCurrency(),
-                g.isDiscrepancy(), g.getConfidence(), g.getReason(), g.getModel(), g.getProposedBy(), members};
     }
 
     private static <T> SqlArrayValue array(String type, Collection<T> values, Function<T, ?> element) {
