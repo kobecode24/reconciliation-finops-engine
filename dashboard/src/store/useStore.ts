@@ -31,15 +31,14 @@ interface AppState {
     addNotification: (n: Omit<Notification, 'id' | 'read'>) => void
     markAllRead: () => void
     clearNotifications: () => void
-    incrementUnread: () => void
-    resetUnread: () => void
 }
 
 let notifCounter = 0
 
 export const useStore = create<AppState>((set) => ({
     // Sidebar
-    sidebarOpen: true,
+    // On a phone the menu covers the page, so it starts closed
+    sidebarOpen: window.innerWidth > 768,
     toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
     setSidebarOpen: (open) => set({ sidebarOpen: open }),
 
@@ -78,8 +77,5 @@ export const useStore = create<AppState>((set) => ({
         })),
 
     clearNotifications: () => set({ notifications: [], unreadCount: 0 }),
-
-    incrementUnread: () => set((s) => ({ unreadCount: s.unreadCount + 1 })),
-    resetUnread: () => set({ unreadCount: 0 }),
 }))
 

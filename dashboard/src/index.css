@@ -45,6 +45,7 @@
 }
 
 .dark {
+  color-scheme: dark; /* also for the controls of the browser */
   /* Dark Theme — FinOps Navy */
   --background: hsl(222 47% 7%);
   --foreground: hsl(210 40% 98%);
@@ -181,17 +182,4 @@
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
   }
-}
-
-/* Skeleton loading animation (P2.11) */
-@keyframes skeleton-pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
-}
-
-.skeleton {
-  animation: skeleton-pulse 1.8s ease-in-out infinite;
-  animation-delay: 200ms;
-  background: var(--muted);
-  border-radius: var(--radius);
 }

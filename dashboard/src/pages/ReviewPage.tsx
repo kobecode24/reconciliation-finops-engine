@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Bot, Check, X } from 'lucide-react'
 import { bulkApprove, decide, listPending } from '@/api/finops'
 import type { Match } from '@/api/types'
@@ -15,17 +15,20 @@ import { inputClass } from '@/lib/styles'
 
 export function ReviewPage() {
     const [page, setPage] = useState(0)
+    const [params, setParams] = useSearchParams()
+    const runId = params.get('run') ?? ''
     const [bulk, setBulk] = useState(false)
     const { roles } = useAuth()
     const canDecide = CHECKERS.some((role) => roles.includes(role))
     const query = useQuery({
-        queryKey: ['review', page], queryFn: () => listPending(page), placeholderData: keepPreviousData, refetchInterval: 15_000,
+        queryKey: ['review', runId, page], queryFn: () => listPending(runId, page), placeholderData: keepPreviousData, refetchInterval: 15_000,
     })
     const total = query.data?.page.totalElements
 
     return (
         <div className="space-y-6">
             <PageHeader title="Review" subtitle={total === undefined ? undefined : `${total} ${total === 1 ? 'proposal waits' : 'proposals wait'} for a second person`}>
+                {runId && <Button onClick={() => { setParams({}); setPage(0) }}>Show all reconciliations</Button>}
                 {canDecide && <Button onClick={() => setBulk(true)}><Bot className="h-4 w-4" aria-hidden /> Approve AI suggestions</Button>}
             </PageHeader>
             {!canDecide && <p className="text-sm text-muted-foreground">Only checkers can decide. You can follow what is waiting.</p>}

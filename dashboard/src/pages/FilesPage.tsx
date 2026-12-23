@@ -9,6 +9,7 @@ import { MAKERS } from '@/lib/constants'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 export function FilesPage() {
     const [filter, setFilter] = useState({ search: '', status: '', accountId: '', from: '', to: '' })
@@ -33,17 +34,17 @@ export function FilesPage() {
             </RoleGuard>
             <Card>
                 <div className="mb-4 flex flex-wrap gap-2">
-                    <input aria-label="Search by name" type="search" placeholder="Search by name" className={`${inputClass} w-auto`} value={filter.search} onChange={(event) => change({ search: event.target.value })} />
-                    <select aria-label="Status" className={`${inputClass} w-auto`} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
+                    <input aria-label="Search by name" type="search" placeholder="Search by name" className={cn(inputClass, 'w-auto')} value={filter.search} onChange={(event) => change({ search: event.target.value })} />
+                    <select aria-label="Status" className={cn(inputClass, 'w-auto')} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
                         <option value="">All states</option><option value="IMPORTED">Imported</option><option value="FAILED">Failed</option>
                         <option value="PROCESSING">Importing</option><option value="PENDING">Waiting</option>
                     </select>
-                    <select aria-label="Account" className={`${inputClass} w-auto max-w-60`} value={filter.accountId} onChange={(event) => change({ accountId: event.target.value })}>
+                    <select aria-label="Account" className={cn(inputClass, 'w-auto max-w-60')} value={filter.accountId} onChange={(event) => change({ accountId: event.target.value })}>
                         <option value="">All accounts</option>
                         {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </select>
-                    <input aria-label="Uploaded from" type="date" className={`${inputClass} w-auto`} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
-                    <input aria-label="Uploaded until" type="date" className={`${inputClass} w-auto`} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
+                    <input aria-label="Uploaded from" type="date" className={cn(inputClass, 'w-auto')} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
+                    <input aria-label="Uploaded until" type="date" className={cn(inputClass, 'w-auto')} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
                 </div>
                 <DataTable query={query} onPage={setPage} empty="No files." columns={[
                     { header: 'File', cell: (batch) => (

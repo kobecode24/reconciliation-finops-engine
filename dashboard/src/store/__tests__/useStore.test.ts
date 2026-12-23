@@ -66,20 +66,5 @@ describe('useStore — Zustand State Management', () => {
         expect(useStore.getState().unreadCount).toBe(0)
     })
 
-    it('incrementUnread increases count by 1', () => {
-        useStore.getState().incrementUnread()
-        expect(useStore.getState().unreadCount).toBe(1)
 
-        useStore.getState().incrementUnread()
-        expect(useStore.getState().unreadCount).toBe(2)
-    })
-
-    it('resetUnread sets count to 0', () => {
-        useStore.getState().incrementUnread()
-        useStore.getState().incrementUnread()
-        useStore.getState().incrementUnread()
-
-        useStore.getState().resetUnread()
-        expect(useStore.getState().unreadCount).toBe(0)
-    })
 })

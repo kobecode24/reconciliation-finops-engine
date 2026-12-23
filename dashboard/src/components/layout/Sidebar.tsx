@@ -68,6 +68,7 @@ export function Sidebar() {
                         key={item.href}
                         to={item.href}
                         aria-label={item.label}
+                        onClick={() => window.innerWidth <= 768 && toggleSidebar()}
                         className={({ isActive }) =>
                             cn(
                                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',

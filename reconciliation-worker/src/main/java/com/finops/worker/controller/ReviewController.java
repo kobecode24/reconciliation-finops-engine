@@ -33,9 +33,10 @@ class ReviewController {
     private final MatchGroupService matches;
 
     @GetMapping("/pending")
-    Page<RunQueries.GroupView> pending(@RequestParam(defaultValue = "0") int page,
+    Page<RunQueries.GroupView> pending(@RequestParam(required = false) UUID runId,
+                                       @RequestParam(defaultValue = "0") int page,
                                        @RequestParam(defaultValue = "20") int size) {
-        return queries.pending(PageRequest.of(page, Math.min(size, 100)));
+        return queries.pending(runId, PageRequest.of(page, Math.min(size, 100)));
     }
 
     @PostMapping("/{id}/approve")

@@ -9,6 +9,7 @@ import { MAKERS, ROLES } from '@/lib/constants'
 import { useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 const FIELDS: { key: keyof RuleSet; label: string; hint: string; min: number; max: number; step: number }[] = [
     { key: 'amountTolerancePercent', label: 'Amount tolerance (%)', hint: 'Accepted difference for the same counterparty', min: 0, max: 10, step: 0.1 },
@@ -98,7 +99,7 @@ function PreviewPanel({ rules, disabled }: { rules: RuleSet; disabled: boolean }
         <div className="mt-6 rounded-lg bg-muted/40 p-4">
             <h4 className="text-sm font-medium">Try on an earlier reconciliation</h4>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-                <select aria-label="Reconciliation" className={`${inputClass} w-auto max-w-80`} value={runId} onChange={(event) => { setRunId(event.target.value); preview.reset() }}>
+                <select aria-label="Reconciliation" className={cn(inputClass, 'w-auto max-w-80')} value={runId} onChange={(event) => { setRunId(event.target.value); preview.reset() }}>
                     <option value="">Choose a reconciliation</option>
                     {runs.data?.content.map((run) => <option key={run.id} value={run.id}>{run.name}</option>)}
                 </select>

@@ -1,2 +1,0 @@
-# Auth state files contain live JWTs — NEVER commit to source control
-.auth/

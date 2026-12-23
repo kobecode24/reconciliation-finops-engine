@@ -25,7 +25,7 @@ export function Card({ title, actions, className, children }: {
         <section className={cn('rounded-xl border border-border bg-card p-5', className)}>
             {(title || actions) && (
                 <div className="mb-4 flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+                    {title ? <h3 className="text-sm font-semibold text-foreground">{title}</h3> : <span />}
                     {actions}
                 </div>
             )}

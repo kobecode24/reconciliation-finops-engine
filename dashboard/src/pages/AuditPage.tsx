@@ -9,6 +9,7 @@ import { AUDITORS } from '@/lib/constants'
 import { useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 const ACTIONS = {
     FILE_UPLOAD: 'Upload', FILE_DOWNLOAD: 'Download', CREATE: 'Created', UPDATE: 'Changed', STATUS_CHANGE: 'New status', MATCH: 'Approved',
@@ -52,12 +53,12 @@ function AuditLog() {
             )}
             <Card>
                 <div className="mb-4 flex flex-wrap gap-2">
-                    <select aria-label="Action" className={`${inputClass} w-auto`} value={filter.action} onChange={(event) => change({ action: event.target.value })}>
+                    <select aria-label="Action" className={cn(inputClass, 'w-auto')} value={filter.action} onChange={(event) => change({ action: event.target.value })}>
                         <option value="">All actions</option>
                         {Object.entries(ACTIONS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                     </select>
-                    <input aria-label="From" type="date" className={`${inputClass} w-auto`} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
-                    <input aria-label="To" type="date" className={`${inputClass} w-auto`} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
+                    <input aria-label="From" type="date" className={cn(inputClass, 'w-auto')} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
+                    <input aria-label="To" type="date" className={cn(inputClass, 'w-auto')} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
                 </div>
                 <DataTable query={query} onPage={setPage} empty="No entries." columns={[
                     { header: 'Time', cell: (entry) => formatTime(entry.createdAt) },

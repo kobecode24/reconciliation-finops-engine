@@ -8,6 +8,7 @@ import { MAKERS } from '@/lib/constants'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { buttonClass, inputClass } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 export function RunsPage() {
     const [page, setPage] = useState(0)
@@ -27,7 +28,7 @@ export function RunsPage() {
                 </RoleGuard>
             </PageHeader>
             <Card actions={
-                <select aria-label="Account" className={`${inputClass} max-w-60`} value={accountId}
+                <select aria-label="Account" className={cn(inputClass, 'max-w-60')} value={accountId}
                     onChange={(event) => { setAccountId(event.target.value); setPage(0) }}>
                     <option value="">All accounts</option>
                     {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}

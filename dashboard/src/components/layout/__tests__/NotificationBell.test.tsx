@@ -8,6 +8,7 @@
  * - Notification items display in dropdown
  * - Mark all read resets unread count
  */
+import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { NotificationBell } from '../NotificationBell'
@@ -23,7 +24,7 @@ describe('NotificationBell', () => {
     })
 
     it('hides badge when unread count is zero', () => {
-        render(<NotificationBell />)
+        render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         const bell = document.getElementById('notification-bell')!
         // No badge span should be present
@@ -46,7 +47,7 @@ describe('NotificationBell', () => {
             timestamp: new Date().toISOString(),
         })
 
-        render(<NotificationBell />)
+        render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         expect(screen.getByText('2')).toBeInTheDocument()
     })
@@ -60,7 +61,7 @@ describe('NotificationBell', () => {
             timestamp: new Date().toISOString(),
         })
 
-        render(<NotificationBell />)
+        render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         // Dropdown initially closed
         expect(screen.queryByText('Notifications')).not.toBeInTheDocument()
@@ -74,7 +75,7 @@ describe('NotificationBell', () => {
     })
 
     it('displays "No notifications yet" when list is empty', () => {
-        render(<NotificationBell />)
+        render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         fireEvent.click(document.getElementById('notification-bell')!)
 
@@ -90,7 +91,7 @@ describe('NotificationBell', () => {
             timestamp: new Date().toISOString(),
         })
 
-        render(<NotificationBell />)
+        render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         // Verify unread badge shows
         expect(screen.getByText('1')).toBeInTheDocument()

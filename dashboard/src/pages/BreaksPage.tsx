@@ -10,6 +10,7 @@ import { AUDITORS, CHECKERS, MAKERS } from '@/lib/constants'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 const EMPTY = { status: 'OPEN', accountId: '', assignee: '', reason: '', overdue: false }
 
@@ -32,14 +33,14 @@ export function BreaksPage() {
             <PageHeader title="Open items" subtitle="Transactions without a match. Each one has a reason, a due date and somebody who takes care." />
             <Card>
                 <div className="mb-4 flex flex-wrap items-center gap-2">
-                    <select aria-label="Status" className={`${inputClass} w-auto`} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
+                    <select aria-label="Status" className={cn(inputClass, 'w-auto')} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
                         <option value="OPEN">Open</option><option value="MATCHED">Matched later</option><option value="CLOSED">Settled</option>
                     </select>
-                    <select aria-label="Account" className={`${inputClass} w-auto max-w-60`} value={filter.accountId} onChange={(event) => change({ accountId: event.target.value })}>
+                    <select aria-label="Account" className={cn(inputClass, 'w-auto max-w-60')} value={filter.accountId} onChange={(event) => change({ accountId: event.target.value })}>
                         <option value="">All accounts</option>
                         {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </select>
-                    <select aria-label="Reason" className={`${inputClass} w-auto`} value={filter.reason} onChange={(event) => change({ reason: event.target.value })}>
+                    <select aria-label="Reason" className={cn(inputClass, 'w-auto')} value={filter.reason} onChange={(event) => change({ reason: event.target.value })}>
                         <option value="">All reasons</option>
                         {Object.entries(BREAK_REASONS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                     </select>

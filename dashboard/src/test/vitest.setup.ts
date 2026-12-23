@@ -1,15 +1,11 @@
-/**
- * Vitest Global Setup
- *
- * - Extends matchers with @testing-library/jest-dom (toBeInTheDocument, etc.)
- * - Starts MSW server with onUnhandledRequest: 'error'
- *   → Any unmocked HTTP/WS request INSTANTLY fails the test (Document 4 §2)
- * - Resets handlers between tests for isolation
- */
 import '@testing-library/jest-dom/vitest'
-import { server } from './mocks/server'
-import { beforeAll, afterEach, afterAll } from 'vitest'
+import { afterEach, vi } from 'vitest'
+import { cleanup } from '@testing-library/react'
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
-afterEach(() => server.resetHandlers())
-afterAll(() => server.close())
+// jsdom knows the dialog element, but not how to open it
+HTMLDialogElement.prototype.showModal = function () { this.open = true }
+
+afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+})

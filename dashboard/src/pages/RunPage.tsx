@@ -39,6 +39,14 @@ export function RunPage() {
             </PageHeader>
 
             {run.errorMessage && <ErrorNote error={run.errorMessage} />}
+            {run.pending > 0 && (
+                <Card>
+                    <p className="text-sm">
+                        {run.pending} {run.pending === 1 ? 'proposal waits' : 'proposals wait'} for a second person.{' '}
+                        <Link to={`/review?run=${run.id}`} className="font-medium text-primary hover:underline">Review</Link>
+                    </p>
+                </Card>
+            )}
             {run.signedOffAt && (
                 <Card>
                     <p className="text-sm">Signed off by <strong>{userName(run.signedOffBy)}</strong> on {formatTime(run.signedOffAt)}. Nothing in this run can be changed any more.</p>

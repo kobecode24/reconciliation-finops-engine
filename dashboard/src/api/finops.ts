@@ -63,7 +63,7 @@ export const proposeUnmatch = (match: Match, reason: string) =>
 export const signOff = (runId: string, note: string) => post<Run>(`/runs/${runId}/sign-off`, { note })
 
 // ── Review ────────────────────────────────────────────────────────
-export const listPending = (page: number) => get<Page<Match>>('/review/pending', { page, size: 20 })
+export const listPending = (runId: string, page: number) => get<Page<Match>>('/review/pending', { runId, page, size: 20 })
 export const decide = (id: string, approve: boolean, note: string) =>
     post<Match>(`/review/${id}/${approve ? 'approve' : 'reject'}`, { note })
 export const bulkApprove = (minConfidence: number, note: string) =>

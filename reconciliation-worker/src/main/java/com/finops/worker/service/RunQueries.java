@@ -91,10 +91,14 @@ public class RunQueries {
                 Map.of("run", runId, "statuses", names(statuses)), page);
     }
 
-    /** Everything that waits for a decision, the most doubtful first. */
-    public Page<GroupView> pending(Pageable page) {
-        return groups("WHERE g.status IN ('PROPOSED', 'UNMATCH_PROPOSED')", "g.confidence, g.created_at, g.id",
-                Map.of(), page);
+    /**
+     * Everything that waits for a decision, the most doubtful first.
+     *
+     * @param runId null for all runs
+     */
+    public Page<GroupView> pending(UUID runId, Pageable page) {
+        String where = "WHERE g.status IN ('PROPOSED', 'UNMATCH_PROPOSED')" + (runId == null ? "" : " AND g.run_id = :run");
+        return groups(where, "g.confidence, g.created_at, g.id", runId == null ? Map.of() : Map.of("run", runId), page);
     }
 
     public GroupView group(UUID id) {
