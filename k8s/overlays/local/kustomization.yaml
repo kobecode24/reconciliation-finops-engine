@@ -24,6 +24,10 @@ secretGenerator:
       - mail-password=
 
 patches:
+  # The databases run in this namespace too, and an update starts new pods before it stops the old ones
+  - target: { kind: ResourceQuota, name: finops-quota }
+    patch: |-
+      - { op: replace, path: /spec/hard/limits.cpu, value: "32" }
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
@@ -100,7 +104,7 @@ configMapGenerator:
       - AUDIT_BASE_URL=http://audit-service:8083
       - NOTIFICATION_WS_URL=http://notification-service:8082
       - API_DOCS_ENABLED=true
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318
       - AI_ENABLED=false
 
 images:
