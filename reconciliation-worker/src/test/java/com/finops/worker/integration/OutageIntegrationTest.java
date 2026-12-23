@@ -40,6 +40,8 @@ class OutageIntegrationTest extends IntegrationTest {
     private static final ToxiproxyContainer TOXIPROXY = new ToxiproxyContainer("ghcr.io/shopify/toxiproxy:2.13.0");
     private static final Proxy DATABASE;
     private static final Proxy STORAGE;
+    /** In front of the proxy of the database. */
+    private static final SilentProxy SILENT;
 
     static {
         TOXIPROXY.start();
@@ -47,6 +49,7 @@ class OutageIntegrationTest extends IntegrationTest {
             ToxiproxyClient client = new ToxiproxyClient(TOXIPROXY.getHost(), TOXIPROXY.getControlPort());
             DATABASE = client.createProxy("database", "0.0.0.0:8666", address(POSTGRES) + ":5432");
             STORAGE = client.createProxy("storage", "0.0.0.0:8667", address(MINIO) + ":9000");
+            SILENT = new SilentProxy(TOXIPROXY.getHost(), TOXIPROXY.getMappedPort(8666));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -54,8 +57,10 @@ class OutageIntegrationTest extends IntegrationTest {
 
     @DynamicPropertySource
     static void throughTheProxy(DynamicPropertyRegistry registry) {
-        registry.add("test.database", () -> TOXIPROXY.getHost() + ":" + TOXIPROXY.getMappedPort(8666));
+        registry.add("test.database", () -> "localhost:" + SILENT.port());
         registry.add("test.storage", () -> "http://" + TOXIPROXY.getHost() + ":" + TOXIPROXY.getMappedPort(8667));
+        registry.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> 5);
+        registry.add("spring.datasource.hikari.data-source-properties.options", () -> "-c idle_in_transaction_session_timeout=5000");
     }
 
     @AfterEach
@@ -77,6 +82,15 @@ class OutageIntegrationTest extends IntegrationTest {
         assertThatThrownBy(() -> jdbc.queryForObject("SELECT 1", Integer.class)).isInstanceOf(DataAccessException.class);
         Thread.sleep(8_000);
         DATABASE.enable();
+        assertComplete(batches);
+    }
+
+    @Test
+    @DisplayName("the database vanishes without closing its connections, as when its machine dies: nobody waits for ever")
+    void databaseVanishes() throws Exception {
+        List<UUID> batches = uploadFiles();
+        Thread.sleep(400);
+        assertThat(SILENT.silence()).isPositive();
         assertComplete(batches);
     }
 

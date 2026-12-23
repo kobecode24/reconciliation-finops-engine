@@ -11,10 +11,14 @@ spring:
     username: ${APP_DB_USER:finops_app}
     password: ${APP_DB_PASSWORD:finops_app_secret}
     hikari:
+      data-source-properties:
+        socketTimeout: 60   # seconds. A database that vanishes does not say goodbye, and a thread would wait for its answer for ever
+        options: "-c idle_in_transaction_session_timeout=60000"   # the other way round: the database lets go of the locks of a client that vanished
       pool-name: finops-audit-pool
       maximum-pool-size: 10
       minimum-idle: 5
-      connection-timeout: 5000
+      connection-timeout: 10000
+      validation-timeout: 1000   # so that a pool full of dead connections is noticed within the connection timeout
       max-lifetime: 480000
       keepalive-time: 300000
       leak-detection-threshold: 60000

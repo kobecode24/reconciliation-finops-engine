@@ -43,7 +43,7 @@ patches:
                 resources:
                   requests:
                     memory: 256Mi
-                    cpu: 200m
+                    cpu: 100m # little is reserved, so that everything fits on one machine with 4 cores
                   limits:
                     memory: 512Mi
                     cpu: 400m
@@ -62,9 +62,9 @@ patches:
                 resources:
                   requests:
                     memory: 384Mi
-                    cpu: 250m
+                    cpu: 100m
                   limits:
-                    memory: 768Mi
+                    memory: 1Gi
                     cpu: 500m
   - patch: |-
       apiVersion: apps/v1
@@ -74,6 +74,11 @@ patches:
         namespace: finops
       spec:
         replicas: 1
+        template:
+          spec:
+            containers:
+              - name: audit-service
+                resources: { requests: { cpu: 100m } }
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
@@ -82,6 +87,11 @@ patches:
         namespace: finops
       spec:
         replicas: 1
+        template:
+          spec:
+            containers:
+              - name: notification-service
+                resources: { requests: { cpu: 100m } }
 
 configMapGenerator:
   - name: postgres-scripts

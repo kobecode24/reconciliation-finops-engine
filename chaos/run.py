@@ -30,7 +30,7 @@ def sql(query):
     return kubectl("exec", "postgres-0", "--", "psql", "-U", "finops", "-tAc", query)
 
 
-def call(method, url, body=None, headers=None, retry=60):
+def call(method, url, body=None, headers=None, retry=300):
     """Repeats what fails, as a user would. A changed Host header reaches the services under their name in the cluster."""
     for attempt in range(retry):
         try:

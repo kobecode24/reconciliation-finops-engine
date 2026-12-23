@@ -19,13 +19,26 @@ import java.sql.SQLException;
  */
 public class TenantAwareDataSource extends DelegatingDataSource {
 
+    private static final int ATTEMPTS = 3;
+    private static final String CONNECTION_LOST = "08006";
+
     public TenantAwareDataSource(DataSource target) {
         super(target);
     }
 
     @Override
     public Connection getConnection() throws SQLException {
-        return withTenant(super.getConnection());
+        for (int attempt = 1; ; attempt++) {
+            Connection connection = super.getConnection();
+            try {
+                return withTenant(connection);
+            } catch (SQLException e) {
+                // The pool does not check a connection that was in use a moment ago. If it died since, the next one may live
+                if (attempt == ATTEMPTS || !CONNECTION_LOST.equals(e.getSQLState())) {
+                    throw e;
+                }
+            }
+        }
     }
 
     @Override
