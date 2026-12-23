@@ -11,7 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
@@ -175,7 +174,6 @@ class NotificationServiceIntegrationTest {
 
     private StompSession connectWith(String authorization) throws Exception {
         WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
-        client.setMessageConverter(new StringMessageConverter());
         StompHeaders headers = new StompHeaders();
         if (authorization != null) {
             headers.add("Authorization", authorization);
@@ -197,12 +195,12 @@ class NotificationServiceIntegrationTest {
     private record Collector(BlockingQueue<String> target) implements StompFrameHandler {
         @Override
         public Type getPayloadType(StompHeaders headers) {
-            return String.class;
+            return byte[].class;
         }
 
         @Override
         public void handleFrame(StompHeaders headers, Object payload) {
-            target.add((String) payload);
+            target.add(new String((byte[]) payload, StandardCharsets.UTF_8));
         }
     }
 
