@@ -1,0 +1,29 @@
+# The configuration files of this folder as ConfigMaps for k8s/monitoring, so that Docker Compose and
+# Kubernetes use the same rules and dashboards.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: finops-monitoring
+
+configMapGenerator:
+  - name: prometheus-rules
+    files: [prometheus/rules/alerts.yml, prometheus/rules/slo.yml]
+  - name: alertmanager-config
+    files: [alertmanager/alertmanager.yml]
+  - name: tempo-config
+    files: [tempo/tempo-config.yaml]
+  - name: grafana-datasources
+    files: [grafana/provisioning/datasources/datasources.yml]
+  - name: grafana-provider
+    files: [grafana/provisioning/dashboards/dashboards.yml]
+  - name: grafana-dashboards
+    files:
+      - grafana/provisioning/dashboards/json/finops-overview.json
+      - grafana/provisioning/dashboards/json/finops-slo.json
+      - grafana/provisioning/dashboards/json/finops-services.json
+      - grafana/provisioning/dashboards/json/finops-jvm.json
+      - grafana/provisioning/dashboards/json/finops-kafka.json
+      - grafana/provisioning/dashboards/json/finops-temporal.json
+      - grafana/provisioning/dashboards/json/finops-postgres.json
+      - grafana/provisioning/dashboards/json/finops-cost.json
+      - grafana/provisioning/dashboards/json/hikaricp-dashboard.json

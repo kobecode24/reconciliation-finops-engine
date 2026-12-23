@@ -1,13 +1,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: finops-monitoring
-
 resources:
+  - ../../monitoring # rules, dashboards and other files, shared with Docker Compose
   - namespace.yaml
   - prometheus.yaml
+  - alertmanager.yaml
   - grafana.yaml
   - otel-collector.yaml
   - loki.yaml
   - tempo.yaml
   - kube-state-metrics.yaml
+  - postgres-exporter.yaml
+  - opencost.yaml

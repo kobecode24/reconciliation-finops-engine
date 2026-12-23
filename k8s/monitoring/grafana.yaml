@@ -16,21 +16,25 @@ spec:
     spec:
       containers:
         - name: grafana
-          image: grafana/grafana:11.5.2
+          image: grafana/grafana:12.4.0
           ports:
             - containerPort: 3000
           env:
             - name: GF_SECURITY_ADMIN_PASSWORD
-              value: "finops-admin" # Override via secret in production
+              valueFrom:
+                secretKeyRef:
+                  name: monitoring-secrets
+                  key: grafana-admin-password
             - name: GF_AUTH_ANONYMOUS_ENABLED
               value: "false"
           volumeMounts:
             - name: datasources
               mountPath: /etc/grafana/provisioning/datasources
-            - name: dashboards-config
-              mountPath: /etc/grafana/provisioning/dashboards
+            - name: provider
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yml
+              subPath: dashboards.yml
             - name: dashboards
-              mountPath: /var/lib/grafana/dashboards
+              mountPath: /etc/grafana/provisioning/dashboards/json
           resources:
             requests:
               memory: 256Mi
@@ -42,9 +46,9 @@ spec:
         - name: datasources
           configMap:
             name: grafana-datasources
-        - name: dashboards-config
+        - name: provider
           configMap:
-            name: grafana-dashboards-config
+            name: grafana-provider
         - name: dashboards
           configMap:
             name: grafana-dashboards
@@ -61,87 +65,3 @@ spec:
     - port: 3000
       targetPort: 3000
   type: ClusterIP
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: grafana-datasources
-  namespace: finops-monitoring
-data:
-  datasources.yaml: |
-    apiVersion: 1
-    datasources:
-      - name: Prometheus
-        type: prometheus
-        access: proxy
-        url: http://prometheus:9090
-        isDefault: true
-      - name: Loki
-        type: loki
-        access: proxy
-        url: http://loki:3100
-      - name: Tempo
-        type: tempo
-        access: proxy
-        url: http://tempo:3200
-        jsonData:
-          tracesToLogs:
-            datasourceUid: loki
-          serviceMap:
-            datasourceUid: Prometheus
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: grafana-dashboards-config
-  namespace: finops-monitoring
-data:
-  dashboards.yaml: |
-    apiVersion: 1
-    providers:
-      - name: 'finops'
-        orgId: 1
-        folder: 'FinOps Engine'
-        type: file
-        options:
-          path: /var/lib/grafana/dashboards
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: grafana-dashboards
-  namespace: finops-monitoring
-data:
-  finops-overview.json: |
-    {
-      "dashboard": {
-        "title": "FinOps Engine Overview",
-        "uid": "finops-overview",
-        "panels": [
-          {
-            "title": "Request Rate (req/s)",
-            "type": "graph",
-            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
-            "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{namespace=\"finops\"}[5m])) by (service)", "legendFormat": "{{service}}"}]
-          },
-          {
-            "title": "Error Rate (%)",
-            "type": "graph",
-            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-            "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{namespace=\"finops\",status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count{namespace=\"finops\"}[5m])) * 100", "legendFormat": "5xx %"}]
-          },
-          {
-            "title": "HikariCP Active Connections",
-            "type": "graph",
-            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
-            "targets": [{"expr": "hikaricp_connections_active{namespace=\"finops\"}", "legendFormat": "{{pod}}"}]
-          },
-          {
-            "title": "Kafka Consumer Lag",
-            "type": "graph",
-            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
-            "targets": [{"expr": "kafka_consumer_lag_sum{namespace=\"finops\"}", "legendFormat": "{{topic}}"}]
-          }
-        ]
-      }
-    }

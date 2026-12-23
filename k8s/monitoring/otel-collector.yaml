@@ -35,6 +35,14 @@ data:
             value: production
             action: upsert
 
+      # Health checks and Prometheus ask every few seconds
+      filter/noise:
+        error_mode: ignore
+        traces:
+          span:
+            - IsMatch(attributes["http.url"], "/actuator") or IsMatch(name, "/actuator")
+
+      # Keeps every slow or failed trace and a tenth of the others
       tail_sampling:
         decision_wait: 10s
         num_traces: 100
@@ -60,16 +68,6 @@ data:
         tls:
           insecure: true
 
-      prometheus:
-        endpoint: "0.0.0.0:8889"
-        namespace: otel
-        send_timestamps: true
-        resource_to_telemetry_conversion:
-          enabled: true
-
-      debug:
-        verbosity: basic
-
     extensions:
       health_check:
         endpoint: 0.0.0.0:13133
@@ -79,12 +77,8 @@ data:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [memory_limiter, resource, tail_sampling, batch]
+          processors: [memory_limiter, filter/noise, resource, tail_sampling, batch]
           exporters: [otlp/tempo]
-        metrics:
-          receivers: [otlp]
-          processors: [memory_limiter, resource, batch]
-          exporters: [prometheus]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -103,15 +97,13 @@ spec:
     spec:
       containers:
         - name: otel-collector
-          image: otel/opentelemetry-collector-contrib:0.96.0
+          image: otel/opentelemetry-collector-contrib:0.147.0
           args: ["--config=/etc/otel/otel-collector-config.yaml"]
           ports:
             - containerPort: 4317
               name: otlp-grpc
             - containerPort: 4318
               name: otlp-http
-            - containerPort: 8889
-              name: prometheus
             - containerPort: 13133
               name: health
           volumeMounts:
@@ -154,7 +146,4 @@ spec:
     - port: 4318
       targetPort: 4318
       name: otlp-http
-    - port: 8889
-      targetPort: 8889
-      name: prometheus
   type: ClusterIP

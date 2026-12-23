@@ -1,3 +1,41 @@
-# Tempo config is included in loki.yaml (combined file)
-# This file exists for kustomization.yaml reference compatibility
-# Tempo deployment and service are defined in loki.yaml
+# Traces
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempo
+  namespace: finops-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: tempo }
+  template:
+    metadata:
+      labels: { app: tempo }
+    spec:
+      containers:
+        - name: tempo
+          image: grafana/tempo:2.10.0
+          args: ["-config.file=/etc/tempo/tempo-config.yaml"]
+          ports:
+            - { containerPort: 3200, name: http }
+            - { containerPort: 4317, name: otlp-grpc }
+          volumeMounts:
+            - { name: config, mountPath: /etc/tempo }
+            - { name: data, mountPath: /var/tempo }
+          resources:
+            requests: { memory: 256Mi, cpu: 100m }
+            limits: { memory: 1Gi }
+      volumes:
+        - { name: config, configMap: { name: tempo-config } }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tempo
+  namespace: finops-monitoring
+spec:
+  selector: { app: tempo }
+  ports:
+    - { name: http, port: 3200 }
+    - { name: otlp-grpc, port: 4317 }

@@ -1,0 +1,41 @@
+# Alerts to Slack. The address of the webhook is the key slack-url of the secret monitoring-secrets
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  namespace: finops-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: alertmanager }
+  template:
+    metadata:
+      labels: { app: alertmanager }
+    spec:
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.1
+          args: ["--config.file=/etc/alertmanager/config/alertmanager.yml", "--storage.path=/alertmanager"]
+          ports:
+            - { containerPort: 9093, name: http }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alertmanager/config }
+            - { name: data, mountPath: /alertmanager }
+            - { name: slack, mountPath: /etc/alertmanager/slack-url, subPath: slack-url, readOnly: true }
+          resources:
+            requests: { memory: 128Mi, cpu: 100m }
+            limits: { memory: 256Mi }
+      volumes:
+        - { name: config, configMap: { name: alertmanager-config } }
+        - { name: data, emptyDir: {} }
+        - { name: slack, secret: { secretName: monitoring-secrets, items: [{ key: slack-url, path: slack-url }] } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  namespace: finops-monitoring
+spec:
+  selector: { app: alertmanager }
+  ports:
+    - { name: http, port: 9093 }

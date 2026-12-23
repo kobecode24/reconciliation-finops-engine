@@ -1,0 +1,70 @@
+# What every pod costs per hour. In AWS it asks for the real prices of the nodes; elsewhere it uses the
+# prices below, which are those of t3.medium in us-east-1 per CPU and GB.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opencost
+  namespace: finops-monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: opencost
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, namespaces, nodes, persistentvolumeclaims, persistentvolumes, pods, replicationcontrollers, resourcequotas, services]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [daemonsets, deployments, replicasets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: opencost
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: opencost }
+subjects:
+  - { kind: ServiceAccount, name: opencost, namespace: finops-monitoring }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencost
+  namespace: finops-monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: opencost }
+  template:
+    metadata:
+      labels: { app: opencost }
+    spec:
+      serviceAccountName: opencost
+      containers:
+        - name: opencost
+          image: ghcr.io/opencost/opencost:2.5.3
+          ports:
+            - { containerPort: 9003, name: http }
+          env:
+            - { name: PROMETHEUS_SERVER_ENDPOINT, value: "http://prometheus:9090" }
+            - { name: CLUSTER_ID, value: finops }
+            - { name: EMIT_KSM_V1_METRICS, value: "false" }
+          resources:
+            requests: { memory: 64Mi, cpu: 20m }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opencost
+  namespace: finops-monitoring
+spec:
+  selector: { app: opencost }
+  ports:
+    - { name: http, port: 9003 }

@@ -37,15 +37,24 @@ data:
             action: replace
             target_label: namespace
 
-      # Kubernetes nodes
-      - job_name: 'kubernetes-nodes'
+      - job_name: postgres
+        static_configs:
+          - targets: ['postgres-exporter:9187']
+
+      # What the pods cost
+      - job_name: opencost
+        scrape_interval: 1m
+        static_configs:
+          - targets: ['opencost:9003']
+
+      # CPU and memory of the containers, for OpenCost
+      - job_name: cadvisor
+        scheme: https
+        metrics_path: /metrics/cadvisor
         kubernetes_sd_configs:
           - role: node
-
-      # OTel Collector metrics
-      - job_name: 'otel-collector'
-        static_configs:
-          - targets: ['otel-collector:8889']
+        tls_config: { ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt, insecure_skip_verify: true }
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
 
       # Kube-state-metrics
       - job_name: 'kube-state-metrics'
@@ -55,54 +64,10 @@ data:
     alerting:
       alertmanagers:
         - static_configs:
-            - targets: []
+            - targets: ['alertmanager:9093']
 
     rule_files:
-      - /etc/prometheus/alerts/*.yml
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: prometheus-alerts
-  namespace: finops-monitoring
-data:
-  finops-alerts.yml: |
-    groups:
-      - name: finops-engine
-        rules:
-          - alert: HighErrorRate
-            expr: rate(http_server_requests_seconds_count{status=~"5.."}[5m]) > 0.1
-            for: 5m
-            labels:
-              severity: warning
-            annotations:
-              summary: "High error rate on {{ $labels.service }}"
-              description: "{{ $labels.service }} has >10% error rate for 5 minutes."
-
-          - alert: KafkaConsumerLag
-            expr: kafka_consumer_lag_sum > 1000
-            for: 10m
-            labels:
-              severity: critical
-            annotations:
-              summary: "Kafka consumer lag is high"
-              description: "Consumer lag exceeds 1000 messages for 10 minutes."
-
-          - alert: PodRestarting
-            expr: rate(kube_pod_container_status_restarts_total{namespace="finops"}[15m]) > 0
-            for: 5m
-            labels:
-              severity: warning
-            annotations:
-              summary: "Pod {{ $labels.pod }} is restarting frequently"
-
-          - alert: HikariPoolExhausted
-            expr: hikaricp_connections_active / hikaricp_connections_max > 0.9
-            for: 5m
-            labels:
-              severity: critical
-            annotations:
-              summary: "HikariCP pool near exhaustion on {{ $labels.service }}"
+      - /etc/prometheus/rules/*.yml
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -122,7 +87,7 @@ spec:
       serviceAccountName: prometheus
       containers:
         - name: prometheus
-          image: prom/prometheus:v3.2.1
+          image: prom/prometheus:v3.10.0
           args:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.retention.time=15d"
@@ -134,7 +99,7 @@ spec:
             - name: config
               mountPath: /etc/prometheus
             - name: alerts
-              mountPath: /etc/prometheus/alerts
+              mountPath: /etc/prometheus/rules
             - name: data
               mountPath: /prometheus
           resources:
@@ -150,7 +115,7 @@ spec:
             name: prometheus-config
         - name: alerts
           configMap:
-            name: prometheus-alerts
+            name: prometheus-rules
         - name: data
           emptyDir: {}
 ---
@@ -166,7 +131,7 @@ metadata:
   name: prometheus
 rules:
   - apiGroups: [""]
-    resources: [nodes, services, endpoints, pods]
+    resources: [nodes, nodes/metrics, services, endpoints, pods]
     verbs: [get, list, watch]
   - apiGroups: [""]
     resources: [configmaps]

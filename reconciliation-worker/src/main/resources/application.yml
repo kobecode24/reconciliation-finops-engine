@@ -66,7 +66,7 @@ spring:
   # Read-only database user for the questions to the model
   ai-datasource:
     hikari:
-      jdbc-url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}
+      jdbc-url: ${spring.datasource.url}
       username: ${AI_DB_USER:finops_ai_agent}
       password: ${AI_DB_PASSWORD:finops_ai_secret}
       read-only: true
