@@ -1,58 +1,24 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useStore } from '@/store/useStore'
-import { ROLES, type Role } from '@/lib/constants'
+import { AUDITORS, ROLES, type Role } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import {
-    LayoutDashboard,
-    Upload,
-    FileSearch,
-    AlertTriangle,
-    ScrollText,
-    ShieldCheck,
-    History,
-    ChevronLeft,
-    ChevronRight,
-    Landmark,
+    ChevronLeft, ChevronRight, Files, History, Inbox, Landmark, LayoutDashboard, Scale, ScrollText, ShieldCheck,
+    SlidersHorizontal, type LucideIcon,
 } from 'lucide-react'
 
-const navItems = [
-    {
-        label: 'Dashboard',
-        href: '/',
-        icon: LayoutDashboard,
-        roles: Object.values(ROLES),
-    },
-    {
-        label: 'Upload Batch',
-        href: '/upload',
-        icon: Upload,
-        roles: [ROLES.ANALYST, ROLES.MAKER, ROLES.ADMIN],
-    },
-    {
-        label: 'Reconciliation',
-        href: '/reconciliation',
-        icon: FileSearch,
-        roles: Object.values(ROLES),
-    },
-    {
-        label: 'AI Review',
-        href: '/review',
-        icon: ShieldCheck,
-        roles: [ROLES.CHECKER, ROLES.ADMIN], // same roles the worker accepts,
-    },
-    {
-        label: 'History',
-        href: '/history',
-        icon: History,
-        roles: [ROLES.ADMIN, ROLES.AUDITOR],
-    },
-    {
-        label: 'Audit Log',
-        href: '/audit',
-        icon: ScrollText,
-        roles: [ROLES.ADMIN, ROLES.AUDITOR],
-    },
+const everyone = Object.values(ROLES)
+
+const navItems: { label: string; href: string; icon: LucideIcon; roles: Role[] }[] = [
+    { label: 'Dashboard', href: '/', icon: LayoutDashboard, roles: everyone },
+    { label: 'Reconciliations', href: '/runs', icon: Scale, roles: everyone },
+    { label: 'Review', href: '/review', icon: ShieldCheck, roles: everyone },
+    { label: 'Open items', href: '/breaks', icon: Inbox, roles: everyone },
+    { label: 'Files', href: '/files', icon: Files, roles: everyone },
+    { label: 'Matching rules', href: '/rules', icon: SlidersHorizontal, roles: everyone },
+    { label: 'History', href: '/history', icon: History, roles: AUDITORS },
+    { label: 'Audit log', href: '/audit', icon: ScrollText, roles: AUDITORS },
 ]
 
 export function Sidebar() {
@@ -122,6 +88,7 @@ export function Sidebar() {
             <div className="border-t border-sidebar-border p-2">
                 <button
                     onClick={toggleSidebar}
+                    aria-label={sidebarOpen ? 'Collapse menu' : 'Expand menu'}
                     className="flex w-full items-center justify-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                     {sidebarOpen ? (

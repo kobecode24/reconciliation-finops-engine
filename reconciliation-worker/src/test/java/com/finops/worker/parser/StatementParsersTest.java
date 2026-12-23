@@ -15,8 +15,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,8 +120,13 @@ class StatementParsersTest {
         }
 
         @Test
-        void otherFilesAreRefused() {
-            assertThatThrownBy(() -> parse(parser, "PK not a zip")).isInstanceOf(Exception.class);
+        void incompleteFileIsRefusedWithAMessage() throws IOException {
+            byte[] file = Files.readAllBytes(
+                    Path.of("src/test/resources/synthetic/XLSX/synthetic-bank-42.xlsx"));
+            for (byte[] content : List.of(Arrays.copyOf(file, file.length / 2), "PK no zip".getBytes())) {
+                assertThatThrownBy(() -> parse(parser, content))
+                        .isInstanceOf(StatementFormatException.class).hasMessageContaining("Excel");
+            }
         }
     }
 

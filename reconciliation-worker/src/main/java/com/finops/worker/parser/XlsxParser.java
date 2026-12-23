@@ -8,7 +8,10 @@ import org.dhatim.fastexcel.reader.Row;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Iterator;
 import java.util.stream.Stream;
 
@@ -23,7 +26,9 @@ public class XlsxParser implements StatementParser {
 
     @Override
     public void parse(BufferedInputStream input, StatementSink sink) throws IOException {
-        try (ReadableWorkbook workbook = new ReadableWorkbook(input);
+        // Once the file is in memory, every further I/O error means that the file is damaged
+        InputStream content = new ByteArrayInputStream(input.readAllBytes());
+        try (ReadableWorkbook workbook = new ReadableWorkbook(content);
              Stream<Row> stream = workbook.getFirstSheet().openStream()) {
             Iterator<Row> rows = stream.iterator();
             if (!rows.hasNext()) {
@@ -47,8 +52,8 @@ public class XlsxParser implements StatementParser {
                     sink.row(table.read(row.getRowNum(), values));
                 }
             }
-        } catch (ExcelReaderException e) {
-            throw new StatementFormatException("Not a valid Excel file: " + e.getMessage());
+        } catch (ExcelReaderException | IOException | UncheckedIOException e) {
+            throw new StatementFormatException("Not a valid Excel file. It may be incomplete");
         }
     }
 

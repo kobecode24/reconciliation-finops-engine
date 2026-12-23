@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useStore, type Notification } from '@/store/useStore'
 import { Bell, X, CheckCheck, Trash2, AlertTriangle, CheckCircle2, Info, AlertCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 /**
@@ -45,6 +46,7 @@ export function NotificationBell() {
             {/* Bell Button */}
             <button
                 id="notification-bell"
+                aria-label="Notifications"
                 onClick={handleToggle}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent"
             >
@@ -107,7 +109,9 @@ export function NotificationBell() {
                         ) : (
                             <div className="divide-y divide-border">
                                 {notifications.map((notif) => (
-                                    <NotificationItem key={notif.id} notification={notif} />
+                                    <Link key={notif.id} to={notif.path ?? '/'} onClick={() => setIsOpen(false)} className="block">
+                                        <NotificationItem notification={notif} />
+                                    </Link>
                                 ))}
                             </div>
                         )}

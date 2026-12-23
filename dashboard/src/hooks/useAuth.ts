@@ -1,8 +1,9 @@
 import { useAuth as useOidcAuth } from 'react-oidc-context'
 import { useMemo } from 'react'
-import { OIDC_CLIENT_ID, ROLES, type Role } from '@/lib/constants'
+import { OIDC_CLIENT_ID, type Role } from '@/lib/constants'
 
 interface RoleClaims {
+    organization?: string[]
     realm_access?: { roles?: string[] }
     resource_access?: Record<string, { roles?: string[] }>
 }
@@ -49,11 +50,12 @@ export function useAuth() {
         ]))]
     }, [auth.user])
 
+    /** The organization, as the backend reads it from the same claim */
+    const organizations = accessTokenClaims(auth.user?.access_token).organization ?? []
+    const tenant = organizations.length === 1 ? organizations[0] : undefined
+
     const hasRole = (role: Role): boolean => roles.includes(role)
 
-    const isAnalyst = hasRole(ROLES.ANALYST)
-    const isAdmin = hasRole(ROLES.ADMIN)
-    const isAuditor = hasRole(ROLES.AUDITOR)
 
     const displayName =
         auth.user?.profile?.preferred_username ??
@@ -65,9 +67,7 @@ export function useAuth() {
         ...auth,
         roles,
         hasRole,
-        isAnalyst,
-        isAdmin,
-        isAuditor,
+        tenant,
         displayName: displayName as string,
         accessToken: auth.user?.access_token,
     }

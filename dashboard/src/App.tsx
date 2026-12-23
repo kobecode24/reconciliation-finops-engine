@@ -4,20 +4,26 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { oidcConfig } from '@/lib/oidc-config'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
-import { BatchUploadPage } from '@/pages/BatchUploadPage'
-import { ReconciliationPage } from '@/pages/ReconciliationPage'
-import { BatchDetailPage } from '@/pages/BatchDetailPage'
-import { AuditLogPage } from '@/pages/AuditLogPage'
+import { RunsPage } from '@/pages/RunsPage'
+import { NewRunPage } from '@/pages/NewRunPage'
+import { RunPage } from '@/pages/RunPage'
 import { ReviewPage } from '@/pages/ReviewPage'
-import { TransactionHistoryPage } from '@/pages/TransactionHistoryPage'
+import { BreaksPage } from '@/pages/BreaksPage'
+import { FilesPage } from '@/pages/FilesPage'
+import { BatchPage } from '@/pages/BatchPage'
+import { RulesPage } from '@/pages/RulesPage'
+import { HistoryPage } from '@/pages/HistoryPage'
+import { AuditPage } from '@/pages/AuditPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { isAxiosError } from 'axios'
 import { Loader2 } from 'lucide-react'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: 3,
+      // Errors of the user (4xx) do not go away by asking again
+      retry: (count, error) => count < 2 && !(isAxiosError(error) && (error.response?.status ?? 500) < 500),
       refetchOnWindowFocus: true,
     },
   },
@@ -88,12 +94,16 @@ function AuthenticatedApp() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
-        <Route path="upload" element={<BatchUploadPage />} />
-        <Route path="reconciliation" element={<ReconciliationPage />} />
-        <Route path="batch/:batchId" element={<BatchDetailPage />} />
+        <Route path="runs" element={<RunsPage />} />
+        <Route path="runs/new" element={<NewRunPage />} />
+        <Route path="runs/:runId" element={<RunPage />} />
         <Route path="review" element={<ReviewPage />} />
-        <Route path="history" element={<TransactionHistoryPage />} />
-        <Route path="audit" element={<AuditLogPage />} />
+        <Route path="breaks" element={<BreaksPage />} />
+        <Route path="files" element={<FilesPage />} />
+        <Route path="batch/:batchId" element={<BatchPage />} />
+        <Route path="rules" element={<RulesPage />} />
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="audit" element={<AuditPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

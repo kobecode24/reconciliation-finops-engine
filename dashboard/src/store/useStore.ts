@@ -11,6 +11,8 @@ export interface Notification {
     severity: 'info' | 'success' | 'warning' | 'error'
     timestamp: string
     read: boolean
+    /** Page that shows the subject */
+    path?: string
 }
 
 interface AppState {
