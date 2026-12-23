@@ -1,7 +1,7 @@
 package com.finops.worker.integration;
 
 import com.finops.common.tenant.TenantContext;
-import com.finops.worker.service.AIExceptionAnalyzer;
+import com.finops.worker.ai.MatchAssistant;
 import com.finops.worker.storage.ObjectStorage;
 import io.temporal.client.WorkflowClient;
 import io.temporal.testing.TestEnvironmentOptions;
@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "management.tracing.export.enabled=false",
         "outbox.relay.interval=50",
-        "spring.ai-datasource.hikari.username=finops_app", "spring.ai-datasource.hikari.password=app",
+        "spring.ai-datasource.hikari.username=finops_ai_agent", "spring.ai-datasource.hikari.password=ai",
         "fx.url=http://localhost:1"}) // tests must not depend on a website
 @AutoConfigureMockMvc
 abstract class IntegrationTest {
@@ -117,7 +117,7 @@ abstract class IntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectStorage storage;
     /** Answers "no suggestion" unless a test says otherwise. */
-    @MockitoBean AIExceptionAnalyzer analyzer;
+    @MockitoBean MatchAssistant assistant;
 
     String tenant;
 

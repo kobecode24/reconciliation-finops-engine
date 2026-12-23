@@ -59,13 +59,8 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${AI_MODEL:qwen3:4b}
-        temperature: 0.7
-        top-p: 0.8
-        num-ctx: 8192
-        num-predict: 1024
-        think: false
 
-  # Read-only database user for the tools of the model
+  # Read-only database user for the questions to the model
   ai-datasource:
     hikari:
       jdbc-url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}
@@ -104,11 +99,9 @@ reconciliation:
     enabled: ${AI_ENABLED:true}
     max-items-per-run: ${AI_MAX_ANALYZE:100}
     min-materiality-amount: ${AI_MIN_AMOUNT:50.00}
+    samples: ${AI_SAMPLES:3}                         # how often a suggestion has to be confirmed by the model
   sod:
     enabled: ${SOD_ENABLED:true}                     # false only for local tests with one user
-  entropy:
-    num-probes: ${ENTROPY_PROBES:5}
-    auto-approve-threshold: ${ENTROPY_THRESHOLD:0.3}
 
 # Example of a directory (SFTP_DIRECTORIES_0_PATH, ..._TENANT, ..._ACCOUNT_ID, ..._SIDE):
 #   directories:

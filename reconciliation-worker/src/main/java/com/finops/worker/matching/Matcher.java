@@ -176,7 +176,8 @@ public final class Matcher {
                     if (days > rules.dateWindowDays() || namesContradict(bank, erp)) {
                         return null;
                     }
-                    return new Score(similar(bank, erp) ? 0 : 1, days);
+                    // Without a name, the nearest of several equal amounts would only be a guess
+                    return similar(bank, erp) ? new Score(0, days) : new Score(1, 0);
                 });
     }
 

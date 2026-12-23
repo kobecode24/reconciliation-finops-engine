@@ -87,6 +87,14 @@ class MatcherTest {
     // ── What must not be matched ──────────────────────────────────────
 
     @Test
+    void withoutANameTheNearestDateIsNoReason() {
+        MatchResult result = match(bank("b", "100", 0, null, "BA 125"), erp("e1", "100", 1, null, "British Airways"),
+                erp("e2", "100", 3, null, "Other"));
+        assertThat(result.groups()).isEmpty();
+        assertThat(result.open()).containsEntry(id("b"), BreakReason.AMBIGUOUS);
+    }
+
+    @Test
     void twoEquallyGoodCandidatesGoToAPerson() {
         MatchResult result = match(bank("b", "100", 0, null, null), erp("e1", "100", 0, null, "Acme"),
                 erp("e2", "100", 0, null, "Globex"));

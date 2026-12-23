@@ -3,7 +3,7 @@
 #
 #   finops_app       the services. Owns no table, so row-level security applies to it. The
 #                    migrations, which run as the owner, grant what it needs table by table.
-#   finops_ai_agent  the tools of the language model. Can only read, also only the current tenant.
+#   finops_ai_agent  the part that asks the language model. Can only read, also only the current tenant.
 set -euo pipefail
 
 psql --set=ON_ERROR_STOP=1 --set=app="$APP_DB_PASSWORD" --set=ai="$AI_DB_PASSWORD" <<'SQL'
@@ -19,6 +19,8 @@ GRANT USAGE ON SCHEMA public TO finops_app, finops_ai_agent;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM finops_ai_agent;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM finops_ai_agent;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON SEQUENCES FROM finops_ai_agent;
-SELECT 'GRANT SELECT ON transactions TO finops_ai_agent' WHERE to_regclass('transactions') IS NOT NULL \gexec
+SELECT format('GRANT SELECT ON %I TO finops_ai_agent', name)
+FROM unnest(ARRAY['transactions', 'match_groups', 'match_group_members']) AS name
+WHERE to_regclass(name) IS NOT NULL \gexec
 SQL
 echo "Database roles are ready"
