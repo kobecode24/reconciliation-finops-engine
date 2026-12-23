@@ -3,95 +3,85 @@ package com.finops.audit.service;
 import com.finops.audit.domain.entity.AuditLog;
 import com.finops.audit.domain.enums.AuditAction;
 import com.finops.audit.domain.repository.AuditLogRepository;
+import com.finops.common.tenant.TenantContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
-/**
- * Audit business logic — creates immutable audit records from Kafka events.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuditService {
 
-    private final AuditLogRepository auditLogRepository;
+    private final AuditLogRepository repository;
+    private final EntityManager entityManager;
+    private final JdbcClient jdbc;
 
     /**
-     * Creates an immutable audit log entry from a Kafka event payload.
+     * Stores an entry for the current tenant.
+     *
+     * @return false if the event was already stored
      */
     @Transactional
-    @SuppressWarnings("unchecked")
-    public AuditLog createAuditEntry(Map<String, Object> eventPayload) {
-        AuditLog entry = AuditLog.builder()
-                .eventType(getString(eventPayload, "eventType", "UNKNOWN"))
-                .entityType(getString(eventPayload, "entityType", "UNKNOWN"))
-                .entityId(getUUID(eventPayload, "entityId"))
-                .action(getAction(eventPayload, "action"))
-                .actor(getString(eventPayload, "actor", "system"))
-                .previousState((Map<String, Object>) eventPayload.get("previousState"))
-                .newState((Map<String, Object>) eventPayload.get("newState"))
-                .metadata((Map<String, Object>) eventPayload.get("metadata"))
-                .ipAddress(getString(eventPayload, "ipAddress", null))
-                .traceId(getString(eventPayload, "traceId", null))
-                .spanId(getString(eventPayload, "spanId", null))
-                .build();
-
-        AuditLog saved = auditLogRepository.save(entry);
-        log.info("Audit entry created: id={}, type={}, entity={}/{}",
-                saved.getId(), saved.getEventType(), saved.getEntityType(), saved.getEntityId());
-        return saved;
-    }
-
-    /**
-     * Query audit trail by entity.
-     */
-    @Transactional(readOnly = true)
-    public Page<AuditLog> findByEntity(String entityType, UUID entityId, Pageable pageable) {
-        return auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(
-                entityType, entityId, pageable);
-    }
-
-    /**
-     * Query audit trail by actor.
-     */
-    @Transactional(readOnly = true)
-    public Page<AuditLog> findByActor(String actor, Pageable pageable) {
-        return auditLogRepository.findByActorOrderByCreatedAtDesc(actor, pageable);
-    }
-
-    /**
-     * Paginated listing of all audit entries (for dashboard overview).
-     */
-    @Transactional(readOnly = true)
-    public Page<AuditLog> findAll(Pageable pageable) {
-        return auditLogRepository.findAll(pageable);
-    }
-
-    private String getString(Map<String, Object> map, String key, String defaultValue) {
-        Object value = map.get(key);
-        return value != null ? value.toString() : defaultValue;
-    }
-
-    private UUID getUUID(Map<String, Object> map, String key) {
-        Object value = map.get(key);
-        if (value == null) return UUID.randomUUID();
-        return value instanceof UUID ? (UUID) value : UUID.fromString(value.toString());
-    }
-
-    private AuditAction getAction(Map<String, Object> map, String key) {
-        Object value = map.get(key);
-        if (value == null) return AuditAction.CREATE;
-        try {
-            return AuditAction.valueOf(value.toString());
-        } catch (IllegalArgumentException e) {
-            return AuditAction.CREATE;
+    public boolean append(AuditLog entry) {
+        int isNew = jdbc.sql("INSERT INTO audit_event_ids (event_id) VALUES (:id) ON CONFLICT DO NOTHING")
+                .param("id", entry.getEventId())
+                .update();
+        if (isNew == 0) {
+            log.debug("Audit event {} is already stored", entry.getEventId());
+            return false;
         }
+        entityManager.persist(entry);
+        return true;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AuditLog> search(Filter filter, Pageable pageable) {
+        return repository.findAll((root, query, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            if (filter.action() != null) where.add(cb.equal(root.get("action"), filter.action()));
+            if (filter.entityType() != null) where.add(cb.equal(root.get("entityType"), filter.entityType()));
+            if (filter.entityId() != null) where.add(cb.equal(root.get("entityId"), filter.entityId()));
+            if (filter.actor() != null) where.add(cb.equal(root.get("actor"), filter.actor()));
+            if (filter.from() != null) {
+                where.add(cb.greaterThanOrEqualTo(root.get("createdAt"),
+                        filter.from().atStartOfDay(ZoneOffset.UTC).toInstant()));
+            }
+            if (filter.to() != null) {
+                where.add(cb.lessThan(root.get("createdAt"),
+                        filter.to().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()));
+            }
+            return cb.and(where);
+        }, pageable);
+    }
+
+    /** Recalculates the hash chain of the current tenant. */
+    @Transactional(readOnly = true)
+    public ChainCheck verifyChain() {
+        return jdbc.sql("SELECT row_count, broken_at FROM audit_verify_chain(:tenant)")
+                .param("tenant", TenantContext.require())
+                .query((rs, n) -> new ChainCheck(rs.getLong("row_count"), rs.getObject("broken_at", Long.class)))
+                .single();
+    }
+
+    /** All fields are optional; both dates are inclusive and in UTC. */
+    public record Filter(AuditAction action, String entityType, UUID entityId, String actor,
+                         LocalDate from, LocalDate to) {
+    }
+
+    /** @param brokenAt first position that was changed or is missing, null if the chain is intact */
+    public record ChainCheck(long rows, Long brokenAt) {
     }
 }

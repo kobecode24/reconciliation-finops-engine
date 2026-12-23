@@ -49,10 +49,10 @@ public class AIExceptionAnalyzer {
     @Value("${spring.ai.ollama.chat.model:qwen3:4b}")
     private String modelName;
 
-    @Value("${spring.ai.ollama.chat.options.temperature:0.7}")
+    @Value("${spring.ai.ollama.chat.temperature:0.7}")
     private double temperature;
 
-    @Value("${spring.ai.ollama.chat.options.top-p:0.8}")
+    @Value("${spring.ai.ollama.chat.top-p:0.8}")
     private double topP;
 
     public AIExceptionAnalyzer(ChatModel chatModel) {

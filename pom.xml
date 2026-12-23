@@ -10,7 +10,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.11</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -30,6 +30,7 @@
     <!--  Modules (Multi-Module Reactor)                    -->
     <!-- ═══════════════════════════════════════════════════ -->
     <modules>
+        <module>common</module>
         <module>api-gateway</module>
         <module>reconciliation-worker</module>
         <module>audit-service</module>
@@ -45,38 +46,32 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <!-- Jackson CVE Override (CVE-2026-NumberLengthConstraintBypass) -->
-        <jackson-bom.version>2.21.1</jackson-bom.version>
-
         <!-- Spring Cloud -->
-        <spring-cloud.version>2025.0.1</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
 
         <!-- Temporal -->
-        <temporal.version>1.32.1</temporal.version>
+        <temporal.version>1.42.0</temporal.version>
 
         <!-- MinIO -->
         <minio.version>8.6.0</minio.version>
 
         <!-- AWS SDK v2 (S3AsyncClient for API Gateway) -->
-        <aws-sdk.version>2.30.18</aws-sdk.version>
+        <aws-sdk.version>2.61.6</aws-sdk.version>
 
         <!-- Apache POI (XLSX parsing) -->
         <poi.version>5.5.1</poi.version>
 
         <!-- Spring AI -->
-        <spring-ai.version>1.1.3</spring-ai.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
 
         <!-- Resilience4j -->
-        <resilience4j.version>2.3.0</resilience4j.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
 
         <!-- Observability -->
         <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
         <!-- Micrometer Tracing & OpenTelemetry: managed by Spring Boot BOM -->
 
         <!-- Database (Liquibase version managed by Spring Boot BOM) -->
-
-        <!-- Testing -->
-        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <!-- ═══════════════════════════════════════════════════ -->
@@ -93,13 +88,10 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- Testcontainers BOM -->
             <dependency>
-                <groupId>org.testcontainers</groupId>
-                <artifactId>testcontainers-bom</artifactId>
-                <version>${testcontainers.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
+                <groupId>com.finops</groupId>
+                <artifactId>finops-common</artifactId>
+                <version>${project.version}</version>
             </dependency>
 
             <!-- Spring AI BOM -->
@@ -149,7 +141,7 @@
             <!-- Resilience4j -->
             <dependency>
                 <groupId>io.github.resilience4j</groupId>
-                <artifactId>resilience4j-spring-boot3</artifactId>
+                <artifactId>resilience4j-spring-boot4</artifactId>
                 <version>${resilience4j.version}</version>
             </dependency>
 
@@ -178,16 +170,10 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- Micrometer Tracing (OpenTelemetry bridge) -->
+        <!-- OpenTelemetry: Micrometer tracing bridge + OTLP export -->
         <dependency>
-            <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-tracing-bridge-otel</artifactId>
-        </dependency>
-
-        <!-- OTel OTLP Exporter -->
-        <dependency>
-            <groupId>io.opentelemetry</groupId>
-            <artifactId>opentelemetry-exporter-otlp</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
 
         <!-- Logstash Logback Encoder (JSON structured logging) -->

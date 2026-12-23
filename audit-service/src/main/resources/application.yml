@@ -1,7 +1,3 @@
-# ═══════════════════════════════════════════════════════════════
-#  Audit Service — Configuration
-# ═══════════════════════════════════════════════════════════════
-
 server:
   port: 8083
 
@@ -9,50 +5,70 @@ spring:
   application:
     name: audit-service
 
+  # The service connects as finops_app, which may only read and append. Migrations run as the owner.
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}
-    username: ${POSTGRES_USER:finops}
-    password: ${POSTGRES_PASSWORD:finops_secret}
+    username: ${APP_DB_USER:finops_app}
+    password: ${APP_DB_PASSWORD:finops_app_secret}
     hikari:
+      pool-name: finops-audit-pool
       maximum-pool-size: 10
-      minimum-idle: 5                    # was: 3 — match half of max for warm pool
-      connection-timeout: 5000           # Fail-fast 5s (default 30s silent blocking)
-      # ── Remediation: HikariCP Hardening (matches reconciliation-worker pattern) ──
-      max-lifetime: 480000              # 8min — recycled before PG idle_in_transaction (5min)
-      leak-detection-threshold: 60000    # Log WARNING if connection held >60s
-      keepalive-time: 300000             # 5min TCP keepalive — prevents NAT/firewall kill
-      pool-name: finops-audit-pool       # Visible in Grafana HikariCP dashboard
-      validation-timeout: 3000           # 3s fast-fail on stale connections
-
+      minimum-idle: 5
+      connection-timeout: 5000
+      max-lifetime: 480000
+      keepalive-time: 300000
+      leak-detection-threshold: 60000
+  liquibase:
+    analytics-enabled: false
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    user: ${POSTGRES_USER:finops}
+    password: ${POSTGRES_PASSWORD:finops_secret}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
 
-  # ── Liquibase (Formatted SQL changelogs) ──────────────────────
-  # NOTE: Enabled for dev. Disabled in application-prod.yml
-  liquibase:
-    enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.xml
-
-  # ── Kafka Consumer ──────────────────────────────────────────
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
       group-id: audit-group
       auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: com.finops.*
-        # ── Remediation: Cooperative Rebalancing + Consumer Tuning ──
-        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
-        session.timeout.ms: 30000
-        heartbeat.interval.ms: 10000
-        max.poll.interval.ms: 300000
 
-# ── Actuator ──────────────────────────────────────────────────
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Must equal the token's 'iss', the Keycloak URL the browser uses
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/finops}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs}
+
+audit:
+  online-months: 13          # older months move to object storage, at least 12
+  storage:
+    bucket: ${AUDIT_BUCKET:finops-audit}
+    retention: 2557d         # 7 years
+  digest:
+    cron: 0 5 0 * * *
+  retention:
+    cron: 0 30 1 * * *
+  keycloak:                  # copies logins to the audit log
+    enabled: ${AUDIT_KEYCLOAK_ENABLED:true}
+    url: ${KEYCLOAK_URL:http://localhost:8180}
+    realm: finops
+    client-id: finops-audit
+    client-secret: ${KEYCLOAK_AUDIT_CLIENT_SECRET:audit-secret}
+    interval: 60s
+
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ROOT_USER:finops_minio}
+  secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
+
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false   # Prometheus collects the metrics
   endpoints:
     web:
       exposure:
@@ -64,9 +80,11 @@ management:
   tracing:
     sampling:
       probability: 1.0
-  otlp:
+  opentelemetry:
     tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 logging:
   level:

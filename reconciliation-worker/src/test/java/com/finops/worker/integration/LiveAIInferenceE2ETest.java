@@ -1,7 +1,7 @@
 package com.finops.worker.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.finops.worker.domain.dto.AISuggestion;
 import com.finops.worker.domain.entity.ReconciliationBatch;
 import com.finops.worker.domain.entity.Transaction;
@@ -26,7 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -132,7 +132,7 @@ class LiveAIInferenceE2ETest {
 
     // ── Testcontainers PostgreSQL ──────────────────────────────────────
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_test")
             .withUsername("test")
             .withPassword("test")

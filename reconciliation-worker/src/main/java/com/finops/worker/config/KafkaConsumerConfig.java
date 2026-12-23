@@ -14,7 +14,7 @@ import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
-import org.springframework.kafka.support.serializer.JsonDeserializer;
+import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.HashMap;
@@ -34,7 +34,7 @@ import java.util.Map;
  *
  * <p>Poison pill protection:
  * <ul>
- *   <li>{@link ErrorHandlingDeserializer} wraps {@link JsonDeserializer} — intercepts
+ *   <li>{@link ErrorHandlingDeserializer} wraps {@link JacksonJsonDeserializer} — intercepts
  *       deserialization failures <em>before</em> they reach the listener, preventing
  *       infinite retry loops on malformed or schema-mismatched payloads.</li>
  *   <li>{@code USE_TYPE_INFO_HEADERS=false} — the {@code __TypeId__} header
@@ -68,17 +68,17 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
 
         // ── Poison Pill Protection ────────────────────────────────
-        // ErrorHandlingDeserializer wraps JsonDeserializer as a proxy.
+        // ErrorHandlingDeserializer wraps JacksonJsonDeserializer as a proxy.
         // On deserialization failure: suppresses the exception, returns null payload,
         // and embeds the DeserializationException in the record headers.
         // The container detects the header, bypasses @KafkaListener, and routes
         // the record directly to the DefaultErrorHandler → DLT recoverer.
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
-        props.put(ErrorHandlingDeserializer.VALUE_DESERIALIZER_CLASS, JsonDeserializer.class.getName());
+        props.put(ErrorHandlingDeserializer.VALUE_DESERIALIZER_CLASS, JacksonJsonDeserializer.class.getName());
 
         // ── Type Safety (Classpath Decoupling) ───────────────────
         // ROOT CAUSE FIX: The gateway producer sends __TypeId__=com.finops.gateway.dto.ClaimCheckEvent.
-        // Without USE_TYPE_INFO_HEADERS=false, JsonDeserializer tries Class.forName() on that
+        // Without USE_TYPE_INFO_HEADERS=false, JacksonJsonDeserializer tries Class.forName() on that
         // FQCN at deserialization time. Since ClaimCheckEvent is NOT on the worker classpath,
         // this throws ClassNotFoundException inside ErrorHandlingDeserializer → instant DLT
         // routing (non-retryable) before @KafkaListener is ever invoked.
@@ -86,8 +86,8 @@ public class KafkaConsumerConfig {
         // Setting USE_TYPE_INFO_HEADERS=false makes the deserializer ignore __TypeId__ entirely.
         // VALUE_DEFAULT_TYPE=LinkedHashMap is then ALWAYS used as the deserialization target.
         // This is the canonical pattern for cross-service Kafka consumers in enterprise EDA.
-        props.put(JsonDeserializer.USE_TYPE_INFO_HEADERS, false);
-        props.put(JsonDeserializer.VALUE_DEFAULT_TYPE, "java.util.LinkedHashMap");
+        props.put(JacksonJsonDeserializer.USE_TYPE_INFO_HEADERS, false);
+        props.put(JacksonJsonDeserializer.VALUE_DEFAULT_TYPE, "java.util.LinkedHashMap");
 
         // Start from earliest unprocessed offset after restart
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");

@@ -4,8 +4,9 @@
 # ═══════════════════════════════════════════════════════════════
 
 spring:
-  codec:
-    max-in-memory-size: 256KB # Restrict non-streaming buffer (headers, JSON only)
+  http:
+    codecs:
+      max-in-memory-size: 256KB # Restrict non-streaming buffer (headers, JSON only)
 
   # ── Security ──────────────────────────────────────────────────
   # Production Keycloak issuer — override via K8s ConfigMap / env var

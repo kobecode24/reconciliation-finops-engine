@@ -1,6 +1,6 @@
 package com.finops.worker.domain.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.finops.worker.domain.entity.OutboxEvent;
 import com.finops.worker.domain.enums.OutboxStatus;
 import lombok.RequiredArgsConstructor;

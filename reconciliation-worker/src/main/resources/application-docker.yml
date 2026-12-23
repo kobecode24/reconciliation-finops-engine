@@ -7,6 +7,8 @@
 # localhost:4318 is unreachable from inside Docker containers.
 # The OTel Collector runs as a Docker service named "otel-collector".
 management:
-  otlp:
+  opentelemetry:
     tracing:
-      endpoint: http://otel-collector:4318/v1/traces
+      export:
+        otlp:
+          endpoint: http://otel-collector:4318/v1/traces

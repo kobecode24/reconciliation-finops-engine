@@ -2,7 +2,7 @@ package com.finops.worker.integration;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Singleton Container base class for ALL integration tests (Tier 3-5).
@@ -28,10 +28,10 @@ public abstract class AbstractIntegrationTest {
 
     // TRUE SINGLETON: started once when AbstractIntegrationTest.class loads
     // Ryuk container handles shutdown at JVM exit
-    protected static final PostgreSQLContainer<?> PG;
+    protected static final PostgreSQLContainer PG;
 
     static {
-        PG = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
+        PG = new PostgreSQLContainer("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_test")
             .withUsername("test")
             .withPassword("test");

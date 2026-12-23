@@ -1,59 +1,59 @@
 package com.finops.audit.controller;
 
+import com.finops.audit.archive.AuditDigestService;
 import com.finops.audit.domain.entity.AuditLog;
+import com.finops.audit.domain.enums.AuditAction;
 import com.finops.audit.service.AuditService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
-/**
- * Audit trail query API — read-only access to the immutable audit log.
- */
 @RestController
 @RequestMapping("/api/v1/audit")
 @RequiredArgsConstructor
 public class AuditQueryController {
 
     private final AuditService auditService;
+    private final AuditDigestService digestService;
 
-    /**
-     * Paginated list of all audit log entries, newest first.
-     * GET /api/v1/audit?page=0&size=20
-     */
+    /** Newest entries first. All filters are optional; the dates are inclusive and in UTC. */
     @GetMapping
-    public ResponseEntity<Page<AuditLog>> getAll(
-            @PageableDefault(size = 20, sort = "createdAt",
-                    direction = org.springframework.data.domain.Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(auditService.findAll(pageable));
+    public Page<AuditLog> search(
+            @RequestParam(required = false) AuditAction action,
+            @RequestParam(required = false) String entityType,
+            @RequestParam(required = false) UUID entityId,
+            @RequestParam(required = false) String actor,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return auditService.search(new AuditService.Filter(action, entityType, entityId, actor, from, to),
+                PageRequest.of(page, Math.min(size, 200), Sort.by(Sort.Direction.DESC, "createdAt", "chainSeq")));
     }
 
     /**
-     * Query audit trail for a specific entity.
-     * GET /api/v1/audit/entity/{entityType}/{entityId}?page=0&size=20
+     * Checks that no entry was changed or removed: recalculates the hash chain, and compares it
+     * with the last digest in object storage, which a database administrator cannot rewrite.
      */
-    @GetMapping("/entity/{entityType}/{entityId}")
-    public ResponseEntity<Page<AuditLog>> getByEntity(
-            @PathVariable String entityType,
-            @PathVariable UUID entityId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(
-                auditService.findByEntity(entityType, entityId, pageable));
+    @GetMapping("/verify")
+    public Verification verify() {
+        AuditService.ChainCheck chain = auditService.verifyChain();
+        AuditDigestService.DigestCheck digest = digestService.compareWithLastDigest();
+        return new Verification(
+                chain.brokenAt() == null && digest.status() != AuditDigestService.Status.MISMATCH,
+                chain.rows(), chain.brokenAt(), digest.status(), digest.date());
     }
 
-    /**
-     * Query audit trail for a specific actor (user).
-     * GET /api/v1/audit/actor/{actor}?page=0&size=20
-     */
-    @GetMapping("/actor/{actor}")
-    public ResponseEntity<Page<AuditLog>> getByActor(
-            @PathVariable String actor,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(
-                auditService.findByActor(actor, pageable));
+    public record Verification(boolean intact, long entries, Long brokenAt,
+                               AuditDigestService.Status digest, LocalDate digestDate) {
     }
 }

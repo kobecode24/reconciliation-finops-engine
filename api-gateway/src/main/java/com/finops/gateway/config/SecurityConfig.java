@@ -7,9 +7,11 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
+import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -42,6 +44,13 @@ import java.util.List;
 public class SecurityConfig {
 
     private final KeycloakJwtRoleConverter keycloakJwtRoleConverter;
+    private final ReactiveStringRedisTemplate redis;
+
+    @Value("${app.cors.allowed-origins}")
+    private String[] allowedOrigins;
+
+    @Value("${app.rate-limit.requests-per-minute}")
+    private long requestsPerMinute;
 
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
@@ -61,8 +70,10 @@ public class SecurityConfig {
                 .pathMatchers(HttpMethod.GET, "/api/v1/batches/**", "/api/v1/transactions/**").hasAnyRole(
                         "FINOPS_ANALYST", "FINOPS_MAKER", "FINOPS_CHECKER", "FINOPS_ADMIN", "FINOPS_AUDITOR")
                 // /api/v1/review/** and /api/v1/history/** need a login here; the worker enforces the role
+                .pathMatchers("/api/v1/audit/**").hasAnyRole("FINOPS_ADMIN", "FINOPS_AUDITOR")
                 .anyExchange().authenticated()
             )
+            .addFilterAfter(new RateLimitFilter(redis, requestsPerMinute), SecurityWebFiltersOrder.AUTHORIZATION)
             .oauth2ResourceServer(oauth2 ->
                 oauth2.jwt(jwt -> {
                     JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
@@ -76,7 +87,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedOrigins(List.of(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "X-Requested-With",

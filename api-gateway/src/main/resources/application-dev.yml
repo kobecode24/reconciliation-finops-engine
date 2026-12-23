@@ -15,8 +15,9 @@ logging:
     org.springframework.security: DEBUG
 
 # Disable OTel tracing export locally — no collector running on :4317
-# management.tracing.enabled is the correct @ConditionalOnProperty gate
+# management.tracing.export.enabled is the correct @ConditionalOnProperty gate
 # for Spring Boot Micrometer OTel auto-configuration.
 management:
   tracing:
-    enabled: false
+    export:
+      enabled: false

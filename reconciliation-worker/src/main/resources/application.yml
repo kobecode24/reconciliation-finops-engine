@@ -77,14 +77,14 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: >-
-          org.springframework.kafka.support.serializer.JsonDeserializer
+          org.springframework.kafka.support.serializer.JacksonJsonDeserializer
         spring.json.trusted.packages: "*"
         spring.json.value.default.type: java.util.LinkedHashMap
         spring.json.type.mapping: >-
           com.finops.gateway.dto.ClaimCheckEvent:java.util.LinkedHashMap
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
       # ── Change 32: Kafka Producer Durability ──────────────────────
       acks: all                        # Wait for ALL in-sync replicas to ACK
       retries: 3                       # Retry transient failures (broker leader election)
@@ -106,12 +106,11 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
       chat:
         model: ${AI_MODEL:qwen3:4b}
-        options:
-          temperature: 0.7           # Correction #14: official Qwen3 non-thinking training dist
-          top-p: 0.8                 # Correction #14: official Qwen3 non-thinking top_p
-          num-ctx: 8192              # 8K context — prevents KV cache overflow on 6GB VRAM
-          num-predict: 1024          # Max output tokens per response
-          think: false               # Correction #13: API-level hard switch (NOT prompt /no_think)
+        temperature: 0.7           # Correction #14: official Qwen3 non-thinking training dist
+        top-p: 0.8                 # Correction #14: official Qwen3 non-thinking top_p
+        num-ctx: 8192              # 8K context — prevents KV cache overflow on 6GB VRAM
+        num-predict: 1024          # Max output tokens per response
+        think: false               # Correction #13: API-level hard switch (NOT prompt /no_think)
 
   # ── AI Read-Only DataSource (Correction #16: separate HikariCP pool) ──
   ai-datasource:
@@ -211,6 +210,10 @@ resilience4j:
 
 # ── Actuator ──────────────────────────────────────────────────
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false   # Prometheus collects the metrics
   endpoints:
     web:
       exposure:
@@ -223,9 +226,11 @@ management:
   tracing:
     sampling:
       probability: 1.0
-  otlp:
+  opentelemetry:
     tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 # ── Feature Flags ──────────────────────────────────────────────
 reconciliation:

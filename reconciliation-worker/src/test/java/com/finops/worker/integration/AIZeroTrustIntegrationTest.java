@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -62,7 +62,7 @@ class AIZeroTrustIntegrationTest {
      * and ALTER DEFAULT PRIVILEGES for future tables.
      */
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("pgvector/pgvector:pg17-trixie")
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("pgvector/pgvector:pg17-trixie")
             .withDatabaseName("finops_test")
             .withUsername("test")
             .withPassword("test")

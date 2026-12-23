@@ -1,6 +1,6 @@
 package com.finops.gateway.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.finops.gateway.dto.ClaimCheckEvent;
 
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -41,13 +41,13 @@ public class KafkaProducerConfig {
      *
      * <p>Uses Spring Boot's ObjectMapper (JavaTimeModule registered, ISO-8601 for Instant).
      * {@code setAddTypeInfo(true)} is called explicitly because the deprecated
-     * {@code JsonSerializer(ObjectMapper)} constructor does not guarantee type header
+     * {@code JacksonJsonSerializer(ObjectMapper)} constructor does not guarantee type header
      * emission without this explicit call in Spring Kafka 3.x.
      *
      * @param objectMapper Spring Boot's auto-configured ObjectMapper
      */
     @Bean
-    public ProducerFactory<String, ClaimCheckEvent> producerFactory(ObjectMapper objectMapper) {
+    public ProducerFactory<String, ClaimCheckEvent> producerFactory(JsonMapper jsonMapper) {
         Map<String, Object> props = new HashMap<>();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -74,11 +74,11 @@ public class KafkaProducerConfig {
         props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 30000);
 
         // ── Value Serializer ─────────────────────────────────────
-        // Spring's ObjectMapper (JavaTimeModule): Instant → ISO-8601, UUID → String
+        // Spring's JsonMapper: Instant → ISO-8601, UUID → String
         // setAddTypeInfo(true): explicitly emits __TypeId__ = com.finops.gateway.dto.ClaimCheckEvent
         // Consumer TYPE_MAPPINGS then maps that header to java.util.LinkedHashMap,
         // decoupling the worker from the gateway's DTO classpath.
-        JsonSerializer<ClaimCheckEvent> valueSerializer = new JsonSerializer<>(objectMapper);
+        JacksonJsonSerializer<ClaimCheckEvent> valueSerializer = new JacksonJsonSerializer<>(jsonMapper);
         valueSerializer.setAddTypeInfo(true);
 
         return new DefaultKafkaProducerFactory<>(

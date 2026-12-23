@@ -1,8 +1,8 @@
 package com.finops.worker.service;
 
 import com.finops.worker.domain.entity.Transaction;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -216,7 +216,7 @@ public class TransactionBatchWriter {
         }
         try {
             return objectMapper.writeValueAsString(tx.getRawData());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("Failed to serialize rawData for tx={}, using empty JSON", tx.getTransactionRef());
             return "{}";
         }

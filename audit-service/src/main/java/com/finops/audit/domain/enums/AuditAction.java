@@ -1,8 +1,6 @@
 package com.finops.audit.domain.enums;
 
-/**
- * Audit log action types — tracks all operations for compliance.
- */
+/** What was done. The event type says it in more detail. */
 public enum AuditAction {
     CREATE,
     UPDATE,
@@ -12,5 +10,8 @@ public enum AuditAction {
     MANUAL_OVERRIDE,
     STATUS_CHANGE,
     FILE_UPLOAD,
-    FILE_DOWNLOAD
+    FILE_DOWNLOAD,
+    LOGIN,
+    LOGIN_FAILED,
+    LOGOUT
 }
