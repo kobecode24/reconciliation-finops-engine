@@ -111,7 +111,6 @@ fx:
 
 reconciliation:
   break-due-days: 7
-  max-items-in-memory: ${MAX_ITEMS_IN_MEMORY:1000000}   # of all runs at the same time; a million needs a heap of 768 MB
   worker:
     enabled: ${RECONCILIATION_WORKER_ENABLED:true}   # false: only the API, no background work
   ai:

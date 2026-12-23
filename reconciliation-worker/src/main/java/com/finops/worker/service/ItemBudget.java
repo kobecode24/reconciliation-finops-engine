@@ -1,6 +1,6 @@
 package com.finops.worker.service;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -16,16 +16,34 @@ import java.util.function.Supplier;
 @Component
 public class ItemBudget {
 
+    /** Measured with a million transactions: 600 MB are in use while they are being matched. */
+    private static final int BYTES_PER_ITEM = 630;
+
+    /** What fits if a run has the memory for itself. */
+    private final int most;
+    /** What several runs may use together. The rest is for everything else the worker does. */
     private final int limit;
     private final Semaphore free;
 
-    ItemBudget(@Value("${reconciliation.max-items-in-memory}") int limit) {
-        this.limit = limit;
+    @Autowired
+    ItemBudget() {
+        this(Runtime.getRuntime().maxMemory());
+    }
+
+    ItemBudget(long heap) {
+        this.most = (int) Math.min(Integer.MAX_VALUE, heap / BYTES_PER_ITEM);
+        this.limit = most / 2;
         this.free = new Semaphore(limit, true); // in order, or a large run would wait for ever
     }
 
-    /** @throws BusyException if there is no room within the given time */
+    /**
+     * @throws BusyException     if there is no room within the given time
+     * @throws TooLargeException if there will never be
+     */
     public <T> T with(long items, Duration patience, Supplier<T> work) {
+        if (items > most) {
+            throw new TooLargeException(items, most);
+        }
         int share = (int) Math.min(limit, Math.max(1, items));
         try {
             if (!free.tryAcquire(share, patience.toMillis(), TimeUnit.MILLISECONDS)) {

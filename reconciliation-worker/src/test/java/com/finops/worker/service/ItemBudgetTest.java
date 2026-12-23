@@ -15,7 +15,8 @@ class ItemBudgetTest {
 
     private static final Duration LONG = Duration.ofSeconds(10);
 
-    private final ItemBudget budget = new ItemBudget(100);
+    /** Room for 200 items, 100 of them for several runs at the same time. */
+    private final ItemBudget budget = new ItemBudget(200 * 630);
 
     @Test
     @DisplayName("all work together stays below the limit, and nothing is left out")
@@ -36,11 +37,18 @@ class ItemBudgetTest {
     @Test
     @DisplayName("a run above the limit still runs, alone")
     void largerThanTheLimit() {
-        assertThat(budget.<String>with(5_000, LONG, () -> {
+        assertThat(budget.<String>with(180, LONG, () -> {
             assertThatThrownBy(() -> budget.with(1, Duration.ofMillis(20), () -> "too early")).isInstanceOf(BusyException.class);
             return "done";
         })).isEqualTo("done");
         assertThat(budget.<String>with(100, Duration.ZERO, () -> "free again")).isEqualTo("free again");
+    }
+
+    @Test
+    @DisplayName("a run that can never fit is refused at once, instead of stopping the worker for everybody")
+    void tooLarge() {
+        assertThatThrownBy(() -> budget.with(5_000, LONG, () -> "no")).isInstanceOf(TooLargeException.class)
+                .hasMessageContaining("5,000 open transactions").hasMessageContaining("memory for 200");
     }
 
     @Test

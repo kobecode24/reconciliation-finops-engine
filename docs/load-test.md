@@ -55,19 +55,29 @@ upload to the finished reconciliation. 1% of the rows have no counterpart. Every
 | Transactions | Import | Matching | Together | Per second |
 |---|---|---|---|---|
 | 100,000, before the changes below | 26 s | 53 s | 79 s | 1,270 |
-| 100,000 | 8 s | 19 s | 28 s | 3,629 |
-| 200,000 | 9 s | 32 s | 41 s | 4,936 |
-| 500,000 | 18 s | 87 s | 105 s | 4,744 |
-| **1,000,000** | 39 s | 218 s | **4 min 17 s** | **3,889** |
+| 100,000 | 6 s | 16 s | 22 s | 4,569 |
+| 200,000 | 12 s | 29 s | 42 s | 4,817 |
+| 500,000 | 19 s | 64 s | 83 s | **5,998** |
+| **1,000,000** | 40 s | 161 s | **3 min 21 s** | **4,969** |
 
-The worker had 768 MB of heap in all runs. The matching itself is fast; the time goes into writing the results: a matched
-pair means three new rows and two changed ones. What made it faster:
+**The goal of 10,000 per second is missed.** The worker had a heap of 768 MB in all runs. The matching itself is fast; the time
+goes into writing the results: a matched pair means three new rows and two changed ones. What made it faster:
 
 - The option that sends many rows in one statement was part of the database URL, and every environment replaces that URL.
   It is a setting of its own now.
 - Six indexes that no query used are gone (migration 023). Every changed transaction had to update all of them.
-- Changes go to the database as arrays, 10,000 rows per statement.
+- Changes go to the database as arrays, 5,000 matches per statement.
 - New ids begin with the time (UUID version 7), so new rows go to the end of an index and not to random places in it.
+
+### Memory
+
+The first run with a million rows succeeded, the second one ran out of memory: all matches went to the database as one package.
+Now they are saved in portions. While a million transactions are being matched, 600 of the 768 MB are in use, so:
+
+- All runs of a worker together may only use half of its heap; the others wait.
+- A larger run gets the memory for itself.
+- A run that can never fit is refused with the number that would fit, instead of stopping the worker for everybody. With 768 MB that
+  is about 1.2 million open transactions.
 
 ## Repeat it
 

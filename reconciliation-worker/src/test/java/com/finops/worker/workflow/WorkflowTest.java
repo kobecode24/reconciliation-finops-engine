@@ -105,6 +105,14 @@ class WorkflowTest {
     }
 
     @Test
+    void runThatIsTooLargeFailsAtOnceWithTheReason() {
+        doThrow(Failures.userError("There are 5,000 open transactions")).when(runs).match(any());
+        assertThatThrownBy(() -> workflow(RunWorkflow.class).reconcile(ITEM)).isInstanceOf(WorkflowFailedException.class);
+        verify(runs, times(1)).match(any());
+        verify(runs).markFailed(ITEM, "There are 5,000 open transactions");
+    }
+
+    @Test
     void runGoesOnWithoutTheModel() {
         doThrow(new IllegalStateException("model is down")).when(runs).suggest(any());
         workflow(RunWorkflow.class).reconcile(ITEM);

@@ -102,7 +102,6 @@ configMapGenerator:
       - API_DOCS_ENABLED=true
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318/v1/traces
       - AI_ENABLED=false
-      - MAX_ITEMS_IN_MEMORY=500000   # fits the smaller memory limit above
 
 images:
   - name: finops/api-gateway

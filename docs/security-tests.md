@@ -26,7 +26,7 @@ With that it found, and a test now covers:
 | Found | Fix |
 |---|---|
 | CSV export of a large file filled the memory, and a few at the same time stopped the worker for everybody | Exports go out row by row. Three at a time, more get "try again in a minute" |
-| Many large reconciliations or rule previews at the same time could do the same | They share a limit of a million transactions per worker, the others wait |
+| Many large reconciliations or rule previews at the same time could do the same | Together they may use half of the memory, the others wait. A run that can never fit is refused |
 | A zero byte in a text was an internal error | 400 |
 | An empty status filter was an internal error | No filter |
 | Two accounts with the same name at the same moment: one got an internal error (found by the load test) | 409 |

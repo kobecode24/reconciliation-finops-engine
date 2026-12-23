@@ -4,6 +4,7 @@ import com.finops.common.tenant.TenantContext;
 import com.finops.worker.service.MatchingService;
 import com.finops.worker.service.RunService;
 import com.finops.worker.service.SuggestionService;
+import com.finops.worker.service.TooLargeException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -19,7 +20,11 @@ public class RunActivitiesImpl implements RunActivities {
 
     @Override
     public void match(WorkItem run) {
-        Heartbeat.during(() -> TenantContext.run(run.tenantId(), () -> matching.match(run.id())));
+        try {
+            Heartbeat.during(() -> TenantContext.run(run.tenantId(), () -> matching.match(run.id())));
+        } catch (TooLargeException e) {
+            throw Failures.userError(e.getMessage());
+        }
     }
 
     @Override

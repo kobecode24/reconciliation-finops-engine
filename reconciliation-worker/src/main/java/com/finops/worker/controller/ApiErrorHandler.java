@@ -3,6 +3,7 @@ package com.finops.worker.controller;
 import com.finops.worker.service.BusyException;
 import com.finops.worker.service.ConflictException;
 import com.finops.worker.service.NotFoundException;
+import com.finops.worker.service.TooLargeException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -43,6 +44,11 @@ class ApiErrorHandler {
     @ExceptionHandler(BusyException.class)
     ProblemDetail busy(BusyException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    @ExceptionHandler(TooLargeException.class)
+    ProblemDetail tooLarge(TooLargeException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
     }
 
     /** The database is away, or all connections to it are in use. */
