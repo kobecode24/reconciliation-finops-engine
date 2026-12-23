@@ -6,9 +6,9 @@
 
 **A Compliance-Grade, Event-Driven Reference Architecture for Enterprise Finance**
 
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![Kafka](https://img.shields.io/badge/Apache_Kafka-3.7-231F20?logo=apachekafka)](https://kafka.apache.org/)
-[![Temporal](https://img.shields.io/badge/Temporal.io-1.24-000000?logo=temporal)](https://temporal.io/)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![Kafka](https://img.shields.io/badge/Apache_Kafka-4.4-231F20?logo=apachekafka)](https://kafka.apache.org/)
+[![Temporal](https://img.shields.io/badge/Temporal.io-1.29-000000?logo=temporal)](https://temporal.io/)
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-1.31-326CE5?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Terraform](https://img.shields.io/badge/Terraform-1.10-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![Keycloak](https://img.shields.io/badge/Keycloak-26-4D4D4D?logo=keycloak)](https://www.keycloak.org/)
@@ -19,6 +19,23 @@
 > Every phase must be validated and approved before writing implementation code.
 
 </div>
+
+---
+
+## ▶️ Run it
+
+```bash
+make up build services
+```
+
+```bash
+make dashboard
+```
+
+Then open <http://localhost:5173> and sign in as `maker` / `maker123`. Users, addresses, file formats and
+how it works: [Getting started](docs/getting-started.md). What is done and what comes next: [Roadmap](docs/ROADMAP.md).
+
+> The rest of this document is the original plan. Where it differs from the code, the code is right.
 
 ---
 

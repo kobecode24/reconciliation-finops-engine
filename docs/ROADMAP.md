@@ -11,14 +11,33 @@ Written 2026-12-23. It replaces the phase statuses in `README.md` and the roadma
 
 | Phase | Result you can show | Now |
 |---|---|---|
-| 0. Safe base | Secure app on supported versions, green CI | Partly |
-| 1. Real reconciliation | A bank file matched against an ERP file | Not started |
-| 2. Complete product | Tenants, rules, reports, alerts, more sources | Partly |
+| 0. Safe base | Secure app on supported versions, green CI | Done, except for a first CI run on GitHub |
+| 1. Real reconciliation | A bank file matched against an ERP file | Done |
+| 2. Complete product | Tenants, rules, reports, alerts, more sources | Done |
 | 3. Trustworthy AI | AI suggestions with measured accuracy | Partly |
 | 4. Proof | Load, chaos, contract and coverage results | Partly |
 | 5. Observability | One trace from upload to audit log, SLOs, cost | Partly |
 | 6. Platform | GitOps on Kubernetes with canary and rollback | Partly |
 | 7. Portfolio | Live demo, short README, case study | Not started |
+
+---
+
+## Where it stands
+
+Phases 0, 1 and 2 are built (✅ done, 🟡 something is open). What differs from the plan:
+
+- **0.11:** Upgraded straight to 4.2.1.
+- **0.13:** Written and checked with actionlint and zizmor. **Open:** it has not run on GitHub yet.
+- **0.14:** Written. The scans were run locally. **Open:** signing and the AWS login need GitHub and an AWS account.
+- **2.8:** Own streaming parser instead of Prowide: large files, no extra dependency.
+- **2.12:** One Swagger page in the gateway for all of them.
+- **2.14:** JSON events instead of Avro, so no schema registry is needed.
+- **2.15:** Own check for real IBANs, card numbers, emails and SSNs instead of Presidio, which needs a language model.
+
+Of the upgrades below, those for the services, Kafka, Keycloak, the Python service, npm and CI are done.
+PostgreSQL 18, a successor for MinIO, the Temporal server, EKS, Terraform and the monitoring stack are not.
+
+How to run and use it: [Getting started](getting-started.md).
 
 ---
 
@@ -64,20 +83,20 @@ Do the security fixes first. They are small, and a reviewer could find them.
 
 | # | Task | Done when | Size |
 |---|---|---|---|
-| 0.1 | Protect the audit service. It has no login at all: anyone who reaches port 8083 can read everything | Requests without a token get 401 | S |
-| 0.2 | Allow only admins and auditors on `/api/v1/audit` in the gateway | An analyst gets 403 | S |
-| 0.3 | Check WebSocket tokens. Any text after `Bearer ` is accepted today, and messages go to everyone | A fake token is refused, users only get their own messages | M |
-| 0.4 | Limit CORS to known origins. Every origin is allowed with credentials | Another origin is refused | S |
-| 0.5 | Stop exposing `/actuator` on the public load balancer | Only the API path is public | S |
-| 0.6 | Enforce the 50 MB upload limit and add rate limiting (Redis is already in the stack, unused by the Java services) | 51 MB gives 413, too many requests give 429 | M |
-| 0.7 | Recover stuck outbox events. A crash between claim and publish leaves them `IN_PROGRESS` forever | Killing the worker mid-publish loses nothing | S |
-| 0.8 | Keep pending uploads in Redis. They live in one gateway's memory, so with two replicas "confirm" can return 404 | Upload works with 2 gateways | S |
-| 0.9 | Do not swallow errors in the audit and notification consumers. Add retry and a dead-letter topic | A bad message lands in the dead-letter topic | M |
-| 0.10 | Publish `BATCH_FAILED`. The UI and notifications wait for it, but nothing sends it | A corrupt file shows a failure in the UI | S |
-| 0.11 | Upgrade to Boot 4.2 in two steps: 3.5.16, then 4.2.1. OpenRewrite does most of it | All tests pass on 4.2.1 | L |
-| 0.12 | Replace ZooKeeper and Confluent images with Kafka 4.4 KRaft | The stack starts without ZooKeeper | M |
-| 0.13 | Turn CI on. Keep GitHub Actions; delete the Jenkins and GitLab pipelines, which were never run and repeat it | Green check on every pull request | M |
-| 0.14 | Harden CI: pin actions by SHA, AWS login through OIDC, `zizmor`, Gitleaks, Renovate, SBOM and signed image attestations | The scan fails the build on critical findings | M |
+| ✅ 0.1 | Protect the audit service. It has no login at all: anyone who reaches port 8083 can read everything | Requests without a token get 401 | S |
+| ✅ 0.2 | Allow only admins and auditors on `/api/v1/audit` in the gateway | An analyst gets 403 | S |
+| ✅ 0.3 | Check WebSocket tokens. Any text after `Bearer ` is accepted today, and messages go to everyone | A fake token is refused, users only get their own messages | M |
+| ✅ 0.4 | Limit CORS to known origins. Every origin is allowed with credentials | Another origin is refused | S |
+| ✅ 0.5 | Stop exposing `/actuator` on the public load balancer | Only the API path is public | S |
+| ✅ 0.6 | Enforce the 50 MB upload limit and add rate limiting (Redis is already in the stack, unused by the Java services) | 51 MB gives 413, too many requests give 429 | M |
+| ✅ 0.7 | Recover stuck outbox events. A crash between claim and publish leaves them `IN_PROGRESS` forever | Killing the worker mid-publish loses nothing | S |
+| ✅ 0.8 | Keep pending uploads in Redis. They live in one gateway's memory, so with two replicas "confirm" can return 404 | Upload works with 2 gateways | S |
+| ✅ 0.9 | Do not swallow errors in the audit and notification consumers. Add retry and a dead-letter topic | A bad message lands in the dead-letter topic | M |
+| ✅ 0.10 | Publish `BATCH_FAILED`. The UI and notifications wait for it, but nothing sends it | A corrupt file shows a failure in the UI | S |
+| ✅ 0.11 | Upgrade to Boot 4.2 in two steps: 3.5.16, then 4.2.1. OpenRewrite does most of it | All tests pass on 4.2.1 | L |
+| ✅ 0.12 | Replace ZooKeeper and Confluent images with Kafka 4.4 KRaft | The stack starts without ZooKeeper | M |
+| 🟡 0.13 | Turn CI on. Keep GitHub Actions; delete the Jenkins and GitLab pipelines, which were never run and repeat it | Green check on every pull request | M |
+| 🟡 0.14 | Harden CI: pin actions by SHA, AWS login through OIDC, `zizmor`, Gitleaks, Renovate, SBOM and signed image attestations | The scan fails the build on critical findings | M |
 
 **Boot 4 traps for this project**
 
@@ -121,18 +140,18 @@ Account ── has many ── Statement (one uploaded file: BANK or ERP side)
 
 | # | Task | Done when | Size |
 |---|---|---|---|
-| 1.1 | Add accounts, statements, runs and breaks to the database (reuse the empty `match_groups` tables) | Migration runs on existing data | M |
-| 1.2 | "New reconciliation" screen: choose an account, a period and the files for each side | A run starts from the UI | M |
-| 1.3 | Run matching across files with passes 1 to 3 | An MT940 file matches an ERP CSV | L |
-| 1.4 | Pass 4, one to many | 3 invoices match 1 payment | M |
-| 1.5 | Pass 5, currencies | A EUR invoice matches a USD payment | M |
-| 1.6 | Name similarity with Jaro-Winkler and token matching (`commons-text`) | "STRBCKS 0099" is close to "Starbucks" | S |
-| 1.7 | Match and unmatch by hand, with a reason and four-eyes approval | Shown in the UI and the audit log | M |
-| 1.8 | Link both transactions when an AI suggestion is approved. Today only one is marked | Both show the match | S |
-| 1.9 | Break queue: reason, owner, age, comments, reminder after N days (Temporal timer) | A break can be assigned and closed | M |
-| 1.10 | Carry open items over to the next period | Last month's open payment matches this month | M |
-| 1.11 | Balance check: opening + movements = closing | A file with a missing row is rejected | S |
-| 1.12 | Handle identical rows in one file. The second one is dropped, or the whole import fails if amounts differ | Both rows are kept | S |
+| ✅ 1.1 | Add accounts, statements, runs and breaks to the database (reuse the empty `match_groups` tables) | Migration runs on existing data | M |
+| ✅ 1.2 | "New reconciliation" screen: choose an account, a period and the files for each side | A run starts from the UI | M |
+| ✅ 1.3 | Run matching across files with passes 1 to 3 | An MT940 file matches an ERP CSV | L |
+| ✅ 1.4 | Pass 4, one to many | 3 invoices match 1 payment | M |
+| ✅ 1.5 | Pass 5, currencies | A EUR invoice matches a USD payment | M |
+| ✅ 1.6 | Name similarity with Jaro-Winkler and token matching (`commons-text`) | "STRBCKS 0099" is close to "Starbucks" | S |
+| ✅ 1.7 | Match and unmatch by hand, with a reason and four-eyes approval | Shown in the UI and the audit log | M |
+| ✅ 1.8 | Link both transactions when an AI suggestion is approved. Today only one is marked | Both show the match | S |
+| ✅ 1.9 | Break queue: reason, owner, age, comments, reminder after N days (Temporal timer) | A break can be assigned and closed | M |
+| ✅ 1.10 | Carry open items over to the next period | Last month's open payment matches this month | M |
+| ✅ 1.11 | Balance check: opening + movements = closing | A file with a missing row is rejected | S |
+| ✅ 1.12 | Handle identical rows in one file. The second one is dropped, or the whole import fails if amounts differ | Both rows are kept | S |
 
 ---
 
@@ -140,21 +159,21 @@ Account ── has many ── Statement (one uploaded file: BANK or ERP side)
 
 | # | Task | Tools | Done when | Size |
 |---|---|---|---|---|
-| 2.1 | Tenants. No tenant column exists today | Keycloak Organizations, PostgreSQL row-level security | Tenant A cannot read tenant B, even with a direct query | L |
-| 2.2 | Editable matching rules (table exists, no API or screen) | Versioned rules, preview on past data | Changing a tolerance needs no deployment | M |
-| 2.3 | Transaction corrections (service exists, no API) | Existing `TransactionCorrectionService` | A correction appears in History | S |
-| 2.4 | Reports: summary, open items by age, sign-off page | Apache POI (already used), a PDF library | PDF and Excel download | M |
-| 2.5 | Email and Slack (written, never triggered) | Mailpit for local email | Finishing a run sends both | S |
-| 2.6 | SFTP pickup (only a stub) | Apache MINA SSHD | A file dropped on SFTP starts a run | M |
-| 2.7 | Accept the formats that already have parsers: `.ach`, `.aba`, `.cfonb` | Gateway allow-list | They upload through the UI | S |
-| 2.8 | camt.053 as main format, plus camt.052 and camt.054 | Prowide `pw-iso20022` | Versions .02, .08 and .13 parse | M |
-| 2.9 | Tamper-evident audit log | Hash chain, database role without UPDATE or DELETE, daily digest in object storage | A check finds an edited row | M |
-| 2.10 | Audit uploads, exports, logins and rule changes, not only reviews and batch results | Outbox | They appear in the audit log | M |
-| 2.11 | 7-year retention | Monthly partitions, archive to object storage | Old partitions move out | M |
-| 2.12 | API documentation | springdoc 3.x | Swagger page for every service | S |
-| 2.13 | Working filters for audit and batches (the UI sends them, the backend ignores them) | | Filters change the list | S |
-| 2.14 | Connect the Python test data service: the worker reads its files and reports parse errors back | Kafka, Avro | One click fills the demo with data | M |
-| 2.15 | Finish the test data service: more formats, synthetic mark, personal data check | Presidio, Faker | Every parser has a generator | M |
+| ✅ 2.1 | Tenants. No tenant column exists today | Keycloak Organizations, PostgreSQL row-level security | Tenant A cannot read tenant B, even with a direct query | L |
+| ✅ 2.2 | Editable matching rules (table exists, no API or screen) | Versioned rules, preview on past data | Changing a tolerance needs no deployment | M |
+| ✅ 2.3 | Transaction corrections (service exists, no API) | Existing `TransactionCorrectionService` | A correction appears in History | S |
+| ✅ 2.4 | Reports: summary, open items by age, sign-off page | Apache POI (already used), a PDF library | PDF and Excel download | M |
+| ✅ 2.5 | Email and Slack (written, never triggered) | Mailpit for local email | Finishing a run sends both | S |
+| ✅ 2.6 | SFTP pickup (only a stub) | Apache MINA SSHD | A file dropped on SFTP starts a run | M |
+| ✅ 2.7 | Accept the formats that already have parsers: `.ach`, `.aba`, `.cfonb` | Gateway allow-list | They upload through the UI | S |
+| ✅ 2.8 | camt.053 as main format, plus camt.052 and camt.054 | Prowide `pw-iso20022` | Versions .02, .08 and .13 parse | M |
+| ✅ 2.9 | Tamper-evident audit log | Hash chain, database role without UPDATE or DELETE, daily digest in object storage | A check finds an edited row | M |
+| ✅ 2.10 | Audit uploads, exports, logins and rule changes, not only reviews and batch results | Outbox | They appear in the audit log | M |
+| ✅ 2.11 | 7-year retention | Monthly partitions, archive to object storage | Old partitions move out | M |
+| ✅ 2.12 | API documentation | springdoc 3.x | Swagger page for every service | S |
+| ✅ 2.13 | Working filters for audit and batches (the UI sends them, the backend ignores them) | | Filters change the list | S |
+| ✅ 2.14 | Connect the Python test data service: the worker reads its files and reports parse errors back | Kafka, Avro | One click fills the demo with data | M |
+| ✅ 2.15 | Finish the test data service: more formats, synthetic mark, personal data check | Presidio, Faker | Every parser has a generator | M |
 
 **Why camt.053 matters:** the most cited date for the end of MT940 on SWIFT is November 2028. Sources differ, so check SWIFT's own roadmap. Keep MT940 and add camt.
 
