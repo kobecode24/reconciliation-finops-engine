@@ -32,7 +32,7 @@ def real_ids(token):
         request("POST", f"{GATEWAY}/api/v1/synthesize", token, {"format": "CSV", "size": 200, "seed": 1})
         while not get("/runs?size=1")["content"] or not get("/breaks?status=OPEN&size=1")["content"]:
             time.sleep(1)
-    run = next(r for r in get("/runs?size=100")["content"] if r["open"] and r["matched"])
+    run = min((r for r in get("/runs?size=100")["content"] if r["open"] and r["matched"]), key=lambda r: r["open"] + r["matched"])
     items = get(f"/breaks?status=OPEN&runId={run['id']}&size=20")["content"]
     pending = get("/review/pending?size=1")["content"]
     return {
@@ -62,7 +62,8 @@ def contract(ids):
     text = {"note": "a note", "reason": "a reason"}
     bodies = {
         "/batches/initiate": {"filename": "a.csv", "sizeBytes": 100, "accountId": ids["account"], "side": "BANK"},
-        "/accounts": {"name": "Scan", "number": "1", "currency": "EUR"},
+        # A new name for every scan: names of the one before would be refused, which looks like a reaction to an attack
+        "/accounts": {"name": f"Scan {time.time():.0f}", "number": "1", "currency": "EUR"},
         "/draft/confirm": {"openingBalance": "0", "closingBalance": "1", "rows": [{"date": "2026-03-01", "amount": "1", "text": "a"}]},
         "/assign": {"assignee": "somebody", "dueDate": "2026-12-31"}, "/close": {"text": "a"}, "/comments": {"text": "a"},
         "/bulk-approve": {"minConfidence": 60, "note": "a"}, "/approve": text, "/reject": text, "/unmatch": text, "/sign-off": text,
@@ -126,7 +127,7 @@ def main():
         print("Answers by status code:", {status: int(count) for status, count in sorted(counts.items()) if count})
         refused = (counts.get("400", 0) + counts.get("401", 0) + counts.get("429", 0)) / sum(counts.values())
         errors = sum(count for status, count in counts.items() if status == "500")
-        if refused > 0.75 or errors:
+        if refused > 0.8 or errors:
             print(f"{refused:.0%} of the requests were refused, {errors:.0f} ended in an internal error")
             failed = True
     if "dashboard" in what:

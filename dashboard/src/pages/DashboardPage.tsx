@@ -63,11 +63,11 @@ export function DashboardPage() {
     )
 }
 
-function Tile({ label, value, note, to, alert }: { label: string; value: React.ReactNode; note: string; to: string; alert?: boolean }) {
+function Tile({ label, value, note, to, alert }: { label: string; value: string | number; note: string; to: string; alert?: boolean }) {
     return (
         <Link to={to} className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
             <p className="text-xs font-medium text-muted-foreground">{label}</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{value}</p>
+            <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{typeof value === 'number' ? value.toLocaleString('en') : value}</p>
             <p className={alert ? 'mt-1 text-xs text-red-700 dark:text-red-400' : 'mt-1 text-xs text-muted-foreground'}>{note}</p>
         </Link>
     )
