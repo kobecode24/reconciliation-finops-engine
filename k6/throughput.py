@@ -10,6 +10,7 @@ import sys
 import time
 
 from prepare import GATEWAY, login, request
+import urllib.error
 import urllib.request
 
 ROWS = int(sys.argv[1]) if len(sys.argv) > 1 else 1_000_000
@@ -34,12 +35,17 @@ def main():
     api = lambda method, path, body=None: request(method, f"{GATEWAY}/api/v1{path}", token, body)
 
     def wait(path, states):
-        while (state := api("GET", path))["status"] not in states:
+        while True:
+            try:
+                if (state := api("GET", path))["status"] in states:
+                    return state
+            except urllib.error.HTTPError as error:
+                if error.code != 404:  # the worker has not heard of the file yet
+                    raise
             time.sleep(0.25)
-        return state
 
     bank, ledger = files()
-    account = api("POST", "/accounts", {"name": f"Throughput {int(time.time())}", "currency": "EUR"})["id"]
+    account = api("POST", "/accounts", {"name": f"Throughput {time.time()}", "currency": "EUR"})["id"]
     start = time.time()
     batches = []
     for side, content in (("BANK", bank), ("ERP", ledger)):

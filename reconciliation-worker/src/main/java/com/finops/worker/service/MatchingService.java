@@ -1,5 +1,6 @@
 package com.finops.worker.service;
 
+import com.finops.worker.domain.TimeOrderedId;
 import com.finops.worker.domain.entity.MatchGroup;
 import com.finops.worker.domain.entity.ReconciliationRun;
 import com.finops.worker.domain.enums.GroupStatus;
@@ -112,7 +113,7 @@ public class MatchingService {
         Map<MatchGroup, List<UUID>> groups = new LinkedHashMap<>();
         for (MatchResult.Group group : result.groups()) {
             groups.put(MatchGroup.builder()
-                    .id(UUID.randomUUID())
+                    .id(TimeOrderedId.next())
                     .runId(runId)
                     .rule(group.rule())
                     .status(group.discrepancy() ? GroupStatus.PROPOSED : GroupStatus.CONFIRMED)

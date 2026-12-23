@@ -1,5 +1,6 @@
 package com.finops.worker.config;
 
+import jakarta.servlet.DispatcherType;
 import com.finops.common.security.FinopsJwt;
 import com.finops.common.tenant.TenantFilter;
 import com.finops.worker.service.UserDirectory;
@@ -41,6 +42,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(FinopsJwt.authenticationConverter())))
                 .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll() // otherwise every error becomes a 403
                         .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                         .requestMatchers("/api/v1/history/**").hasAnyRole("AUDITOR", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/**")

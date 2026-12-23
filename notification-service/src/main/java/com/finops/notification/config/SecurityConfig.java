@@ -1,5 +1,6 @@
 package com.finops.notification.config;
 
+import jakarta.servlet.DispatcherType;
 import com.finops.common.security.FinopsJwt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +21,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll() // otherwise every error becomes a 403
                         .requestMatchers("/ws/**", "/actuator/**").permitAll()
                         .anyRequest().denyAll())
                 .build();

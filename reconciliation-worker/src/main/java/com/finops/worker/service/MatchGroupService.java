@@ -1,5 +1,6 @@
 package com.finops.worker.service;
 
+import com.finops.worker.domain.TimeOrderedId;
 import com.finops.worker.domain.entity.MatchGroup;
 import com.finops.worker.domain.entity.ReconciliationRun;
 import com.finops.worker.domain.entity.Transaction;
@@ -73,7 +74,7 @@ public class MatchGroupService {
         BigDecimal residual = sums.get(Side.BANK).subtract(sums.get(Side.ERP));
         BigDecimal tolerance = run.getRules().tolerance(sums.get(Side.ERP));
         MatchGroup group = MatchGroup.builder()
-                .id(UUID.randomUUID())
+                .id(TimeOrderedId.next())
                 .runId(runId)
                 .rule(MatchRule.MANUAL)
                 .status(GroupStatus.PROPOSED)

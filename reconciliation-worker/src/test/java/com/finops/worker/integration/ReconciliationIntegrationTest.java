@@ -645,6 +645,20 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     // ── Tenants ───────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("two accounts with the same name at the same moment: one is created, the other gets a clear answer")
+    void sameAccountTwice() throws Exception {
+        List<Callable<Integer>> requests = java.util.Collections.nCopies(6, () ->
+                send("maker", "/accounts", Map.of("name", "Same", "currency", "EUR")).andReturn().getResponse().getStatus());
+        List<Integer> answers = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(6)) {
+            for (var answer : pool.invokeAll(requests)) {
+                answers.add(answer.get());
+            }
+        }
+        assertThat(answers).containsOnlyOnce(201).filteredOn(code -> code != 201).containsOnly(409);
+    }
+
+    @Test
     @DisplayName("SQL in a file, a search or a reason is only text")
     void sqlInjection() throws Exception {
         String attack = "'; DROP TABLE transactions; --";

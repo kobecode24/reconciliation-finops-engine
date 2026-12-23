@@ -1,8 +1,10 @@
 package com.finops.worker.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.finops.worker.service.ConflictException;
 import com.finops.worker.service.NotFoundException;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.stream.Collectors;
 
 /** Answers errors as problem details (RFC 9457). The dashboard shows {@code detail}. */
+@Slf4j
 @RestControllerAdvice
 class ApiErrorHandler {
 
@@ -31,6 +34,13 @@ class ApiErrorHandler {
     ProblemDetail changedMeanwhile() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Somebody else changed this in the meantime. Reload and try again");
+    }
+
+    /** Two people created the same thing at the same moment. The check before cannot see that, the database can. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail createdMeanwhile(DataIntegrityViolationException e) {
+        log.warn("Refused by the database: {}", e.getMostSpecificCause().getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "This exists already. Reload and try again");
     }
 
     @ExceptionHandler(AccessDeniedException.class)

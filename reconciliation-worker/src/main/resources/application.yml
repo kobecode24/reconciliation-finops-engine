@@ -10,10 +10,12 @@ spring:
   # The worker connects as finops_app, which owns no table: otherwise PostgreSQL would not apply
   # the row-level security to it. Migrations run as the owner.
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}?reWriteBatchedInserts=true
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}
     username: ${APP_DB_USER:finops_app}
     password: ${APP_DB_PASSWORD:finops_app_secret}
     hikari:
+      data-source-properties:
+        reWriteBatchedInserts: true   # here and not in the URL, which every environment replaces
       pool-name: finops-worker-pool
       maximum-pool-size: 10
       connection-timeout: 5000

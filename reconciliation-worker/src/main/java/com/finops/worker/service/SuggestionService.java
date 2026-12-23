@@ -4,6 +4,7 @@ import com.finops.worker.ai.MatchAssistant;
 import com.finops.worker.ai.PastDecision;
 import com.finops.worker.ai.PastDecisions;
 import com.finops.worker.ai.Suggestion;
+import com.finops.worker.domain.TimeOrderedId;
 import com.finops.worker.domain.entity.MatchGroup;
 import com.finops.worker.domain.enums.GroupStatus;
 import com.finops.worker.matching.Candidates;
@@ -148,7 +149,7 @@ public class SuggestionService {
     private void propose(UUID runId, Item bank, Suggestion suggestion) {
         Item erp = suggestion.candidate();
         MatchGroup group = MatchGroup.builder()
-                .id(UUID.randomUUID())
+                .id(TimeOrderedId.next())
                 .runId(runId)
                 .rule(MatchRule.AI)
                 .status(GroupStatus.PROPOSED)
