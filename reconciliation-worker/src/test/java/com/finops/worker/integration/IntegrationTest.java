@@ -158,11 +158,15 @@ abstract class IntegrationTest {
 
     /** Does what the gateway does after an upload. */
     UUID upload(String uploader, UUID account, String side, String fileName, String content, String... balances) {
+        return upload(uploader, account, side, fileName, content.getBytes(StandardCharsets.UTF_8), balances);
+    }
+
+    UUID upload(String uploader, UUID account, String side, String fileName, byte[] content, String... balances) {
         UUID batch = UUID.randomUUID();
         String key = "tenants/" + tenant + "/" + batch + "/" + fileName;
-        storage.put(key, content.getBytes(StandardCharsets.UTF_8));
+        storage.put(key, content);
         Map<String, Object> event = new HashMap<>(Map.of("batchId", batch, "tenantId", tenant, "fileName", fileName,
-                "fileType", "CSV", "fileSizeBytes", content.length(), "objectKey", key, "uploadedBy", uploader));
+                "fileType", "CSV", "fileSizeBytes", content.length, "objectKey", key, "uploadedBy", uploader));
         event.put("accountId", account);
         event.put("side", side);
         if (balances.length == 2) {

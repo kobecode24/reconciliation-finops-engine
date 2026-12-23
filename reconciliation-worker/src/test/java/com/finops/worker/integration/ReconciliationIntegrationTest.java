@@ -3,6 +3,7 @@ package com.finops.worker.integration;
 import com.finops.common.tenant.TenantContext;
 import com.finops.worker.ai.Suggestion;
 import com.finops.worker.matching.Item;
+import com.finops.worker.pdf.SampleStatement;
 import com.finops.worker.service.RunService;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -16,12 +17,14 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -330,6 +333,52 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         assertThat(results).filteredOn(code -> code != 200).containsOnly(HttpStatus.CONFLICT.value());
     }
 
+    // ── PDF ───────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("a PDF whose balances add up is imported like any other file")
+    void pdfStatement() throws Exception {
+        SampleStatement sample = SampleStatement.print(SampleStatement.Layout.UK, 1);
+        UUID batch = upload("maker", createAccount("PDF", "GBP"), "BANK", "statement.pdf", sample.pdf());
+        JsonNode imported = waitForBatch(batch, "IMPORTED");
+        assertThat(imported.get("totalRecords").asInt()).isEqualTo(sample.rows().size());
+        assertThat(new BigDecimal(imported.get("closingBalance").asString())).isEqualByComparingTo(sample.closing());
+        assertThat(read(fetch("checker", "/batches/{id}/transactions", batch)).get("content").get(0).get("counterparty").asString())
+                .isEqualTo(sample.rows().getFirst().text());
+    }
+
+    @Test
+    @DisplayName("a PDF with a doubt waits until a person has corrected it, and only correct balances are accepted")
+    void doubtfulPdfIsReviewed() throws Exception {
+        SampleStatement sample = SampleStatement.print(SampleStatement.Layout.DE, 1, BigDecimal.TEN);
+        UUID batch = upload("maker", createAccount("PDF", "EUR"), "BANK", "scan.pdf", sample.pdf());
+        waitForBatch(batch, "NEEDS_REVIEW");
+        JsonNode draft = read(fetch("maker", "/batches/{id}/draft", batch));
+        assertThat(draft.get("doubts").get(0).asString()).contains("the closing balance is");
+        assertThat(fetch("maker", "/batches/{id}/draft/pages/1", batch).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).startsWith(0x89, 'P', 'N', 'G');
+        fetch("maker", "/batches/{id}/draft/pages/99", batch).andExpect(status().isBadRequest());
+
+        Map<String, Object> corrected = new HashMap<>(Map.of("openingBalance", sample.opening(),
+                "closingBalance", sample.closing().add(BigDecimal.TEN), "rows", sample.rows()));
+        send("auditor", "/batches/{id}/draft/confirm", corrected, batch).andExpect(status().isForbidden());
+        send("maker", "/batches/{id}/draft/confirm", corrected, batch).andExpect(status().isBadRequest());
+        corrected.put("closingBalance", sample.closing());
+        send("maker", "/batches/{id}/draft/confirm", corrected, batch).andExpect(status().isOk());
+
+        assertThat(waitForBatch(batch, "IMPORTED").get("totalRecords").asInt()).isEqualTo(sample.rows().size());
+        send("maker", "/batches/{id}/draft/confirm", corrected, batch).andExpect(status().isConflict());
+    }
+
+    @Test
+    void doubtfulPdfIsDiscarded() throws Exception {
+        byte[] pdf = SampleStatement.print(SampleStatement.Layout.DE, 2, BigDecimal.ONE).pdf();
+        UUID batch = upload("maker", createAccount("PDF", "EUR"), "BANK", "scan.pdf", pdf);
+        waitForBatch(batch, "NEEDS_REVIEW");
+        send("maker", "/batches/{id}/draft/discard", Map.of(), batch).andExpect(status().isOk());
+        assertThat(read(fetch("maker", "/batches/{id}", batch)).get("status").asString()).isEqualTo("FAILED");
+    }
+
     // ── Suggestions of the model ──────────────────────────────────────
 
     @Test
@@ -435,6 +484,7 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     void modelHasNoWriteAccess() throws Exception {
         importFile(null, null, "both.csv", UNRELATED);
         inTenant(() -> {
+            assertThat(aiDatabase.sql("SELECT current_user").query(String.class).single()).isEqualTo("finops_ai_agent");
             assertThat(aiDatabase.sql("SELECT count(*) FROM transactions").query(Long.class).single()).isEqualTo(2);
             for (String sql : List.of("UPDATE transactions SET amount = 1", "DELETE FROM match_groups",
                     "SELECT name FROM users")) {

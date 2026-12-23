@@ -16,6 +16,7 @@ public class FileValidationService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
             "csv", "xlsx",
+            "pdf",                       // read by the worker, uncertain rows are checked by a person
             "sta", "mt940", "940",       // SWIFT MT940
             "xml", "camt053", "camt052", "camt054",  // ISO 20022
             "bai", "bai2",               // BAI2 (US banking)

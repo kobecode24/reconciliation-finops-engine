@@ -14,6 +14,9 @@ public final class FormatDetector {
     /** Number of bytes needed. */
     public static final int HEADER_SIZE = 1024;
 
+    /** Has no parser, because it is read by interpretation. */
+    public static final String PDF = "PDF";
+
     private static final Map<String, List<String>> EXTENSIONS = Map.of(
             "XLSX", List.of("xlsx"),
             "MT940", List.of("sta", "mt940", "940"),
@@ -33,6 +36,9 @@ public final class FormatDetector {
             throw new StatementFormatException("The file is empty");
         }
         String text = new String(header, StandardCharsets.ISO_8859_1);
+        if (text.startsWith("%PDF")) {
+            return PDF;
+        }
         if (text.startsWith("PK")) {
             return "XLSX"; // a zip archive
         }

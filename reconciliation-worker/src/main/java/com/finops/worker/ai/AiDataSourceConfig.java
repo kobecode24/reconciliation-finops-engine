@@ -2,6 +2,7 @@ package com.finops.worker.ai;
 
 import com.finops.common.tenant.TenantAwareDataSource;
 import com.zaxxer.hikari.HikariDataSource;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -26,7 +27,7 @@ class AiDataSourceConfig {
     }
 
     @Bean(defaultCandidate = false)
-    JdbcClient aiReadOnlyJdbcClient(DataSource aiReadOnlyDataSource) {
-        return JdbcClient.create(new TenantAwareDataSource(aiReadOnlyDataSource));
+    JdbcClient aiReadOnlyJdbcClient(@Qualifier("aiReadOnlyDataSource") DataSource dataSource) {
+        return JdbcClient.create(new TenantAwareDataSource(dataSource));
     }
 }

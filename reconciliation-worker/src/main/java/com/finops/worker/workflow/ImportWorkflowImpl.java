@@ -9,6 +9,9 @@ import java.time.Duration;
 
 public class ImportWorkflowImpl implements ImportWorkflow {
 
+    /** A signal can get lost, so the database is asked from time to time. */
+    private static final Duration CHECK_INTERVAL = Duration.ofHours(6);
+
     private static final RetryOptions RETRIES = RetryOptions.newBuilder().setMaximumAttempts(5).build();
 
     private final ImportActivities activities = Workflow.newActivityStub(ImportActivities.class,
@@ -24,14 +27,25 @@ public class ImportWorkflowImpl implements ImportWorkflow {
                     .setRetryOptions(RETRIES)
                     .build());
 
+    private boolean reviewed;
+
     @Override
     public void importBatch(WorkItem batch) {
         try {
-            longActivities.importFile(batch);
+            // Imports that were started before this could happen have no result
+            while (Boolean.FALSE.equals(longActivities.importFile(batch))) {
+                Workflow.await(CHECK_INTERVAL, () -> reviewed);
+                reviewed = false;
+            }
             activities.startRun(batch);
         } catch (ActivityFailure e) {
             activities.markFailed(batch, Failures.message(e));
             throw e;
         }
+    }
+
+    @Override
+    public void statementReviewed() {
+        reviewed = true;
     }
 }

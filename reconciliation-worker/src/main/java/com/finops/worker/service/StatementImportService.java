@@ -11,6 +11,8 @@ import com.finops.worker.parser.ParsedRow;
 import com.finops.worker.parser.StatementFormatException;
 import com.finops.worker.parser.StatementParser;
 import com.finops.worker.parser.StatementSink;
+import com.finops.worker.pdf.StatementDraft;
+import com.finops.worker.service.StatementDraftService.Reviewed;
 import com.finops.worker.storage.ObjectStorage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,6 +39,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -56,10 +59,12 @@ public class StatementImportService {
     private final JsonMapper jsonMapper;
     private final EventPublisher events;
     private final Map<String, StatementParser> parsers;
+    private final StatementDraftService drafts;
 
     public StatementImportService(BatchRepository batches, AccountRepository accounts, ObjectStorage storage,
                                   JdbcTemplate jdbc, JdbcClient jdbcClient, JsonMapper jsonMapper,
-                                  EventPublisher events, List<StatementParser> parsers) {
+                                  EventPublisher events, List<StatementParser> parsers,
+                                  StatementDraftService drafts) {
         this.batches = batches;
         this.accounts = accounts;
         this.storage = storage;
@@ -67,6 +72,7 @@ public class StatementImportService {
         this.jdbcClient = jdbcClient;
         this.jsonMapper = jsonMapper;
         this.events = events;
+        this.drafts = drafts;
         this.parsers = parsers.stream().collect(Collectors.toMap(StatementParser::format, Function.identity()));
     }
 
@@ -80,15 +86,17 @@ public class StatementImportService {
     }
 
     /**
-     * Imports the file in one transaction: after an error no part of it is left behind.
+     * Imports the file in one transaction: after an error no part of it is left behind. A PDF that
+     * cannot be read with certainty is not imported; the batch then waits for a person.
      *
+     * @return the state of the batch afterwards
      * @throws StatementFormatException if the file cannot be read or its balances do not add up
      */
     @Transactional(rollbackFor = Exception.class)
-    public void importFile(UUID batchId) throws IOException {
+    public BatchStatus importFile(UUID batchId) throws IOException {
         ReconciliationBatch batch = batch(batchId);
-        if (batch.getStatus() == BatchStatus.IMPORTED) {
-            return; // the attempt before was committed but not reported
+        if (batch.getStatus() != BatchStatus.PROCESSING) {
+            return batch.getStatus(); // the attempt before was committed but not reported, or a person has not decided yet
         }
         Account account = batch.getAccountId() == null ? null : accounts.findById(batch.getAccountId())
                 .orElseThrow(() -> new StatementFormatException("The account of this statement does not exist"));
@@ -108,7 +116,15 @@ public class StatementImportService {
             input.reset();
             String format = FormatDetector.detect(header, batch.getFileName());
             batch.setFileType(format);
-            parsers.get(format).parse(input, writer);
+            if (format.equals(FormatDetector.PDF)) {
+                Optional<Reviewed> statement = statementOf(batch);
+                if (statement.isEmpty()) {
+                    return batch.getStatus();
+                }
+                write(statement.get(), writer);
+            } else {
+                parsers.get(format).parse(input, writer);
+            }
             file.transferTo(OutputStream.nullOutputStream()); // the hash covers the whole file
         }
         writer.finish();
@@ -127,6 +143,40 @@ public class StatementImportService {
             events.synthesisFeedback(batchId, state);
         }
         log.info("Imported batch {}: {} rows, {}", batchId, writer.count, batch.getFileType());
+        return batch.getStatus();
+    }
+
+    /** What {@link StatementDraftService#prepare} read from the PDF, or empty if a person has to check it. */
+    private Optional<Reviewed> statementOf(ReconciliationBatch batch) {
+        Optional<Reviewed> reviewed = drafts.reviewed(batch.getId());
+        if (reviewed.isPresent()) {
+            return reviewed;
+        }
+        if (batch.getAccountId() == null) {
+            throw new StatementFormatException("Choose an account for a PDF statement");
+        }
+        StatementDraft draft = drafts.draft(batch.getId());
+        if (draft.isCertain()) {
+            return Optional.of(Reviewed.of(draft));
+        }
+        batch.setStatus(BatchStatus.NEEDS_REVIEW);
+        Map<String, Object> state = Map.of("status", batch.getStatus(), "fileName", batch.getFileName(),
+                "rows", draft.rows().size(), "doubtfulRows", draft.rows().stream().filter(row -> row.doubt() != null).count());
+        events.audit("STATEMENT_REVIEW_REQUESTED", EventPublisher.Action.STATUS_CHANGE, "ReconciliationBatch", batch.getId(),
+                EventPublisher.SYSTEM, null, state);
+        events.notify("BATCH_NEEDS_REVIEW", batch.getId(), batch.getUploadedBy(), state);
+        return Optional.empty();
+    }
+
+    private static void write(Reviewed statement, StatementSink sink) {
+        sink.opening(statement.openingBalance());
+        int line = 0;
+        for (Reviewed.Row row : statement.rows()) {
+            line++;
+            sink.row(new ParsedRow(line, null, null, row.amount(), null, row.date(), row.text(), row.text(),
+                    Map.of("date", row.date().toString(), "text", row.text(), "amount", row.amount().toPlainString())));
+        }
+        sink.closing(statement.closingBalance());
     }
 
     @Transactional

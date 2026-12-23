@@ -45,6 +45,7 @@ class WorkflowTest {
 
     @BeforeEach
     void start() {
+        when(imports.importFile(any())).thenReturn(true);
         Worker worker = server.newWorker("q");
         worker.registerWorkflowImplementationTypes(ImportWorkflowImpl.class, RunWorkflowImpl.class);
         worker.registerActivitiesImplementations(imports, runs);
@@ -63,6 +64,18 @@ class WorkflowTest {
         order.verify(imports).importFile(ITEM);
         order.verify(imports).startRun(ITEM);
         verify(imports, never()).markFailed(any(), any());
+    }
+
+    @Test
+    @DisplayName("a statement with doubts is read again after the review, also if the signal is lost")
+    void importWaitsForTheReview() {
+        when(imports.importFile(any())).thenReturn(false, false, true);
+        ImportWorkflow workflow = workflow(ImportWorkflow.class);
+        WorkflowClient.start(workflow::importBatch, ITEM);
+        workflow.statementReviewed();
+        io.temporal.client.WorkflowStub.fromTyped(workflow).getResult(Void.class);
+        verify(imports, times(3)).importFile(ITEM);
+        verify(imports).startRun(ITEM);
     }
 
     @Test

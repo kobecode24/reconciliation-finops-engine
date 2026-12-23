@@ -5,7 +5,8 @@ import io.temporal.activity.ActivityInterface;
 @ActivityInterface(namePrefix = "Import")
 public interface ImportActivities {
 
-    void importFile(WorkItem batch);
+    /** @return false if a person has to check the statement first; it is called again afterwards */
+    Boolean importFile(WorkItem batch);
 
     /**
      * Reconciles a file that holds both sides, or the account of a file that nobody uploaded by hand.

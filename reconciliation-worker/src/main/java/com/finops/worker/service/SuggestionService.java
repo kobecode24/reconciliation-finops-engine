@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Asks the language model about the open items of a run. Its answers become proposals; a person
@@ -143,7 +142,7 @@ public class SuggestionService {
                         JOIN match_groups g ON g.id = this.group_id AND g.status IN ('REJECTED', 'UNMATCHED')
                         JOIN match_group_members other ON other.group_id = g.id
                         WHERE this.transaction_id = :bank AND other.transaction_id <> :bank""")
-                .param("bank", bankId).query(UUID.class).stream().collect(Collectors.toSet());
+                .param("bank", bankId).query(UUID.class).set();
     }
 
     private void propose(UUID runId, Item bank, Suggestion suggestion) {

@@ -127,7 +127,7 @@ public class RunQueries {
                         JOIN reconciliation_batches b ON b.id = t.batch_id
                         WHERE m.group_id IN (:groups) ORDER BY t.side, t.transaction_date, t.row_id""")
                 .param("groups", rows.stream().map(GroupRow::id).toList())
-                .query(MemberView.class).stream()
+                .query(MemberView.class).list().stream()
                 .collect(Collectors.groupingBy(MemberView::groupId));
         return rows.stream().map(row -> new GroupView(row, members.getOrDefault(row.id(), List.of()))).toList();
     }

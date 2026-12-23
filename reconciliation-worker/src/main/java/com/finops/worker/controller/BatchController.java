@@ -5,20 +5,31 @@ import com.finops.worker.domain.entity.Transaction;
 import com.finops.worker.domain.enums.BatchStatus;
 import com.finops.worker.domain.repository.BatchRepository;
 import com.finops.worker.domain.repository.TransactionRepository;
+import com.finops.worker.pdf.StatementDraft;
 import com.finops.worker.service.NotFoundException;
+import com.finops.worker.service.StatementDraftService;
+import com.finops.worker.service.StatementDraftService.Reviewed;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,6 +48,7 @@ class BatchController {
     private final BatchRepository batches;
     private final TransactionRepository transactions;
     private final JdbcClient jdbc;
+    private final StatementDraftService drafts;
 
     /** Newest first. All filters are optional, the dates are inclusive and in UTC. */
     @GetMapping
@@ -74,13 +86,41 @@ class BatchController {
                 PageRequest.of(page, Math.min(size, 1000), Sort.by("rowNumber"))).map(TransactionView::of);
     }
 
+    /** What was read from a PDF that needs a person. */
+    @GetMapping("/{id}/draft")
+    StatementDraft draft(@PathVariable UUID id) {
+        return drafts.draft(id);
+    }
+
+    @GetMapping(value = "/{id}/draft/pages/{page}", produces = MediaType.IMAGE_PNG_VALUE)
+    byte[] page(@PathVariable UUID id, @PathVariable int page) throws IOException {
+        return drafts.picture(id, page);
+    }
+
+    @PostMapping("/{id}/draft/confirm")
+    void confirm(@PathVariable UUID id, @Valid @RequestBody ReviewedStatement statement, @CurrentUser String user) {
+        drafts.confirm(id, new Reviewed(statement.openingBalance(), statement.closingBalance(), statement.rows().stream()
+                .map(row -> new Reviewed.Row(row.date(), row.text(), row.amount())).toList()), user);
+    }
+
+    @PostMapping("/{id}/draft/discard")
+    void discard(@PathVariable UUID id, @CurrentUser String user) {
+        drafts.discard(id, user);
+    }
+
+    record ReviewedStatement(@NotNull BigDecimal openingBalance, @NotNull BigDecimal closingBalance,
+                             @NotEmpty @Size(max = 20_000) List<@Valid Row> rows) {
+        record Row(@NotNull LocalDate date, @NotNull @Size(max = 2000) String text, @NotNull BigDecimal amount) {
+        }
+    }
+
     /** Numbers for the start page. */
     @GetMapping("/stats")
     Stats stats() {
         return jdbc.sql("""
                         SELECT (SELECT count(*) FROM reconciliation_batches) AS total_batches,
                                (SELECT count(*) FROM reconciliation_batches WHERE status = 'IMPORTED') AS imported_batches,
-                               (SELECT count(*) FROM reconciliation_batches WHERE status IN ('PENDING', 'PROCESSING')) AS processing_batches,
+                               (SELECT count(*) FROM reconciliation_batches WHERE status IN ('PENDING', 'PROCESSING', 'NEEDS_REVIEW')) AS processing_batches,
                                (SELECT count(*) FROM reconciliation_batches WHERE status = 'FAILED') AS failed_batches,
                                t.total AS transactions, t.matched, t.discrepancies,
                                CASE WHEN t.total = 0 THEN NULL ELSE round(100.0 * (t.matched + t.discrepancies) / t.total, 1) END AS match_rate,

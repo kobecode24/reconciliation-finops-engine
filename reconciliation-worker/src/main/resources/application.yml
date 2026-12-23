@@ -88,6 +88,10 @@ springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:true}
 
+pdf:
+  tesseract: ${TESSERACT_COMMAND:tesseract}   # only for scanned statements
+  languages: ${TESSERACT_LANGUAGES:eng+deu+fra+spa+por}
+
 fx:
   url: ${FX_URL:https://api.frankfurter.dev}
 

@@ -47,6 +47,8 @@ public record NotificationMessage(
             case "BATCH_FAILED" -> create(event, "File could not be imported", Severity.error,
                     "/batch/" + event.entityId(),
                     "%s: %s".formatted(value(event, "fileName"), value(event, "error")));
+            case "BATCH_NEEDS_REVIEW" -> create(event, "Statement needs a check", Severity.warning, "/batch/" + event.entityId(),
+                    "%s was read from a PDF. Please check the marked rows.".formatted(value(event, "fileName")));
             case "BATCH_IMPORTED" -> create(event, "File imported", Severity.success, "/batch/" + event.entityId(),
                     "%s: %s records".formatted(value(event, "fileName"), value(event, "totalRecords")));
             case "BREAKS_OVERDUE" -> create(event, "Open items are overdue", Severity.warning, "/breaks",

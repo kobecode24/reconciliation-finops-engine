@@ -39,17 +39,23 @@ public class WorkflowStarter {
                 client.newWorkflowStub(RunWorkflow.class, options("run-" + runId))::reconcile, run));
     }
 
+    public void statementReviewed(UUID batchId) {
+        afterCommit(() -> signal(client.newWorkflowStub(ImportWorkflow.class, "import-" + batchId)::statementReviewed, batchId));
+    }
+
     /** Sent after the current transaction. The workflow checks the database from time to time, so a lost signal only costs time. */
     public void proposalDecided(UUID runId) {
-        afterCommit(() -> {
-            try {
-                client.newWorkflowStub(RunWorkflow.class, "run-" + runId).proposalDecided();
-            } catch (WorkflowNotFoundException e) {
-                log.debug("Run {} has no running workflow", runId); // migrated or long finished
-            } catch (RuntimeException e) {
-                log.warn("Run {} was not informed about a decision: {}", runId, e.getMessage());
-            }
-        });
+        afterCommit(() -> signal(client.newWorkflowStub(RunWorkflow.class, "run-" + runId)::proposalDecided, runId));
+    }
+
+    private static void signal(Runnable signal, UUID id) {
+        try {
+            signal.run();
+        } catch (WorkflowNotFoundException e) {
+            log.debug("{} has no running workflow", id); // migrated or long finished
+        } catch (RuntimeException e) {
+            log.warn("The workflow of {} was not informed: {}", id, e.getMessage());
+        }
     }
 
     /** The id makes sure that nothing is started twice, however often the event is delivered. */
