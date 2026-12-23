@@ -1,59 +1,52 @@
-# Kafka Recovery Runbook
+# Kafka recovery
 
-## Consumer Lag Recovery
+Messages can always be sent again: every consumer ignores what it already knows. The commands are for Docker Compose;
+in Kubernetes put `kubectl -n finops exec kafka-0 --` in front instead of `docker exec finops-kafka`.
 
-### Diagnosis
+| Consumer group | Reads | Service |
+|---|---|---|
+| `reconciliation-group` | `finops.batch.ingestion`, `finops.run.requests`, `synthesis.files.generated` | reconciliation-worker |
+| `audit-group` | `finops.audit.events` | audit-service |
+| `notification-websocket`, `notification-email`, `notification-slack` | `finops.notification.events` | notification-service |
+
+## How far behind are the consumers?
+
 ```bash
-# Check consumer group lag
-kubectl exec -it kafka-0 -n finops-platform -- \
-  kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
-  --describe --group finops-reconciliation
-
-# Check for stuck consumers
-kubectl exec -it kafka-0 -n finops-platform -- \
-  kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
-  --describe --group finops-reconciliation --members
+docker exec finops-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --all-groups
 ```
 
-### Recovery Actions
+`LAG` grows and `CONSUMER-ID` is empty: the service is not running. It grows with a consumer: too slow, start another instance.
 
-| Lag Level | Action |
-|-----------|--------|
-| < 1,000 | Normal — processing will catch up |
-| 1,000 – 10,000 | Scale workers: `kubectl scale deployment/reconciliation-worker --replicas=5 -n finops` |
-| > 10,000 | Investigate processing bottleneck: check DB connections, MinIO availability |
-| Infinite (no consumer) | Consumer group crashed — restart: `kubectl rollout restart deployment/reconciliation-worker -n finops` |
+## Send dead letters again
 
-## Topic Recovery
+A message that failed several times is in `<topic>-dlt`. After the cause is repaired, copy them back:
 
-### Recreate DLQ Messages
 ```bash
-# List messages in dead letter queue
-kubectl exec -it kafka-0 -n finops-platform -- \
-  kafka-console-consumer.sh --bootstrap-server localhost:9092 \
-  --topic finops.dlq.batch-ingestion --from-beginning --max-messages 10
-
-# Replay DLQ messages back to main topic
-kubectl exec -it kafka-0 -n finops-platform -- \
-  kafka-console-consumer.sh --bootstrap-server localhost:9092 \
-  --topic finops.dlq.batch-ingestion --from-beginning | \
-  kafka-console-producer.sh --bootstrap-server localhost:9092 \
-  --topic finops.batch.ingestion
+docker exec finops-kafka bash -c '
+  T=finops.audit.events; B="--bootstrap-server localhost:9092"; cd /opt/kafka/bin
+  ./kafka-console-consumer.sh $B --topic $T-dlt --group replay --from-beginning --timeout-ms 20000 \
+      --formatter-property print.key=true --formatter-property "key.separator=|" \
+  | ./kafka-console-producer.sh $B --topic $T --reader-property parse.key=true --reader-property "key.separator=|"'
 ```
 
-### Reset Consumer Offset (Emergency Only)
+It ends with a `TimeoutException` after 20 seconds without a message, which is normal; the line below says how many were copied.
+The group `replay` remembers what was copied, so running it twice copies nothing twice.
+
+## A broker is gone
+
+With three brokers nothing happens: two still have every message, and producers go on. When it is back, check that it has
+caught up (no output means yes):
+
 ```bash
-# ⚠️ WARNING: This will reprocess all messages from the beginning
-kubectl exec -it kafka-0 -n finops-platform -- \
-  kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
-  --group finops-reconciliation --topic finops.batch.ingestion \
-  --reset-offsets --to-earliest --execute
+docker exec finops-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --under-replicated-partitions
 ```
 
-## Broker Recovery
+With a single broker (Docker Compose), events wait in the outbox until it is back. Uploads fail in the meantime, and the user
+can repeat them.
 
-| Scenario | Recovery |
-|----------|----------|
-| Single broker down | Kafka self-heals via replication (RF=3). Monitor ISR count. |
-| All brokers down | Restart StatefulSet: `kubectl rollout restart statefulset/kafka -n finops-platform` |
-| Data corruption | Restore from Kafka MirrorMaker replica or rebuild from PostgreSQL outbox. |
+## All data is gone
+
+Start Kafka empty; the services create their topics when they start. Then
+
+- files that were uploaded but not processed have to be uploaded again: `SELECT file_name FROM reconciliation_batches WHERE status = 'PENDING'`
+- events that were read before are safe in the databases, events that were not sent yet are in `outbox_events`.

@@ -1,5 +1,8 @@
 package com.finops.gateway;
 
+import org.springframework.http.HttpMethod;
+import java.util.ArrayList;
+import tools.jackson.databind.JsonNode;
 import org.springframework.test.util.ReflectionTestUtils;
 import com.finops.gateway.controller.HealthController;
 import tools.jackson.databind.json.JsonMapper;
@@ -118,6 +121,27 @@ class GatewayIntegrationTest {
         } finally {
             ReflectionTestUtils.setField(health, "bucket", bucket);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"worker", "audit"})
+    @DisplayName("every endpoint of the services behind it can be reached")
+    void everyEndpointIsRouted(String service) throws Exception {
+        JsonNode paths = new JsonMapper().readTree(Files.readString(Path.of("../contracts/openapi/%s.json".formatted(service)))).get("paths");
+        List<String> missing = new ArrayList<>();
+        int user = 0;
+        for (Map.Entry<String, JsonNode> path : paths.properties()) {
+            for (String method : path.getValue().propertyNames()) {
+                // Another user for every few calls, because of the rate limit
+                byte[] answer = as(service + user++ / 40, "ADMIN").method(HttpMethod.valueOf(method.toUpperCase()))
+                        .uri(path.getKey().replaceAll("\\{[^}]+}", "7c9e6679-7425-40de-944b-e07fc1f90ae7")).exchange()
+                        .returnResult(byte[].class).getResponseBodyContent();
+                if (answer == null || !new String(answer, StandardCharsets.UTF_8).startsWith("backend ")) {
+                    missing.add(method + " " + path.getKey());
+                }
+            }
+        }
+        assertThat(missing).isEmpty();
     }
 
     @Test

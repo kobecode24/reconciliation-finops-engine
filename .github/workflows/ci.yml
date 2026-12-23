@@ -169,6 +169,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
+      - name: Text recognition for scanned statements
+        run: sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por
       - run: make up build
       - run: scripts/services.sh start
         env:

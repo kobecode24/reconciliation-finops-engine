@@ -119,3 +119,25 @@ test('a damaged file is refused with an explanation', async ({ browser }) => {
     await maker.locator('tbody a').first().click()
     await expect(maker.getByRole('alert')).toContainText('The balances do not add up')
 })
+
+test('a scanned statement is read, checked by a person and imported', async ({ browser }) => {
+    const maker = await login(browser, 'maker')
+    await maker.getByRole('link', { name: 'New reconciliation' }).click()
+    await maker.getByRole('button', { name: 'New', exact: true }).click()
+    await maker.getByLabel('Name', { exact: true }).fill(`Scans ${Date.now()}`)
+    await maker.getByLabel('Currency').fill('GBP')
+    await maker.getByRole('button', { name: 'Create' }).click()
+    // The bank printed 38 rows; its closing balance was falsified by 10.00
+    await maker.getByLabel('Drop bank statements here or click').setInputFiles('e2e/files/scanned-statement.pdf')
+    await maker.getByRole('link', { name: 'Uploaded, see import' }).click()
+
+    await expect(maker.getByText('38 rows, 0 to check')).toBeVisible({ timeout: 60_000 })
+    await expect(maker.getByRole('img', { name: 'Page 1 of the statement' })).toBeVisible()
+    await expect(maker.getByText('Opening balance and movements give -12480.65, but the closing balance is -12470.65.')).toBeVisible()
+    await expect(maker.getByRole('button', { name: 'Import', exact: true })).toBeDisabled()
+    await maker.getByLabel('Closing balance').fill('-12480.65')
+    await expect(maker.getByText('The balances add up.')).toBeVisible()
+    await maker.getByRole('button', { name: 'Import', exact: true }).click()
+    await expect(maker.getByText('38 transactions')).toBeVisible()
+    await expect(maker.getByText('Imported', { exact: true })).toBeVisible()
+})

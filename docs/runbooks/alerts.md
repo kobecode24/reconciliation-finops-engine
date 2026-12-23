@@ -62,7 +62,7 @@ A message failed several times and was put aside, so that the ones behind it can
 
    ```bash
    docker exec finops-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
-     --topic <topic>-dlt --from-beginning --max-messages 5 --property print.headers=true
+     --topic <topic>-dlt --from-beginning --max-messages 5 --formatter-property print.headers=true
    ```
 2. Repair the cause and send it again: [Kafka recovery](kafka-recovery.md). All consumers ignore what they already know.
 

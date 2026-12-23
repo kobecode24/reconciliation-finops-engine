@@ -19,13 +19,13 @@ kubectl get pods -n finops -o wide
 # View recent events
 kubectl get events -n finops --sort-by='.lastTimestamp' | tail -20
 
-# Check circuit breaker states
-curl -s http://api-gateway:8080/actuator/health | jq '.components'
+# Which dependency is down?
+curl -s http://api-gateway:8080/api/v1/health
 ```
 
 ### 2. Check Monitoring Stack
-- **Grafana**: `https://grafana.finops.example.com` → FinOps Reconciliation dashboard
-- **Prometheus Alerts**: Check firing alerts at `/alerts`
+- **Grafana**: dashboard *FinOps: Overview*, and from there to the services, traces and logs
+- **The alert itself**: [what to do when an alert fires](alerts.md)
 - **Temporal Web UI**: `http://temporal-web:8088` → workflow history
 
 ### 3. Common Incident Patterns
@@ -34,7 +34,7 @@ curl -s http://api-gateway:8080/actuator/health | jq '.components'
 |---------|-----------|-----|
 | 502/503 from Gateway | Backend pods not ready | `kubectl rollout restart deployment/reconciliation-worker -n finops` |
 | Growing Kafka consumer lag | Worker processing bottleneck | Scale workers: `kubectl scale deployment/reconciliation-worker --replicas=5 -n finops` |
-| Temporal workflow stuck | Activity heartbeat timeout | Check worker logs, verify MinIO/PG connectivity |
+| Temporal workflow stuck | The last error is in its pending activity | Repair the cause; it is repeated for ten minutes and then marked as failed |
 | JWT 401 errors | Keycloak cert rotation | Restart gateway to refresh JWKS cache |
 | OOMKilled pods | Memory limit too low | Increase limit in K8s manifest, redeploy |
 
