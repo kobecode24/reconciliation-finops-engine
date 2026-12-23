@@ -1,0 +1,10 @@
+# The language model on an NVIDIA card, see "ollama" in docker-compose.yml
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

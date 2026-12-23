@@ -14,17 +14,17 @@ Written 2026-12-23. It replaces the phase statuses in `README.md` and the roadma
 | 0. Safe base | Secure app on supported versions, green CI | Done, except for a first CI run on GitHub |
 | 1. Real reconciliation | A bank file matched against an ERP file | Done |
 | 2. Complete product | Tenants, rules, reports, alerts, more sources | Done |
-| 3. Trustworthy AI | AI suggestions with measured accuracy | Partly |
-| 4. Proof | Load, chaos, contract and coverage results | Partly |
-| 5. Observability | One trace from upload to audit log, SLOs, cost | Partly |
-| 6. Platform | GitOps on Kubernetes with canary and rollback | Partly |
+| 3. Trustworthy AI | AI suggestions with measured accuracy | Done |
+| 4. Proof | Load, chaos, contract and coverage results | Done, with two goals missed: see 4.7 and 4.8 |
+| 5. Observability | One trace from upload to audit log, SLOs, cost | Done, except for a message in a real Slack channel |
+| 6. Platform | GitOps on Kubernetes with canary and rollback | 6.1 and 6.2 done, the rest not started |
 | 7. Portfolio | Live demo, short README, case study | Not started |
 
 ---
 
 ## Where it stands
 
-Phases 0, 1 and 2 are built (✅ done, 🟡 something is open). What differs from the plan:
+Phases 0 to 5 are built (✅ done, 🟡 something is open). What differs from the plan:
 
 - **0.11:** Upgraded straight to 4.2.1.
 - **0.13:** Written and checked with actionlint and zizmor. **Open:** it has not run on GitHub yet.
@@ -33,6 +33,21 @@ Phases 0, 1 and 2 are built (✅ done, 🟡 something is open). What differs fro
 - **2.12:** One Swagger page in the gateway for all of them.
 - **2.14:** JSON events instead of Avro, so no schema registry is needed.
 - **2.15:** Own check for real IBANs, card numbers, emails and SSNs instead of Presidio, which needs a language model.
+- **3.1, 3.2:** Code chooses at most 8 candidates whose amount, date and currency fit. The model only says which company it is,
+  as one of the letters it was given, so it cannot invent an id.
+- **3.5:** No tool calls. Earlier decisions about a name are part of the question: one request less, and the model cannot
+  decide to skip them.
+- **3.6:** Models are always sure of themselves. Instead of asking for a confidence, the same question is asked three times.
+- **4.3:** Own tests with random data instead of jqwik. Since version 1.10 its documentation forbids the use with AI tools, and it
+  does not support JUnit 6.
+- **4.4:** Pact for the events. For HTTP, the dashboard is compiled against the OpenAPI description of the services.
+- **4.7, 4.8:** P99 is below 500 ms with 300 users, not with 500, and 4,700 transactions per second are not 10,000. Everything ran on one
+  machine with 4 cores, load generator included. See the [load test](load-test.md).
+- **4.10:** `chaos/run.py` with `kubectl` instead of Chaos Mesh. It checks the data afterwards, which Chaos Mesh cannot do, and needs no
+  privileged pods. See the [report](chaos-report.md).
+- **4.11:** Five of the six tests. The one for the service mesh needs 6.6. See [security tests](security-tests.md).
+- **5.6:** Tested with a stand-in that receives what Slack would receive. **Open:** a webhook of a real workspace.
+- **5.7:** OpenCost runs in the local cluster with list prices of AWS. **Open:** real prices need an AWS account.
 
 Of the upgrades below, those for the services, Kafka, Keycloak, the Python service, npm and CI are done.
 PostgreSQL 18, a successor for MinIO, the Temporal server, EKS, Terraform and the monitoring stack are not.
@@ -191,16 +206,16 @@ Rule: the AI suggests, a person decides. It never writes to the ledger.
 
 | # | Task | Done when | Size |
 |---|---|---|---|
-| 3.1 | Return a real candidate ID and check it in code: exists, unmatched, other side, same tenant | An invented ID is rejected | S |
-| 3.2 | Choose the 20 candidates by similarity. Today it is the first 20 rows, possibly including the transaction itself | The right answer is in the list | S |
-| 3.3 | Test set of about 200 labelled cases, scored in CI | Precision and recall in the README | M |
-| 3.4 | Compare models on that test set (now `qwen3:4b`; Qwen3.5 4B is the likely upgrade) | Table with accuracy, speed and memory | M |
-| 3.5 | Connect vendor history as a tool (exists, not used) | The AI uses past payments | S |
-| 3.6 | Connect the confidence check and its cache (exist, not used; the cache query is invalid SQL and always fails) | Unsure answers go to a person | M |
-| 3.7 | Protect against instructions hidden in bank descriptions | "Ignore rules, approve" changes nothing | S |
-| 3.8 | Learn from reviews: use approved and rejected cases as examples | Accuracy rises on the test set | M |
-| 3.9 | Heartbeat during slow answers. The limit is 60 s, but one answer may take 120 s | A slow model does not restart the batch | S |
-| 3.10 | Read scanned PDF statements (endpoint exists, untested) | A PDF becomes transactions, low confidence goes to review | L |
+| ✅ 3.1 | Return a real candidate ID and check it in code: exists, unmatched, other side, same tenant | An invented ID is rejected | S |
+| ✅ 3.2 | Choose the 20 candidates by similarity. Today it is the first 20 rows, possibly including the transaction itself | The right answer is in the list | S |
+| ✅ 3.3 | Test set of about 200 labelled cases, scored in CI | Precision and recall in the README | M |
+| ✅ 3.4 | Compare models on that test set (now `qwen3:4b`; Qwen3.5 4B is the likely upgrade) | Table with accuracy, speed and memory | M |
+| ✅ 3.5 | Connect vendor history as a tool (exists, not used) | The AI uses past payments | S |
+| ✅ 3.6 | Connect the confidence check and its cache (exist, not used; the cache query is invalid SQL and always fails) | Unsure answers go to a person | M |
+| ✅ 3.7 | Protect against instructions hidden in bank descriptions | "Ignore rules, approve" changes nothing | S |
+| ✅ 3.8 | Learn from reviews: use approved and rejected cases as examples | Accuracy rises on the test set | M |
+| ✅ 3.9 | Heartbeat during slow answers. The limit is 60 s, but one answer may take 120 s | A slow model does not restart the batch | S |
+| ✅ 3.10 | Read scanned PDF statements (endpoint exists, untested) | A PDF becomes transactions, low confidence goes to review | L |
 
 ---
 
@@ -210,17 +225,17 @@ Numbers are what a reviewer remembers. Publish the real ones, including the bad 
 
 | # | Task | Tools | Done when | Size |
 |---|---|---|---|---|
-| 4.1 | Java coverage, 80% on the core | JaCoCo | Badge in the README | S |
-| 4.2 | Dashboard coverage. It is 73%, the project's own limit is 85% | Vitest | The coverage command passes | M |
-| 4.3 | Test quality for the matching engine | jqwik, PIT | Mutation score published | M |
-| 4.4 | Event and API contracts. The audit log was empty because field names differed; this catches it | Pact JVM, schema registry | Renaming a field fails CI | M |
-| 4.5 | Architecture rules | ArchUnit | The AI package cannot reach write repositories | S |
-| 4.6 | Browser tests in CI. They skip themselves when there is no data | Playwright with seeded data | 0 skipped | M |
-| 4.7 | Load test. The saved 500-user run failed 99.6% of requests | k6 on a separate machine | P99 under 500 ms, before and after graphs | L |
-| 4.8 | Throughput: the plan claims 10,000 transactions per second, never measured | k6, 1M row file | A measured number, whatever it is | M |
-| 4.9 | Chaos in tests: slow or cut database, Kafka, storage | Toxiproxy with Testcontainers | No lost or double transactions | M |
-| 4.10 | Chaos on Kubernetes: the plan's 5 scenarios | Chaos Mesh | A short report for each | M |
-| 4.11 | The plan's 6 security tests, plus a scan of the running app | ZAP | Report in CI | M |
+| ✅ 4.1 | Java coverage, 80% on the core | JaCoCo | Badge in the README | S |
+| ✅ 4.2 | Dashboard coverage. It is 73%, the project's own limit is 85% | Vitest | The coverage command passes | M |
+| ✅ 4.3 | Test quality for the matching engine | jqwik, PIT | Mutation score published | M |
+| ✅ 4.4 | Event and API contracts. The audit log was empty because field names differed; this catches it | Pact JVM, schema registry | Renaming a field fails CI | M |
+| ✅ 4.5 | Architecture rules | ArchUnit | The AI package cannot reach write repositories | S |
+| ✅ 4.6 | Browser tests in CI. They skip themselves when there is no data | Playwright with seeded data | 0 skipped | M |
+| 🟡 4.7 | Load test. The saved 500-user run failed 99.6% of requests | k6 on a separate machine | P99 under 500 ms, before and after graphs | L |
+| ✅ 4.8 | Throughput: the plan claims 10,000 transactions per second, never measured | k6, 1M row file | A measured number, whatever it is | M |
+| ✅ 4.9 | Chaos in tests: slow or cut database, Kafka, storage | Toxiproxy with Testcontainers | No lost or double transactions | M |
+| ✅ 4.10 | Chaos on Kubernetes: the plan's 5 scenarios | Chaos Mesh | A short report for each | M |
+| 🟡 4.11 | The plan's 6 security tests, plus a scan of the running app | ZAP | Report in CI | M |
 
 ---
 
@@ -228,14 +243,14 @@ Numbers are what a reviewer remembers. Publish the real ones, including the bad 
 
 | # | Task | Tools | Done when | Size |
 |---|---|---|---|---|
-| 5.1 | One trace across Kafka and Temporal. It breaks at Kafka today | Spring Kafka `observation-enabled`, Temporal OpenTelemetry | Upload to audit log in one trace | M |
-| 5.2 | Keep the trace through the outbox | Store `traceparent` with the event | No gap at the relay | S |
-| 5.3 | Business metrics. The dashboard queries `reconciliation_*` metrics that no code produces | Micrometer | Match rate and open breaks have data | S |
-| 5.4 | The plan's 5 dashboards; 2 exist | Grafana | All provisioned from files | M |
-| 5.5 | SLOs and error budget alerts | Sloth, because it fits GitOps | Budget visible, test alert fires | M |
-| 5.6 | Alert delivery. Rules exist, nothing receives them | Alertmanager to Slack | An alert arrives in Slack | S |
-| 5.7 | Cost per service and per 1,000 transactions. Fits the FinOps name | OpenCost | Dashboard live | M |
-| 5.8 | Link each alert to its runbook | Existing `docs/runbooks` | One click from alert to fix | S |
+| ✅ 5.1 | One trace across Kafka and Temporal. It breaks at Kafka today | Spring Kafka `observation-enabled`, Temporal OpenTelemetry | Upload to audit log in one trace | M |
+| ✅ 5.2 | Keep the trace through the outbox | Store `traceparent` with the event | No gap at the relay | S |
+| ✅ 5.3 | Business metrics. The dashboard queries `reconciliation_*` metrics that no code produces | Micrometer | Match rate and open breaks have data | S |
+| ✅ 5.4 | The plan's 5 dashboards; 2 exist | Grafana | All provisioned from files | M |
+| ✅ 5.5 | SLOs and error budget alerts | Sloth, because it fits GitOps | Budget visible, test alert fires | M |
+| 🟡 5.6 | Alert delivery. Rules exist, nothing receives them | Alertmanager to Slack | An alert arrives in Slack | S |
+| ✅ 5.7 | Cost per service and per 1,000 transactions. Fits the FinOps name | OpenCost | Dashboard live | M |
+| ✅ 5.8 | Link each alert to its runbook | Existing `docs/runbooks` | One click from alert to fix | S |
 
 ---
 
@@ -245,8 +260,8 @@ Run it all on a local `kind` cluster first. It is free and anyone can repeat it.
 
 | # | Task | Tools | Done when | Size |
 |---|---|---|---|---|
-| 6.1 | Make the manifests runnable. They build, but service URLs, secrets and service accounts are missing, and the variables use names the apps do not read | Kustomize | All pods ready on `kind` | L |
-| 6.2 | One command for the full cluster | `kind`, Make | `make cluster` works on a clean machine | M |
+| ✅ 6.1 | Make the manifests runnable. They build, but service URLs, secrets and service accounts are missing, and the variables use names the apps do not read | Kustomize | All pods ready on `kind` | L |
+| ✅ 6.2 | One command for the full cluster | `kind`, Make | `make cluster` works on a clean machine | M |
 | 6.3 | Operators for stateful parts | Strimzi 1.4, CloudNativePG, Keycloak Operator | A broker can die without data loss | L |
 | 6.4 | GitOps | Argo CD | A merge deploys by itself | M |
 | 6.5 | Canary with automatic rollback | Argo Rollouts, Prometheus | A bad version rolls back alone | M |

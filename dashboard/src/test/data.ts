@@ -17,7 +17,7 @@ export const openItem = (id: string, side: 'BANK' | 'ERP', counterparty: string)
 
 export const proposal: Match = {
     id: 'm1', runId: 'r1', runName: 'Main March', locked: false, rule: 'AI', status: 'PROPOSED', residual: '-15.0000', currency: 'EUR',
-    discrepancy: true, confidence: 85, reason: 'Wire fee', model: 'qwen3', proposedBy: null, decidedBy: null, decidedAt: null, decisionNote: null,
+    discrepancy: true, confidence: 85, reason: 'Wire fee', model: 'gemma4', proposedBy: null, decidedBy: null, decidedAt: null, decisionNote: null,
     members: [
         { id: 't1', side: 'BANK', reference: 'X1', amount: '985.0000', currency: 'EUR', date: '2026-03-01', counterparty: 'GLOBALPAY', description: null, fileName: 'b', uploadedBy: 'u1' },
         { id: 't2', side: 'ERP', reference: 'X2', amount: '1000.0000', currency: 'EUR', date: '2026-03-01', counterparty: 'GlobalPay Ltd', description: null, fileName: 'l', uploadedBy: 'u1' },

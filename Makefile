@@ -1,4 +1,4 @@
-.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan
+.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down
 
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
@@ -39,7 +39,7 @@ slo:
 dashboards:
 	python3 monitoring/grafana/dashboards.py
 
-# Asks a real model about the labelled cases: make ai-eval MODEL=qwen3.5:4b
+# Asks a real model about the labelled cases: make ai-eval MODEL=gemma4:e2b-it-qat
 ai-eval:
 	mvn -B -q test -pl common,reconciliation-worker -Dtest=AiEvaluation -Dsurefire.failIfNoSpecifiedTests=false -Dai.model=$(MODEL)
 	python3 scripts/ai_report.py -v reconciliation-worker/target/ai/*.jsonl
@@ -51,3 +51,10 @@ mutation:
 # Attacks the running system with OWASP ZAP, about 10 minutes. How to start the system for it: zap/scan.py
 security-scan:
 	python3 zap/scan.py
+
+# Everything in a Kubernetes cluster on this machine. Then chaos/run.py breaks parts of it
+cluster:
+	k8s/cluster.sh up
+
+cluster-down:
+	k8s/cluster.sh down
