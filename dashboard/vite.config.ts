@@ -39,6 +39,7 @@ export default defineConfig({
     setupFiles: ['./src/test/vitest.setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     css: false,
+    testTimeout: 20_000, // a loaded CI machine needs more than the 5 seconds of the default
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

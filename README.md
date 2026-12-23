@@ -35,6 +35,20 @@ make dashboard
 Then open <http://localhost:5173> and sign in as `maker` / `maker123`. Users, addresses, file formats and
 how it works: [Getting started](docs/getting-started.md). What is done and what comes next: [Roadmap](docs/ROADMAP.md).
 
+## 📊 Measured
+
+Everything on one machine with 4 cores and 16 GB, load generator included. The goals are from the plan below.
+
+| What | Goal | Result | |
+|---|---|---|---|
+| 500 users at the same time | P99 under 500 ms, under 1% errors | P99 1.4 s, **no errors** | [Load test](docs/load-test.md) |
+| Reconcile 1,000,000 transactions | 10,000 per second | 4,969 per second, 3 min 21 s, with 768 MB of heap | [Load test](docs/load-test.md) |
+| Worker, Kafka broker, database, network or storage fails during imports | nothing lost, nothing doubled | 5 of 5 passed | [Chaos report](docs/chaos-report.md) |
+| Suggestions of the language model | - | AI_RESULT | [AI evaluation](docs/ai-evaluation.md) |
+| Security scan of the running system | - | 172 checks passed, no internal error in 18,700 requests | [Security tests](docs/security-tests.md) |
+| Tests | 80% of the lines | 94% Java, 94% dashboard | `make test` |
+| Changes to the matching code that a test notices | - | 89% of 292 | `make mutation` |
+
 > The rest of this document is the original plan. Where it differs from the code, the code is right.
 
 ---
