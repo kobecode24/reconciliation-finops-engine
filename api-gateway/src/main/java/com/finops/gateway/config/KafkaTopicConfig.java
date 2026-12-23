@@ -20,7 +20,6 @@ public class KafkaTopicConfig {
     public NewTopic batchIngestionTopic() {
         return TopicBuilder.name(BATCH_INGESTION_TOPIC)
                 .partitions(3)
-                .replicas(1)
                 .build();
     }
 
@@ -28,7 +27,6 @@ public class KafkaTopicConfig {
     public NewTopic auditEventsTopic() {
         return TopicBuilder.name(AUDIT_EVENTS_TOPIC)
                 .partitions(3)
-                .replicas(1)
                 .build();
     }
 
@@ -36,7 +34,6 @@ public class KafkaTopicConfig {
     public NewTopic notificationEventsTopic() {
         return TopicBuilder.name(NOTIFICATION_EVENTS_TOPIC)
                 .partitions(3)
-                .replicas(1)
                 .build();
     }
 }

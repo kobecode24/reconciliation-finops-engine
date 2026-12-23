@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 GATEWAY, KEYCLOAK, STORAGE = "http://localhost:18080/api/v1", "http://localhost:18081", "http://localhost:19000"
-CONTEXT = "kind-finops"
+CONTEXT, NODE = "kind-finops", "finops-control-plane"
 FILES, ROWS = 6, 20_000
 
 
@@ -90,15 +90,19 @@ def process_files_while(break_it):
                 states[batch] = state
         time.sleep(1)
     recovered = time.time() - broken
-    time.sleep(5)
+    audited = (f"SELECT count(DISTINCT entity_id) FROM audit_log WHERE event_type = 'BATCH_IMPORTED' AND entity_id IN "
+               f"(SELECT id FROM reconciliation_batches WHERE account_id = '{account}')")
+    while time.time() - broken < 900 and (int(sql(audited)) < len(states) or int(sql("SELECT count(*) FROM outbox_events"))):
+        time.sleep(1)
+    delivered = time.time() - broken
     where = f"batch_id IN (SELECT id FROM reconciliation_batches WHERE account_id = '{account}')"
     result = {
         "files unfinished when it broke": int(unfinished), "all files done after seconds": round(recovered),
+        "all events delivered after seconds": round(delivered),
         "files imported": sum(state == "IMPORTED" for state in states.values()), "files": FILES + 1,
         "rows": int(sql(f"SELECT count(*) FROM transactions WHERE {where}")), "rows expected": (FILES + 1) * ROWS,
         "rows doubled": int(sql(f"SELECT count(*) - count(DISTINCT (batch_id, row_number)) FROM transactions WHERE {where}")),
-        "files in the audit log": int(sql(f"SELECT count(DISTINCT entity_id) FROM audit_log WHERE event_type = 'BATCH_IMPORTED' AND entity_id IN "
-                                          f"(SELECT id FROM reconciliation_batches WHERE account_id = '{account}')")),
+        "files in the audit log": int(sql(audited)),
         "events left in the outbox": int(sql("SELECT count(*) FROM outbox_events")),
     }
     result["passed"] = (result["files imported"] == result["files"] == result["files in the audit log"]
@@ -118,8 +122,8 @@ def worker():
 def kafka():
     """One of three brokers disappears and stays away until the work is done."""
     try:
-        return process_files_while(lambda: kubectl("delete", "pod", "kafka-1", "--force", "--grace-period=0") and None or
-                                   kubectl("scale", "statefulset/kafka", "--replicas=2"))
+        return process_files_while(lambda: (kubectl("scale", "statefulset/kafka", "--replicas=2"),
+                                            kubectl("delete", "pod", "kafka-2", "--force", "--grace-period=0")))
     finally:
         kubectl("scale", "statefulset/kafka", "--replicas=3")
         wait_ready("statefulset", "kafka")
@@ -130,19 +134,23 @@ def postgres():
     return process_files_while(lambda: kubectl("delete", "pod", "postgres-0", "--force", "--grace-period=0"))
 
 
-PARTITION = json.dumps({
-    "apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "chaos-partition"},
-    "spec": {"podSelector": {"matchLabels": {"app": "reconciliation-worker"}}, "policyTypes": ["Egress", "Ingress"], "egress": [], "ingress": []}})
-
-
 def network():
     """The workers are cut off from everything for 40 seconds, but keep running."""
     def cut():
-        kubectl("apply", "-f", "-", stdin=PARTITION)
-        time.sleep(40)
-        ready = kubectl("get", "deploy", "reconciliation-worker", "-o", "jsonpath={.status.readyReplicas}")
-        print("  workers ready while cut off:", ready or 0)
-        kubectl("delete", "networkpolicy", "chaos-partition")
+        # In the firewall of the node: a network policy would let open connections live
+        addresses = kubectl("get", "pods", "-l", "app=reconciliation-worker", "-o", "jsonpath={.items[*].status.podIP}").split()
+        rules = [[flag, address, "-j", "DROP"] for address in addresses for flag in ("-s", "-d")]
+        firewall = lambda action, rule: subprocess.run(["docker", "exec", NODE, "iptables", action, "FORWARD", *rule], check=True)
+        for rule in rules:
+            firewall("-I", rule)
+        try:
+            time.sleep(35)
+            probe = subprocess.run(["kubectl", "--context", CONTEXT, "-n", "finops", "exec", "deploy/reconciliation-worker", "--",
+                                    "timeout", "5", "bash", "-c", "</dev/tcp/postgres/5432"], capture_output=True)
+            assert probe.returncode != 0, "the workers still reach the database"
+        finally:
+            for rule in rules:
+                firewall("-D", rule)
     return process_files_while(cut)
 
 
