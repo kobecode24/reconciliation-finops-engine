@@ -22,6 +22,7 @@ spec:
         prometheus.io/path: "/actuator/prometheus"
     spec:
       serviceAccountName: finops-gateway-sa
+      enableServiceLinks: false # otherwise REDIS_PORT is "tcp://10...", because there is a service "redis"
       containers:
         - name: api-gateway
           image: finops/api-gateway:latest

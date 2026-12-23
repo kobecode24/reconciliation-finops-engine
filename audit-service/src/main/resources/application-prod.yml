@@ -1,20 +1,14 @@
-# ═══════════════════════════════════════════════════════════════
-#  Audit Service — Production Profile
-#  CRITICAL: Liquibase disabled — migrations run via K8s Init Container
-# ═══════════════════════════════════════════════════════════════
-
+# Production. Migrations run at the start of the first instance; the others wait for its lock.
 spring:
-  liquibase:
-    enabled: false # Directive 4: Decouple migrations from app startup
-
-  jpa:
-    hibernate:
-      ddl-auto: validate
-
   datasource:
     hikari:
       maximum-pool-size: 15
       minimum-idle: 5
+
+management:
+  tracing:
+    sampling:
+      probability: 0.1
 
 logging:
   level:

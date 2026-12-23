@@ -17,8 +17,9 @@ up() {
         kind load docker-image --name finops "finops/$image:local"
     done
     # The scripts of the database and the Keycloak realm are outside of the k8s folder
-    kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/overlays/chaos | kubectl apply -f -
-    kubectl apply -k k8s/overlays/local-monitoring
+    kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/overlays/chaos | kubectl apply --server-side -f -
+    # Server-side, because the dashboards are too large for the annotation that a normal apply writes
+    kubectl apply --server-side -k k8s/overlays/local-monitoring
     for workload in $(kubectl get -n finops statefulset,deployment -o name); do
         kubectl rollout status -n finops "$workload" --timeout=15m
     done

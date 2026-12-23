@@ -30,7 +30,7 @@ spec:
           ports: [{ containerPort: 5432 }]
           volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
           readinessProbe:
-            exec: { command: [pg_isready, -d, finops] }
+            exec: { command: [pg_isready, -U, finops, -d, finops] }
             periodSeconds: 3
           resources:
             requests: { memory: 256Mi, cpu: 200m }
