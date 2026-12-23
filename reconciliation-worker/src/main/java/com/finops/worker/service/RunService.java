@@ -78,11 +78,20 @@ public class RunService {
     }
 
     /**
-     * Starts a run over everything that is open on the account.
+     * Starts a run over everything that is open on the account of the batch. Does nothing if a run
+     * has already looked at the batch: the import of the other side started it.
      *
      * @throws ConflictException if one side is missing or a run is already working
      */
-    public void startAutomatically(UUID accountId) {
+    public void startAutomatically(UUID batchId) {
+        boolean done = jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM transactions t WHERE t.batch_id = :batch
+                          AND (t.match_group_id IS NOT NULL OR EXISTS (SELECT 1 FROM breaks b WHERE b.transaction_id = t.row_id)))""")
+                .param("batch", batchId).query(Boolean.class).single();
+        if (done) {
+            return;
+        }
+        UUID accountId = batches.findById(batchId).orElseThrow(() -> new NotFoundException("Batch")).getAccountId();
         Period period = jdbc.sql("""
                         SELECT coalesce(min(t.transaction_date), current_date) AS first,
                                coalesce(max(t.transaction_date), current_date) AS last

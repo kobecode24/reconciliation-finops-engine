@@ -18,16 +18,15 @@ public class RunWorkflowImpl implements RunWorkflow {
 
     private final RunActivities activities = Workflow.newActivityStub(RunActivities.class,
             ActivityOptions.newBuilder()
-                    .setStartToCloseTimeout(Duration.ofMinutes(30))
+                    .setStartToCloseTimeout(Duration.ofMinutes(1))
                     .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(5).build())
                     .build());
 
-    /** The model is slow and optional: fewer attempts, and a heartbeat after every item. */
-    private final RunActivities model = Workflow.newActivityStub(RunActivities.class,
+    private final RunActivities longActivities = Workflow.newActivityStub(RunActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
-                    .setHeartbeatTimeout(Duration.ofMinutes(5))
-                    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(2).build())
+                    .setHeartbeatTimeout(Heartbeat.TIMEOUT)
+                    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(3).build())
                     .build());
 
     private boolean decided;
@@ -35,7 +34,7 @@ public class RunWorkflowImpl implements RunWorkflow {
     @Override
     public void reconcile(WorkItem run) {
         try {
-            activities.match(run);
+            longActivities.match(run);
             askModel(run);
             waitForDecisions(run);
             activities.complete(run);
@@ -48,7 +47,7 @@ public class RunWorkflowImpl implements RunWorkflow {
 
     private void askModel(WorkItem run) {
         try {
-            model.suggest(run);
+            longActivities.suggest(run);
         } catch (ActivityFailure e) {
             // Without the model the items simply stay open
             Workflow.getLogger(RunWorkflowImpl.class).warn("No suggestions for run {}", run.id(), e);

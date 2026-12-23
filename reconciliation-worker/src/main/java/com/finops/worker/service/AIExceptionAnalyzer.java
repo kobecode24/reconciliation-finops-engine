@@ -59,47 +59,27 @@ public class AIExceptionAnalyzer {
     }
 
     /**
-     * Analyzes an unmatched transaction against a list of candidates using AI.
+     * Asks the model for the best candidate.
      *
-     * @param unmatched   the unmatched transaction to analyze
-     * @param candidates  potential matching candidates
-     * @return AI suggestion wrapped in Optional, or empty on failure (fail-open)
+     * @return empty if the answer cannot be used
+     * @throws RuntimeException if the model cannot be reached
      */
     public Optional<AISuggestion> analyze(Item unmatched, List<Item> candidates) {
+        var converter = new BeanOutputConverter<>(AISuggestion.class);
+        var options = OllamaChatOptions.builder()
+                .model(modelName)
+                .temperature(temperature)
+                .topP(topP)
+                .disableThinking()
+                .outputSchema(converter.getJsonSchema()) // the server enforces it, so the prompt need not ask
+                .build();
+        ChatResponse response = chatModel.call(new Prompt(List.of(
+                new SystemMessage(loadSystemPrompt()),
+                new UserMessage(buildUserPrompt(unmatched, candidates))), options));
         try {
-            var converter = new BeanOutputConverter<>(AISuggestion.class);
-
-            // Correction #2: Schema via API, NOT prompt text
-            // Correction #13: .disableThinking() — API-level hard switch (NOT /no_think in prompt)
-            // Correction #14: temp=0.7 — official Qwen3 non-thinking training distribution
-            var options = OllamaChatOptions.builder()
-                    .model(modelName)
-                    .temperature(temperature)
-                    .topP(topP)
-                    .disableThinking()
-                    .outputSchema(converter.getJsonSchema())
-                    .build();
-
-            // Clean prompt — NO /no_think, NO JSON instructions (Correction #13)
-            String userPrompt = buildUserPrompt(unmatched, candidates);
-            Prompt prompt = new Prompt(List.of(
-                    new SystemMessage(loadSystemPrompt()),
-                    new UserMessage(userPrompt)      // Clean text only — no CLI directives
-            ), options);
-
-            ChatResponse response = chatModel.call(prompt);
-            String json = response.getResult().getOutput().getText();
-
-            log.debug("AI raw response for tx={}: {}", unmatched.id(), json);
-
-            // Correction #9: Defensive deserialization
-            AISuggestion suggestion = converter.convert(json);
-            return Optional.ofNullable(suggestion);
-
-        } catch (Exception e) {
-            // Correction #9: NEVER crash the pipeline on AI failure
-            log.warn("AI analysis failed for tx={}: {}. Fail-open: transaction remains UNMATCHED.",
-                     unmatched.id(), e.getMessage());
+            return Optional.ofNullable(converter.convert(response.getResult().getOutput().getText()));
+        } catch (RuntimeException e) {
+            log.warn("Unusable answer for transaction {}: {}", unmatched.id(), e.getMessage());
             return Optional.empty();
         }
     }

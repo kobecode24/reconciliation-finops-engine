@@ -82,11 +82,10 @@ public class StatementImportService {
     /**
      * Imports the file in one transaction: after an error no part of it is left behind.
      *
-     * @param progress called after every chunk
      * @throws StatementFormatException if the file cannot be read or its balances do not add up
      */
     @Transactional(rollbackFor = Exception.class)
-    public void importFile(UUID batchId, Runnable progress) throws IOException {
+    public void importFile(UUID batchId) throws IOException {
         ReconciliationBatch batch = batch(batchId);
         if (batch.getStatus() == BatchStatus.IMPORTED) {
             return; // the attempt before was committed but not reported
@@ -95,7 +94,7 @@ public class StatementImportService {
                 .orElseThrow(() -> new StatementFormatException("The account of this statement does not exist"));
 
         MessageDigest sha256 = sha256();
-        Writer writer = new Writer(batch, account, progress);
+        Writer writer = new Writer(batch, account);
         try (InputStream stored = storage.open(batch.getFilePath())) {
             InputStream file = new DigestInputStream(stored, sha256) {
                 @Override
@@ -177,7 +176,6 @@ public class StatementImportService {
     private final class Writer implements StatementSink {
         private final ReconciliationBatch batch;
         private final Account account;
-        private final Runnable progress;
         private final List<Object[]> chunk = new ArrayList<>(CHUNK_SIZE);
         private final Instant now = Instant.now();
         private int count;
@@ -186,10 +184,9 @@ public class StatementImportService {
         private BigDecimal fileOpening;
         private BigDecimal fileClosing;
 
-        private Writer(ReconciliationBatch batch, Account account, Runnable progress) {
+        private Writer(ReconciliationBatch batch, Account account) {
             this.batch = batch;
             this.account = account;
-            this.progress = progress;
         }
 
         @Override
@@ -286,7 +283,6 @@ public class StatementImportService {
                         uploaded_by, created_at, valid_from, system_from)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)""", chunk);
             chunk.clear();
-            progress.run();
         }
     }
 }

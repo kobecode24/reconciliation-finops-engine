@@ -58,8 +58,7 @@ public class SuggestionService {
         this.model = model;
     }
 
-    /** @param progress called before every question */
-    public void suggest(UUID runId, Runnable progress) {
+    public void suggest(UUID runId) {
         if (analyzer.isEmpty()) {
             return;
         }
@@ -71,7 +70,6 @@ public class SuggestionService {
         List<Item> candidates = new ArrayList<>(open.stream().filter(item -> item.side() == Side.ERP).toList());
 
         for (Item item : questions) {
-            progress.run();
             List<Item> closest = candidates.stream()
                     .filter(candidate -> candidate.amount().signum() == item.amount().signum())
                     .sorted(Comparator.comparing((Item candidate) -> distance(item, candidate)).thenComparing(Item::id))
@@ -79,8 +77,15 @@ public class SuggestionService {
             if (closest.isEmpty()) {
                 continue;
             }
-            analyzer.get().analyze(item, closest)
-                    .filter(suggestion -> suggestion.confidenceScore() >= MIN_CONFIDENCE)
+            Optional<AISuggestion> answer;
+            try {
+                answer = analyzer.get().analyze(item, closest);
+            } catch (RuntimeException e) {
+                // It would fail for the other items too. They stay open, which is always correct
+                log.warn("The model cannot be reached, run {} goes on without it: {}", runId, e.getMessage());
+                return;
+            }
+            answer.filter(suggestion -> suggestion.confidenceScore() >= MIN_CONFIDENCE)
                     .ifPresent(suggestion -> chosen(suggestion, closest).ifPresent(partner -> {
                         transaction.executeWithoutResult(status -> propose(runId, item, partner, suggestion));
                         candidates.remove(partner);

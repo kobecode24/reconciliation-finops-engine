@@ -49,6 +49,10 @@ spring:
       auto-startup: ${reconciliation.worker.enabled}
 
   ai:
+    retry:
+      max-attempts: 2          # the default of 10 would hold up every run while the model is down
+      backoff:
+        initial-interval: 1s
     model:
       chat: ${AI_PROVIDER:ollama}
     ollama:

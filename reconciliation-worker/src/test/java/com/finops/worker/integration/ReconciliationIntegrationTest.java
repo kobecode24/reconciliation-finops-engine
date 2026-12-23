@@ -1,11 +1,13 @@
 package com.finops.worker.integration;
 
 import com.finops.worker.domain.dto.AISuggestion;
+import com.finops.worker.service.RunService;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.JsonNode;
@@ -28,6 +30,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,6 +71,9 @@ class ReconciliationIntegrationTest extends IntegrationTest {
             BANK,B1,2026-03-01,500.00,EUR,Alpha
             ERP,E1,2026-01-01,480.00,EUR,Omega
             """;
+
+    @Autowired
+    private RunService runService;
 
     // ── Runs ──────────────────────────────────────────────────────────
 
@@ -196,6 +203,10 @@ class ReconciliationIntegrationTest extends IntegrationTest {
             JsonNode runs = read(fetch("checker", "/runs")).get("content");
             return runs.size() == 1 && runs.get(0).get("matched").asInt() == 4;
         });
+        // The import of the second file runs again, for example after a crash
+        inTenant(() -> { runService.startAutomatically(ledger); return null; });
+        assertThat(read(fetch("checker", "/runs")).get("content")).hasSize(1);
+
         List<String> answers = new ArrayList<>();
         try (var consumer = new KafkaConsumer<String, String>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
@@ -329,6 +340,15 @@ class ReconciliationIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.approved").value(1));
         waitForRun(run, "COMPLETED");
         assertThat(breaks("")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a run goes on if the model cannot be reached, and asks it only once")
+    void modelIsDown() throws Exception {
+        when(analyzer.analyze(any(), any())).thenThrow(new IllegalStateException("connection refused"));
+        UUID run = runOfSingleFile(UNRELATED + "BANK,B2,2026-03-01,600.00,EUR,Beta\n");
+        assertThat(waitForRun(run, "COMPLETED").get("open").asInt()).isEqualTo(3);
+        verify(analyzer, times(1)).analyze(any(), any());
     }
 
     @Test

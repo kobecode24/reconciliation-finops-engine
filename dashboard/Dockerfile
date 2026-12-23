@@ -8,7 +8,7 @@ ARG VITE_OIDC_AUTHORITY=http://localhost:8180/realms/finops
 ENV VITE_OIDC_AUTHORITY=$VITE_OIDC_AUTHORITY
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine-slim
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 ENV GATEWAY_URL=http://api-gateway:8080

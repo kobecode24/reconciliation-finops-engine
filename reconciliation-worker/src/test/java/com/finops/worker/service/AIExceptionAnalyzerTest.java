@@ -60,10 +60,8 @@ class AIExceptionAnalyzerTest {
     }
 
     @Test
-    void unusableAnswerOrOutageGivesNoSuggestion() {
+    void unusableAnswerGivesNoSuggestion() {
         answer("I think it is C1");
-        assertThat(analyzer.analyze(item("A"), List.of(item("B")))).isEmpty();
-        when(model.call(any(Prompt.class))).thenThrow(new IllegalStateException("down"));
         assertThat(analyzer.analyze(item("A"), List.of(item("B")))).isEmpty();
     }
 

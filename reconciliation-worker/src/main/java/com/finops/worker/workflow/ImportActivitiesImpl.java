@@ -7,8 +7,6 @@ import com.finops.worker.parser.StatementFormatException;
 import com.finops.worker.service.ConflictException;
 import com.finops.worker.service.RunService;
 import com.finops.worker.service.StatementImportService;
-import io.temporal.activity.Activity;
-import io.temporal.activity.ActivityExecutionContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -27,17 +25,16 @@ public class ImportActivitiesImpl implements ImportActivities {
 
     @Override
     public void importFile(WorkItem batch) {
-        ActivityExecutionContext context = Activity.getExecutionContext();
-        TenantContext.run(batch.tenantId(), () -> {
+        Heartbeat.during(() -> TenantContext.run(batch.tenantId(), () -> {
             imports.markStarted(batch.id());
             try {
-                imports.importFile(batch.id(), () -> context.heartbeat(null));
+                imports.importFile(batch.id());
             } catch (StatementFormatException e) {
                 throw Failures.userError(e.getMessage());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
-        });
+        }));
     }
 
     @Override
@@ -48,7 +45,7 @@ public class ImportActivitiesImpl implements ImportActivities {
                 runs.startForSingleFile(batch.id());
             } else if (imported.isAutoReconcile()) {
                 try {
-                    runs.startAutomatically(imported.getAccountId());
+                    runs.startAutomatically(batch.id());
                 } catch (ConflictException e) {
                     // The other side is still missing, or its import has already started the run
                     log.info("No run for batch {}: {}", batch.id(), e.getMessage());

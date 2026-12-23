@@ -4,8 +4,6 @@ import com.finops.common.tenant.TenantContext;
 import com.finops.worker.service.MatchingService;
 import com.finops.worker.service.RunService;
 import com.finops.worker.service.SuggestionService;
-import io.temporal.activity.Activity;
-import io.temporal.activity.ActivityExecutionContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,13 +19,12 @@ public class RunActivitiesImpl implements RunActivities {
 
     @Override
     public void match(WorkItem run) {
-        TenantContext.run(run.tenantId(), () -> matching.match(run.id()));
+        Heartbeat.during(() -> TenantContext.run(run.tenantId(), () -> matching.match(run.id())));
     }
 
     @Override
     public void suggest(WorkItem run) {
-        ActivityExecutionContext context = Activity.getExecutionContext();
-        TenantContext.run(run.tenantId(), () -> suggestions.suggest(run.id(), () -> context.heartbeat(null)));
+        Heartbeat.during(() -> TenantContext.run(run.tenantId(), () -> suggestions.suggest(run.id())));
     }
 
     @Override

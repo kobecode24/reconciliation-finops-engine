@@ -9,17 +9,25 @@ import java.time.Duration;
 
 public class ImportWorkflowImpl implements ImportWorkflow {
 
+    private static final RetryOptions RETRIES = RetryOptions.newBuilder().setMaximumAttempts(5).build();
+
     private final ImportActivities activities = Workflow.newActivityStub(ImportActivities.class,
             ActivityOptions.newBuilder()
+                    .setStartToCloseTimeout(Duration.ofMinutes(1))
+                    .setRetryOptions(RETRIES)
+                    .build());
+
+    private final ImportActivities longActivities = Workflow.newActivityStub(ImportActivities.class,
+            ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
-                    .setHeartbeatTimeout(Duration.ofMinutes(2))
-                    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(5).build())
+                    .setHeartbeatTimeout(Heartbeat.TIMEOUT)
+                    .setRetryOptions(RETRIES)
                     .build());
 
     @Override
     public void importBatch(WorkItem batch) {
         try {
-            activities.importFile(batch);
+            longActivities.importFile(batch);
             activities.startRun(batch);
         } catch (ActivityFailure e) {
             activities.markFailed(batch, Failures.message(e));
