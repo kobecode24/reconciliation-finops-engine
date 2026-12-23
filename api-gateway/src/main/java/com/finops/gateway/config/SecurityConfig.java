@@ -1,5 +1,7 @@
 package com.finops.gateway.config;
 
+import reactor.core.publisher.Mono;
+import com.finops.common.security.VerifiedTokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -133,7 +135,9 @@ public class SecurityConfig {
         // 3. Apply composite validator
         decoder.setJwtValidator(compositeValidator);
 
-        return decoder;
+        VerifiedTokens verified = new VerifiedTokens();
+        return token -> verified.find(token).map(Mono::just)
+                .orElseGet(() -> decoder.decode(token).map(verified::add));
     }
 
     /**

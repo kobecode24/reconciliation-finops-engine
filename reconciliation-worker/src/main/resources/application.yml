@@ -92,6 +92,9 @@ springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:true}
 
+stats:
+  max-age: 10s
+
 pdf:
   tesseract: ${TESSERACT_COMMAND:tesseract}   # only for scanned statements
   languages: ${TESSERACT_LANGUAGES:eng+deu+fra+spa+por}

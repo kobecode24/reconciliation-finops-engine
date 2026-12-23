@@ -70,6 +70,26 @@ class FinopsJwtTest {
     }
 
     @Test
+    @DisplayName("a token that was accepted before is refused once it has expired")
+    void rememberedTokenExpires() throws Exception {
+        VerifiedTokens verified = new VerifiedTokens();
+        Jwt.Builder jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("u1");
+        verified.add(jwt.expiresAt(Instant.now().plusMillis(300)).build());
+        assertThat(verified.find("t")).isPresent();
+        assertThat(verified.find("other")).isEmpty();
+        Thread.sleep(400);
+        assertThat(verified.find("t")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a changed token does not profit from the verified one")
+    void changedToken() throws JOSEException {
+        String token = sign(claims(300).build(), key);
+        decoder.decode(token);
+        assertThatThrownBy(() -> decoder.decode(token.substring(0, token.length() - 4) + "AAAA")).isInstanceOf(JwtException.class);
+    }
+
+    @Test
     void expiredToken() {
         assertThatThrownBy(() -> decoder.decode(sign(claims(-120).build(), key))).isInstanceOf(JwtException.class)
                 .hasMessageContaining("expired");

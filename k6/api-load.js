@@ -1,5 +1,6 @@
 // What 500 people do at the same time: look at the dashboard, at reconciliations and at open items, and now
-// and then upload a file. Each waits 1 to 5 seconds between two pages.
+// and then upload a file (every 200th step, for 500 people about 2,000 files an hour). Each waits 1 to 5 seconds
+// between two pages.
 //
 //   python3 k6/prepare.py && k6 run k6/api-load.js            (VUS=500 DURATION=2m)
 import http from 'k6/http'
@@ -66,7 +67,7 @@ export default function () {
     const dice = Math.random()
     if (dice < 0.35) dashboard()
     else if (dice < 0.7) reconciliation()
-    else if (dice < 0.97) openItems()
+    else if (dice < 0.995) openItems()
     else upload()
     sleep(randomIntBetween(1, 5))
 }

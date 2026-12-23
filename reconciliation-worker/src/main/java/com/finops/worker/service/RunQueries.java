@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -137,31 +138,37 @@ public class RunQueries {
     }
 
     public Page<BreakView> breaks(BreakFilter filter, Pageable page) {
-        String where = """
-                WHERE k.status = :status
-                  AND (:runId::uuid IS NULL OR k.run_id = :runId)
-                  AND (:accountId::uuid IS NULL OR f.account_id = :accountId)
-                  AND (:assignee::text IS NULL OR k.assignee = :assignee)
-                  AND (:reason::text IS NULL OR k.reason = :reason)
-                  AND (NOT :overdue OR k.due_date < current_date)
-                """;
-        String from = """
-                FROM breaks k JOIN transactions t ON t.row_id = k.transaction_id
-                JOIN reconciliation_batches f ON f.id = t.batch_id
-                JOIN reconciliation_runs r ON r.id = k.run_id
-                """;
-        Map<String, Object> params = new HashMap<>(); // allows null, unlike Map.of
-        params.put("status", filter.status());
-        params.put("runId", filter.runId());
-        params.put("accountId", filter.accountId());
-        params.put("assignee", filter.assignee());
-        params.put("reason", filter.reason());
-        params.put("overdue", filter.overdue());
-        List<BreakView> content = jdbc.sql(BREAK_COLUMNS + from + where
-                        + " ORDER BY k.due_date, abs(t.amount) DESC, k.id LIMIT :limit OFFSET :offset")
+        // Only the filters in use: with "x IS NULL OR ..." PostgreSQL would plan the query anew every time
+        List<String> conditions = new ArrayList<>(List.of("k.status = :status"));
+        Map<String, Object> params = new HashMap<>(Map.of("status", filter.status()));
+        if (filter.runId() != null) {
+            conditions.add("k.run_id = :runId");
+            params.put("runId", filter.runId());
+        }
+        if (filter.accountId() != null) {
+            conditions.add("k.transaction_id IN (SELECT row_id FROM transactions JOIN reconciliation_batches f ON f.id = batch_id "
+                    + "WHERE f.account_id = :accountId)");
+            params.put("accountId", filter.accountId());
+        }
+        if (filter.assignee() != null) {
+            conditions.add("k.assignee = :assignee");
+            params.put("assignee", filter.assignee());
+        }
+        if (filter.reason() != null) {
+            conditions.add("k.reason = :reason");
+            params.put("reason", filter.reason());
+        }
+        if (filter.overdue()) {
+            conditions.add("k.due_date < current_date");
+        }
+        String where = " WHERE " + String.join(" AND ", conditions);
+        List<BreakView> content = jdbc.sql(BREAK_COLUMNS + """
+                        FROM breaks k JOIN transactions t ON t.row_id = k.transaction_id
+                        JOIN reconciliation_runs r ON r.id = k.run_id
+                        """ + where + " ORDER BY k.due_date, abs(t.amount) DESC, k.id LIMIT :limit OFFSET :offset")
                 .params(params).param("limit", page.getPageSize()).param("offset", page.getOffset())
                 .query(BreakView.class).list();
-        long total = jdbc.sql("SELECT count(*) " + from + where).params(params).query(Long.class).single();
+        long total = jdbc.sql("SELECT count(*) FROM breaks k" + where).params(params).query(Long.class).single();
         return new PageImpl<>(content, page, total);
     }
 

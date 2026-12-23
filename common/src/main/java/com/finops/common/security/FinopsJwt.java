@@ -30,7 +30,8 @@ public final class FinopsJwt {
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuerUri));
-        return decoder;
+        VerifiedTokens verified = new VerifiedTokens();
+        return token -> verified.find(token).orElseGet(() -> verified.add(decoder.decode(token)));
     }
 
     /** Keycloak realm role {@code finops-checker} becomes {@code ROLE_CHECKER}. */

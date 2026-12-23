@@ -61,11 +61,11 @@ def create_users():
 
 def main():
     tokens = create_users()
-    runs = request("GET", f"{GATEWAY}/api/v1/runs?size=100", tokens[0])["totalElements"]
+    runs = request("GET", f"{GATEWAY}/api/v1/runs?size=100", tokens[0])["page"]["totalElements"]
     for i in range(runs, RUNS):
         request("POST", f"{GATEWAY}/api/v1/synthesize", tokens[i % USERS], {"format": "CSV", "size": 200, "seed": i})
     for _ in range(120):
-        if request("GET", f"{GATEWAY}/api/v1/runs?size=1", tokens[0])["totalElements"] >= RUNS:
+        if request("GET", f"{GATEWAY}/api/v1/runs?size=1", tokens[0])["page"]["totalElements"] >= RUNS:
             break
         time.sleep(1)
     Path(__file__).with_name("tokens.json").write_text(json.dumps(tokens))

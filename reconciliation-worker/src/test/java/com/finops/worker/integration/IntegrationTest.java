@@ -61,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(properties = {
         "management.tracing.export.enabled=false",
-        "outbox.relay.interval=50",
+        "outbox.relay.interval=50", "stats.max-age=0s",
         "spring.ai-datasource.hikari.username=finops_ai_agent", "spring.ai-datasource.hikari.password=ai",
         "fx.url=http://localhost:1"}) // tests must not depend on a website
 @AutoConfigureMockMvc
