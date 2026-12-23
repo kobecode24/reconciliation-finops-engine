@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Asks a real model about the labelled cases and writes its answers to target/ai/. See "make ai-eval"
@@ -26,6 +28,8 @@ class AiEvaluation {
     private static final String MODEL = System.getProperty("ai.model");
     private static final String SPLIT = System.getProperty("ai.split", "test");
     private static final int SAMPLES = Integer.getInteger("ai.samples", 1);
+    /** Goes on where an earlier evaluation stopped. */
+    private static final boolean CONTINUE = Boolean.getBoolean("ai.continue");
     private static final boolean HISTORY = !"false".equals(System.getProperty("ai.history"));
 
     @Test
@@ -36,8 +40,16 @@ class AiEvaluation {
         MatchAssistant assistant = new MatchAssistant(chat, json, MODEL, SAMPLES);
         Path file = Path.of("target/ai/%s-%s%s.jsonl".formatted(MODEL.replace(':', '-'), SPLIT, HISTORY ? "" : "-no-history"));
         Files.createDirectories(file.getParent());
-        Files.deleteIfExists(file);
+        if (!CONTINUE) {
+            Files.deleteIfExists(file);
+        }
+        Set<String> done = Files.exists(file)
+                ? Files.readAllLines(file).stream().map(line -> json.readTree(line).get("id").asString()).collect(Collectors.toSet())
+                : Set.of();
         for (AiCase c : AiCase.read(SPLIT)) {
+            if (done.contains(c.id())) {
+                continue;
+            }
             if (!HISTORY && c.history().isEmpty()) {
                 continue; // the same question as with history
             }
