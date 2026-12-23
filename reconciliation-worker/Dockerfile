@@ -12,8 +12,12 @@ COPY reconciliation-worker/src/ reconciliation-worker/src/
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -pl reconciliation-worker -am -DskipTests \
     && java -Djarmode=tools -jar reconciliation-worker/target/reconciliation-worker-*.jar extract --layers --destination /extracted
 
-FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S finops && adduser -S -G finops -u 1001 finops
+FROM eclipse-temurin:21-jre-noble
+# Reads the text of scanned statements
+RUN apt-get update -q && apt-get upgrade -y -q \
+    && apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 1001 --user-group finops
 WORKDIR /app
 # The libraries change less often than the code, so they are a layer of their own
 COPY --from=build /extracted/dependencies/ ./
