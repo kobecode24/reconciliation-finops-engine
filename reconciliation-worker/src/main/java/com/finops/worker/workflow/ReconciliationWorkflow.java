@@ -33,9 +33,11 @@ public interface ReconciliationWorkflow {
      * @param transactionId UUID of the transaction being reviewed
      * @param decision      "APPROVED" or "REJECTED"
      * @param rationale     human-written justification for the decision
+     * @param reviewerId    Keycloak subject of the reviewer (null in signals sent before this
+     *                      parameter existed)
      */
     @SignalMethod
-    void reviewDecision(String transactionId, String decision, String rationale);
+    void reviewDecision(String transactionId, String decision, String rationale, String reviewerId);
 
     /**
      * Query: how many AI suggestions are still pending human review?

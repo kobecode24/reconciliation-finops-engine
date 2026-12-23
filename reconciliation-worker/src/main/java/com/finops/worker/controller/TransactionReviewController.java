@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,8 +31,8 @@ import java.util.UUID;
  * signal to the waiting workflow via {@code workflowClient}.
  *
  * <p><strong>Segregation of Duties (SoD):</strong> In production, the uploader
- * must NOT be the reviewer. This will be enforced via Keycloak roles in Phase 6.3.
- * For now, reviewer identity is captured in the request body.
+ * must NOT be the reviewer. Enforced per transaction by {@link SeparationOfDutiesValidator},
+ * for single and bulk decisions. Reviewer identity always comes from the JWT.
  *
  * <p><strong>Audit trail:</strong> Every decision writes an immutable OutboxEvent
  * with type=REVIEW_DECISION for downstream audit logging.
@@ -132,11 +133,17 @@ public class TransactionReviewController {
      * Bulk approve all AI_SUGGESTED transactions above a confidence threshold.
      * SOX-compliant: the human analyst still explicitly sets the threshold and confirms.
      *
+     * <p>Transactions uploaded by the reviewer are skipped (separation of duties), so
+     * {@code approvedCount} can be lower than {@code eligibleCount}.
+     *
      * @param request threshold and rationale
      * @return count of approved transactions
      */
     @PostMapping("/bulk-approve")
-    public ResponseEntity<BulkApproveResponse> bulkApprove(@RequestBody BulkApproveRequest request) {
+    @PreAuthorize("hasAnyRole('CHECKER', 'ADMIN')")
+    public ResponseEntity<BulkApproveResponse> bulkApprove(
+            @RequestBody BulkApproveRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
         if (request.minConfidencePercent() < 0 || request.minConfidencePercent() > 100) {
             return ResponseEntity.badRequest().build();
         }
@@ -149,6 +156,7 @@ public class TransactionReviewController {
                         && tx.getMatchConfidence().doubleValue() >= request.minConfidencePercent())
                 .toList();
 
+        String reviewerId = jwt != null ? jwt.getSubject() : null;
         int approved = 0;
         String bulkRationale = String.format(
                 "Bulk approved: confidence ≥ %.0f%% (batch of %d transactions). Rationale: %s",
@@ -157,8 +165,11 @@ public class TransactionReviewController {
 
         for (Transaction tx : eligibleTxs) {
             try {
-                sendTemporalSignal(tx, "APPROVED", bulkRationale);
+                sodValidator.validateReviewer(tx.getUploadedBy(), reviewerId);
+                sendTemporalSignal(tx, "APPROVED", bulkRationale, reviewerId);
                 approved++;
+            } catch (AccessDeniedException e) {
+                log.warn("Bulk approve skipped tx={}: {}", tx.getRowId(), e.getMessage());
             } catch (Exception e) {
                 log.warn("Failed to send bulk approve signal for tx={}: {}", tx.getRowId(), e.getMessage());
             }
@@ -188,7 +199,7 @@ public class TransactionReviewController {
                     sodValidator.validateReviewer(tx.getUploadedBy(), reviewerId);
 
                     try {
-                        sendTemporalSignal(tx, decision, request.rationale());
+                        sendTemporalSignal(tx, decision, request.rationale(), reviewerId);
 
                         // Refresh from DB after signal processing
                         Transaction updated = transactionRepository.findById(txId).orElse(tx);
@@ -211,13 +222,13 @@ public class TransactionReviewController {
      * The workflow's reviewDecision() signal handler will persist the decision
      * and decrement the pending review counter.
      */
-    private void sendTemporalSignal(Transaction tx, String decision, String rationale) {
+    private void sendTemporalSignal(Transaction tx, String decision, String rationale, String reviewerId) {
         String workflowId = "reconciliation-" + tx.getBatch().getId().toString();
 
         try {
             ReconciliationWorkflow workflow = workflowClient.newWorkflowStub(
                     ReconciliationWorkflow.class, workflowId);
-            workflow.reviewDecision(tx.getRowId().toString(), decision, rationale);
+            workflow.reviewDecision(tx.getRowId().toString(), decision, rationale, reviewerId);
 
             log.info("Temporal signal sent: workflowId={}, txId={}, decision={}",
                     workflowId, tx.getRowId(), decision);

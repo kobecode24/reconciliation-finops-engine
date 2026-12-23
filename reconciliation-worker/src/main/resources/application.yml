@@ -49,14 +49,15 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # jwk-set-uri uses internal Docker DNS (keycloak:8080) to fetch RSA public keys.
+          # jwk-set-uri is where the RSA public keys are fetched from.
           # Fetch is LAZY — happens only when the first JWT arrives, NOT at startup.
           # This prevents ApplicationContext crash if Keycloak is briefly slow to start.
-          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://keycloak:8080/realms/finops/protocol/openid-connect/certs}
-          # issuer-uri REMOVED: its JwtIssuerValidator does an exact string match on the
-          # 'iss' claim. Browser tokens have iss=http://localhost:8180/... while Docker
-          # internal config has iss=http://keycloak:8080/... → always 401 (split-horizon DNS).
-          # jwk-set-uri alone verifies RSA signature without checking iss string. Secure.
+          # Defaults suit a worker running on the host; override both when running in a container.
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs}
+          # Must equal the token's 'iss' claim, i.e. the Keycloak URL the BROWSER uses
+          # (http://localhost:8180/...), not the Docker-internal one. Inside Docker, keep
+          # this as is and point KEYCLOAK_JWKS_URI at http://keycloak:8080/...
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/finops}
 
   # ── Kafka Consumer + Admin ──────────────────────────────────
   # Poison pill protection: ErrorHandlingDeserializer wraps JsonDeserializer.

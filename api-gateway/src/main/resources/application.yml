@@ -20,6 +20,11 @@ spring:
           uri: ${NOTIFICATION_WS_URL:http://localhost:8082}
           predicates:
             - Path=/ws/**
+        # Worker endpoints without a proxy controller. The Authorization header is forwarded.
+        - id: worker_route
+          uri: ${WORKER_BASE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/review/**,/api/v1/history/**,/api/v1/transactions/**,/api/v1/batches/{id}/transactions,/api/v1/batches/{id}/export/**
 
   # ── WebFlux Codec Limits (replaces servlet.multipart) ───────
   http:

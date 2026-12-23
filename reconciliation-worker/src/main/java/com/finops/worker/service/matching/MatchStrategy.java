@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  *
  * Each strategy implements a different matching heuristic:
  *   - ExactMatchStrategy:     amount + date + opposite source type
- *   - FuzzyMatchStrategy:     Levenshtein distance on counterparty + Soundex
+ *   - FuzzyMatchStrategy:     amount and date tolerance
  *   - RuleBasedMatchStrategy: configurable field-level rules with weights
  *
  * The MatchingEngine iterates strategies in priority order and uses
@@ -45,4 +45,19 @@ public interface MatchStrategy {
      * ExactMatch (1) → RuleBased (2) → Fuzzy (3)
      */
     int priority();
+
+    /** How many days apart the engine looks for candidates for this strategy (0 = same day). */
+    default int dateWindowDays() {
+        return 0;
+    }
+
+    /** Relative amount difference the engine looks for (0 = same amount, 0.005 = ±0.5%). */
+    default BigDecimal amountTolerance() {
+        return BigDecimal.ZERO;
+    }
+
+    /** Amounts are only comparable in the same currency. */
+    static boolean sameCurrency(Transaction source, Transaction target) {
+        return source.getCurrency() != null && source.getCurrency().equalsIgnoreCase(target.getCurrency());
+    }
 }

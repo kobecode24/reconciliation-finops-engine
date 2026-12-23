@@ -20,9 +20,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -171,5 +173,35 @@ class TransactionReviewControllerSecurityTest {
             .uploadedBy("analyst-uploader")
             .batch(batch)
             .build();
+    }
+
+    @Test
+    @DisplayName("T3.6: bulk-approve skips the reviewer's own uploads and passes on the reviewer's identity")
+    void bulkApproveEnforcesSoD() throws Exception {
+        Transaction own = buildTestTransaction();
+        own.setRowId(UUID.randomUUID());
+        own.setUploadedBy("checker-user-1");
+        Transaction other = buildTestTransaction();
+        when(transactionRepository.findByMatchStatus(any(), any()))
+            .thenReturn(new org.springframework.data.domain.PageImpl<>(java.util.List.of(own, other)));
+        doThrow(new org.springframework.security.access.AccessDeniedException("SoD"))
+            .when(sodValidator).validateReviewer("checker-user-1", "checker-user-1");
+        var workflowStub = mock(com.finops.worker.workflow.ReconciliationWorkflow.class);
+        when(workflowClient.newWorkflowStub(any(Class.class), anyString())).thenReturn(workflowStub);
+
+        mockMvc.perform(post("/api/v1/review/bulk-approve")
+                .with(jwt()
+                    .jwt(j -> j.subject("checker-user-1"))
+                    .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_CHECKER")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"minConfidencePercent": 80, "rationale": "ok"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.approvedCount").value(1))
+            .andExpect(jsonPath("$.eligibleCount").value(2));
+
+        verify(workflowStub).reviewDecision(eq(TX_ID.toString()), eq("APPROVED"), anyString(), eq("checker-user-1"));
+        verifyNoMoreInteractions(workflowStub);
     }
 }

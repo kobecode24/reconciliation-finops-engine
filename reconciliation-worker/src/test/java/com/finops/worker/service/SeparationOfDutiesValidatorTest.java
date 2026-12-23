@@ -70,4 +70,11 @@ class SeparationOfDutiesValidatorTest {
         assertDoesNotThrow(() ->
             validator.validateReviewer("user-123", "user-123"));
     }
+
+    @Test
+    @DisplayName("Null reviewerId → AccessDeniedException (fail-closed)")
+    void nullReviewerBlocked() {
+        assertThrows(AccessDeniedException.class, () ->
+            validator.validateReviewer("maker-001", null));
+    }
 }

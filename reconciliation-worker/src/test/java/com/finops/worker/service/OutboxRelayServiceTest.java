@@ -76,33 +76,40 @@ class OutboxRelayServiceTest {
         verify(kafkaTemplate, never()).send(anyString(), anyString(), any());
     }
 
+    /** Runs a poll that claims the given event, and captures what is sent to Kafka per topic. */
+    private Map<String, Map<String, Object>> relay(OutboxEvent event) {
+        when(outboxRepository.countByStatus(OutboxStatus.PENDING)).thenReturn(1L);
+        when(transactionTemplate.execute(any())).thenReturn(List.of(event));
+        Map<String, Map<String, Object>> sent = new HashMap<>();
+        when(kafkaTemplate.send(anyString(), anyString(), any())).thenAnswer(call -> {
+            sent.put(call.getArgument(0), call.getArgument(2));
+            return CompletableFuture.completedFuture(null);
+        });
+        outboxRelayService.pollAndPublish();
+        return sent;
+    }
+
     @Test
-    @DisplayName("Topic routing: BATCH_ events → finops.notification.events")
-    void topicRoutingBatchEvents() {
-        // We can test the topic routing indirectly through the event type
-        OutboxEvent batchEvent = OutboxEvent.builder()
-                .id(UUID.randomUUID())
-                .aggregateType("BATCH")
-                .aggregateId(UUID.randomUUID())
-                .eventType("BATCH_COMPLETED")
-                .payload(Map.of("status", "COMPLETED"))
-                .status(OutboxStatus.PENDING)
-                .retryCount(0)
-                .build();
+    @DisplayName("BATCH_ events are sent to both the audit and the notification topic")
+    void batchEventsGoToBothTopics() {
+        assertThat(relay(sampleEvent))
+                .containsOnlyKeys("finops.audit.events", "finops.notification.events");
+    }
 
-        OutboxEvent matchEvent = OutboxEvent.builder()
-                .id(UUID.randomUUID())
-                .aggregateType("MATCH")
-                .aggregateId(UUID.randomUUID())
-                .eventType("MATCH_FOUND")
-                .payload(Map.of("matchId", "123"))
-                .status(OutboxStatus.PENDING)
-                .retryCount(0)
-                .build();
+    @Test
+    @DisplayName("REVIEW_DECISION is sent to the audit topic with the fields audit-service reads")
+    void reviewDecisionCarriesAuditEnvelope() {
+        UUID txId = UUID.randomUUID();
+        Map<String, Map<String, Object>> sent = relay(OutboxEvent.create(
+                "Transaction", txId, "REVIEW_DECISION", Map.of("actor", "checker-1")));
 
-        // Verify event types map to correct expected topics
-        assertThat(batchEvent.getEventType()).startsWith("BATCH_");
-        assertThat(matchEvent.getEventType()).startsWith("MATCH_");
+        assertThat(sent).containsOnlyKeys("finops.audit.events");
+        assertThat(sent.get("finops.audit.events"))
+                .containsEntry("type", "REVIEW_DECISION")
+                .containsEntry("eventType", "REVIEW_DECISION")
+                .containsEntry("entityType", "Transaction")
+                .containsEntry("entityId", txId.toString())
+                .containsEntry("actor", "checker-1");
     }
 
     @Test
@@ -127,22 +134,5 @@ class OutboxRelayServiceTest {
 
         assertThat(exhaustedEvent.getRetryCount()).isEqualTo(5);
         assertThat(exhaustedEvent.getStatus()).isEqualTo(OutboxStatus.FAILED);
-    }
-
-    @Test
-    @DisplayName("Successful publish: event payload enriched with 'type' field")
-    void payloadEnrichedWithType() {
-        Map<String, Object> originalPayload = new HashMap<>(Map.of("batchId", "test-123"));
-        OutboxEvent event = OutboxEvent.builder()
-                .eventType("BATCH_COMPLETED")
-                .payload(originalPayload)
-                .build();
-
-        // Simulate the enrichment logic from OutboxRelayService line 93-94
-        Map<String, Object> enrichedPayload = new HashMap<>(event.getPayload());
-        enrichedPayload.put("type", event.getEventType());
-
-        assertThat(enrichedPayload).containsEntry("type", "BATCH_COMPLETED");
-        assertThat(enrichedPayload).containsEntry("batchId", "test-123");
     }
 }

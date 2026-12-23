@@ -87,23 +87,28 @@ public class OutboxRelayService {
 
         for (OutboxEvent event : claimed) {
             try {
-                String topic = resolveTopicForEvent(event);
-
-                // Inject eventType into payload for downstream deserialization
+                // Add the envelope fields consumers read: 'type' (notification-service) and
+                // eventType/entityType/entityId (audit-service)
                 Map<String, Object> enrichedPayload = new HashMap<>(event.getPayload());
                 enrichedPayload.put("type", event.getEventType());
+                enrichedPayload.put("eventType", event.getEventType());
+                enrichedPayload.put("entityType", event.getAggregateType());
+                enrichedPayload.put("entityId", event.getAggregateId().toString());
 
                 // ── Change 28: Synchronous Kafka ACK ───────────────────────
                 // kafkaTemplate.send() returns CompletableFuture. Without .get(),
                 // events are physical-DELETEd in Phase 3 before Kafka confirms
                 // receipt — DATA LOSS if broker is down. .get(10s) blocks until
                 // broker acknowledges, catching delivery failures.
-                kafkaTemplate.send(topic, event.getAggregateId().toString(), enrichedPayload)
-                        .get(10, TimeUnit.SECONDS);
+                List<String> topics = resolveTopicsForEvent(event);
+                for (String topic : topics) {
+                    kafkaTemplate.send(topic, event.getAggregateId().toString(), enrichedPayload)
+                            .get(10, TimeUnit.SECONDS);
+                }
 
                 successfulIds.add(event.getId());
-                log.debug("Outbox event published: id={}, topic={}, type={}",
-                        event.getId(), topic, event.getEventType());
+                log.debug("Outbox event published: id={}, topics={}, type={}",
+                        event.getId(), topics, event.getEventType());
 
             } catch (Exception e) {
                 event.setRetryCount(event.getRetryCount() + 1);
@@ -141,15 +146,15 @@ public class OutboxRelayService {
 
     /**
      * Maps event type to Kafka topic(s).
-     * BATCH_COMPLETED/BATCH_FAILED events go to BOTH audit and notification topics
-     * so the NotificationEventConsumer can push WebSocket updates.
+     * BATCH_* events go to BOTH audit and notification topics: they must be audited, and
+     * the NotificationEventConsumer pushes them as WebSocket updates. If one send fails the
+     * whole event is retried, so a consumer can see it twice (at-least-once delivery).
      */
-    private String resolveTopicForEvent(OutboxEvent event) {
+    private List<String> resolveTopicsForEvent(OutboxEvent event) {
         return switch (event.getEventType()) {
-            case String s when s.startsWith("BATCH_") -> "finops.notification.events";
-            case String s when s.startsWith("MATCH_") -> "finops.audit.events";
-            case String s when s.startsWith("NOTIFICATION_") -> "finops.notification.events";
-            default -> "finops.audit.events";
+            case String s when s.startsWith("BATCH_") -> List.of("finops.audit.events", "finops.notification.events");
+            case String s when s.startsWith("NOTIFICATION_") -> List.of("finops.notification.events");
+            default -> List.of("finops.audit.events");
         };
     }
 }

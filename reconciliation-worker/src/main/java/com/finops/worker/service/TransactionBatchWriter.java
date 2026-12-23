@@ -35,7 +35,7 @@ import java.util.UUID;
  * <p><strong>Idempotency via Deterministic UUIDv5:</strong>
  * Instead of {@code UUID.randomUUID()} (which defeats conflict detection on retry),
  * this writer generates UUIDv5 (SHA-1) from immutable business columns:
- * {@code source_type + transaction_ref + amount + transaction_date}.
+ * {@code batch_id + source_type + transaction_ref + amount + transaction_date}.
  * Same CSV payload → same UUID on every Temporal retry → PostgreSQL's
  * {@code ON CONFLICT (id) DO NOTHING} silently absorbs duplicates.
  *
@@ -71,8 +71,8 @@ public class TransactionBatchWriter {
                                   source_type, transaction_ref,
                                   amount, currency, transaction_date,
                                   counterparty, description, match_status,
-                                  raw_data, created_at, valid_from)
-        VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                                  raw_data, created_at, valid_from, uploaded_by)
+        VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
         ON CONFLICT (row_id) DO NOTHING
         """;
 
@@ -118,6 +118,8 @@ public class TransactionBatchWriter {
                         tx.getValidFrom() != null ? tx.getValidFrom()
                                 : tx.getTransactionDate().atStartOfDay(
                                         java.time.ZoneOffset.UTC).toInstant()));      // valid_from
+                ps.setString(15, tx.getUploadedBy() != null ? tx.getUploadedBy()
+                        : tx.getBatch().getUploadedBy());                             // uploaded_by (SoD)
             }
 
             @Override
@@ -133,9 +135,11 @@ public class TransactionBatchWriter {
     /**
      * Generates a deterministic UUIDv5 (SHA-1) from immutable business columns.
      *
-     * <p>The hash payload is: {@code source_type|transaction_ref|amount|transaction_date}
-     * <p>This guarantees that the exact same CSV row always produces the exact same UUID,
-     * regardless of which Temporal worker processes it or how many retries occur.
+     * <p>The hash payload is: {@code batch_id|source_type|transaction_ref|amount|transaction_date}
+     * <p>The same row of the same batch always produces the same UUID, regardless of which
+     * Temporal worker processes it or how many retries occur. The batch ID is part of the
+     * hash so that the same row in a different batch is stored instead of being silently
+     * skipped by {@code ON CONFLICT DO NOTHING}.
      *
      * <p><strong>IMPORTANT:</strong> Java's {@code UUID.nameUUIDFromBytes()} generates
      * UUIDv3 (MD5), NOT UUIDv5 (SHA-1). This method implements RFC 4122 §4.3 UUIDv5
@@ -145,7 +149,8 @@ public class TransactionBatchWriter {
      * @return a UUIDv5 that is identical for identical business payloads
      */
     UUID generateDeterministicId(Transaction tx) {
-        String payload = tx.getSourceType() + "|"
+        String payload = tx.getBatch().getId() + "|"
+                + tx.getSourceType() + "|"
                 + tx.getTransactionRef() + "|"
                 + tx.getAmount().toPlainString() + "|"
                 + tx.getTransactionDate().toString();

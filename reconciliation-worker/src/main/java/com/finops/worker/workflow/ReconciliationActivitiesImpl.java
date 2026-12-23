@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -266,12 +267,14 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
                 .orElseThrow(() -> new RuntimeException("Batch not found: " + batchId));
 
         batch.setStatus(BatchStatus.valueOf(status));
-        batch.setMatchedRecords(matched);
 
-        // Calculate unmatched and discrepancies from actual data
+        // Count records from actual data. 'matched' is a number of PAIRS, while the batch
+        // stores records, so using it here would cap the match rate at 50%.
+        long actualMatched = transactionRepository.countByBatchIdAndMatchStatus(id, MatchStatus.MATCHED);
         long actualUnmatched = transactionRepository.countByBatchIdAndMatchStatus(id, MatchStatus.UNMATCHED);
         long actualDiscrepancies = transactionRepository.countByBatchIdAndMatchStatus(id, MatchStatus.DISCREPANCY);
 
+        batch.setMatchedRecords((int) actualMatched);
         batch.setUnmatchedRecords((int) actualUnmatched);
         batch.setDiscrepancies((int) actualDiscrepancies);
         batch.setCompletedAt(Instant.now());
@@ -279,7 +282,7 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
         batchRepository.save(batch);
 
         log.info("Batch status updated: batchId={}, status={}, matched={}, unmatched={}, discrepancies={}",
-                batchId, status, matched, actualUnmatched, actualDiscrepancies);
+                batchId, status, actualMatched, actualUnmatched, actualDiscrepancies);
     }
 
     /**
@@ -292,7 +295,7 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
      */
     @Override
     @Transactional
-    public void processReviewDecision(String transactionId, String decision, String rationale) {
+    public void processReviewDecision(String transactionId, String decision, String rationale, String reviewerId) {
         UUID txId = UUID.fromString(transactionId);
         Transaction tx = transactionRepository.findById(txId)
                 .orElseThrow(() -> new RuntimeException("Transaction not found: " + transactionId));
@@ -309,8 +312,9 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
 
         tx.setMatchStatus(newStatus);
         tx.setApprovedAt(Instant.now());
-        // TODO: Extract reviewer ID from Keycloak JWT when SSO is integrated (Phase 6.3)
-        tx.setApprovedBy("system:review-controller");
+        // Null only for signals recorded before reviewerId was added to the signal
+        String reviewer = reviewerId != null ? reviewerId : "unknown:legacy-signal";
+        tx.setApprovedBy(reviewer);
         tx.setReviewRationale(rationale);
 
         if (newStatus == MatchStatus.REJECTED) {
@@ -319,7 +323,13 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
 
         transactionRepository.save(tx);
 
-        // Write audit event to outbox for downstream notification
+        // Write audit event to outbox. actor/action/previousState/newState/metadata are the
+        // fields audit-service stores; HashMap because rationale is optional on approvals.
+        Map<String, Object> newState = new HashMap<>();
+        newState.put("matchStatus", newStatus.name());
+        newState.put("reviewRationale", rationale);
+        newState.put("reviewedAt", tx.getApprovedAt().toString());
+
         OutboxEvent event = OutboxEvent.create(
                 "Transaction",
                 txId,
@@ -327,8 +337,11 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
                 Map.of(
                         "transactionId", transactionId,
                         "decision", decision,
-                        "rationale", rationale,
-                        "reviewedAt", Instant.now().toString()
+                        "actor", reviewer,
+                        "action", newStatus == MatchStatus.APPROVED ? "MATCH" : "REJECT",
+                        "previousState", Map.of("matchStatus", MatchStatus.AI_SUGGESTED.name()),
+                        "newState", newState,
+                        "metadata", Map.of("batchId", tx.getBatch().getId().toString())
                 ));
         outboxRepository.save(event);
 
@@ -342,20 +355,26 @@ public class ReconciliationActivitiesImpl implements ReconciliationActivities {
         ReconciliationBatch batch = batchRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Batch not found: " + batchId));
 
+        Map<String, Object> summary = Map.of(
+                "fileName", batch.getFileName(),
+                "status", batch.getStatus().name(),
+                "totalRecords", batch.getTotalRecords(),
+                "matchedRecords", batch.getMatchedRecords(),
+                "unmatchedRecords", batch.getUnmatchedRecords(),
+                "discrepancies", batch.getDiscrepancies());
+
+        // Flat fields feed the notification service; action/newState feed the audit service
+        Map<String, Object> payload = new HashMap<>(summary);
+        payload.put("batchId", batchId);
+        payload.put("action", "STATUS_CHANGE");
+        payload.put("newState", summary);
+
         // Write to outbox within the same transaction as the batch update
         OutboxEvent event = OutboxEvent.create(
                 "ReconciliationBatch",
                 id,
                 "BATCH_COMPLETED",
-                Map.of(
-                        "batchId", batchId,
-                        "fileName", batch.getFileName(),
-                        "status", batch.getStatus().name(),
-                        "totalRecords", batch.getTotalRecords(),
-                        "matchedRecords", batch.getMatchedRecords(),
-                        "unmatchedRecords", batch.getUnmatchedRecords(),
-                        "discrepancies", batch.getDiscrepancies()
-                ));
+                payload);
 
         outboxRepository.save(event);
 

@@ -49,6 +49,12 @@ public class SeparationOfDutiesValidator {
                 "Cannot verify separation of duties. uploaderId=null");
         }
 
+        if (reviewerId == null || reviewerId.isBlank()) {
+            log.error("SoD FAIL-CLOSED: reviewer has no identity. uploaderId={}", uploaderId);
+            throw new AccessDeniedException(
+                "SOX 404 violation: reviewer identity is missing. Cannot verify separation of duties.");
+        }
+
         if (uploaderId.equals(reviewerId)) {
             log.warn("SoD violation blocked: uploaderId={} == reviewerId={}", uploaderId, reviewerId);
             throw new AccessDeniedException(

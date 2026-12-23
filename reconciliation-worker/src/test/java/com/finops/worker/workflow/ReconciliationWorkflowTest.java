@@ -177,7 +177,7 @@ class ReconciliationWorkflowTest {
         doNothing().when(activities).downloadAndParseFile(batchId);
         when(activities.runMatchingEngine(batchId)).thenReturn(50);
         when(activities.analyzeAnomalies(batchId)).thenReturn(2);  // Triggers HITL pause
-        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString());
+        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString(), anyString());
 
         worker.registerActivitiesImplementations(activities);
         env.start();
@@ -191,8 +191,8 @@ class ReconciliationWorkflowTest {
         WorkflowClient.start(stub::process, batchId);
 
         // Send 2 signals to unblock Workflow.await()
-        stub.reviewDecision("tx-1", "APPROVED", "looks good");
-        stub.reviewDecision("tx-2", "REJECTED", "amount mismatch");
+        stub.reviewDecision("tx-1", "APPROVED", "looks good", "checker-1");
+        stub.reviewDecision("tx-2", "REJECTED", "amount mismatch", "checker-1");
 
         // Wait for workflow to complete
         String result = env.getWorkflowClient()
@@ -241,7 +241,7 @@ class ReconciliationWorkflowTest {
         doNothing().when(activities).downloadAndParseFile(batchId);
         when(activities.runMatchingEngine(batchId)).thenReturn(30);
         when(activities.analyzeAnomalies(batchId)).thenReturn(1);  // Only 1 pending
-        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString());
+        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString(), anyString());
 
         worker.registerActivitiesImplementations(activities);
         env.start();
@@ -255,10 +255,33 @@ class ReconciliationWorkflowTest {
         WorkflowClient.start(stub::process, batchId);
 
         // Send 1 signal (enough to unblock) + 1 duplicate
-        stub.reviewDecision("tx-1", "APPROVED", "confirmed");
-        stub.reviewDecision("tx-1", "APPROVED", "confirmed again"); // duplicate
+        stub.reviewDecision("tx-1", "APPROVED", "confirmed", "checker-1");
+        stub.reviewDecision("tx-1", "APPROVED", "confirmed again", "checker-1"); // duplicate
 
         // Workflow should still complete (pendingReviews can go negative, that's OK)
         verify(activities, timeout(5000)).publishCompletionEvent(batchId);
+    }
+
+    @Test
+    @DisplayName("HITL: signal sent before reviewerId existed (3 arguments) is still processed")
+    void legacySignalWithoutReviewerId(TestWorkflowEnvironment env, Worker worker) {
+        String batchId = UUID.randomUUID().toString();
+        ReconciliationActivities activities = mock(ReconciliationActivities.class,
+                withSettings().withoutAnnotations());
+        when(activities.analyzeAnomalies(batchId)).thenReturn(1);
+        worker.registerActivitiesImplementations(activities);
+        env.start();
+
+        String workflowId = "reconciliation-" + batchId;
+        ReconciliationWorkflow stub = env.getWorkflowClient().newWorkflowStub(ReconciliationWorkflow.class,
+                io.temporal.client.WorkflowOptions.newBuilder()
+                        .setWorkflowId(workflowId).setTaskQueue(worker.getTaskQueue()).build());
+        WorkflowClient.start(stub::process, batchId);
+
+        var untyped = env.getWorkflowClient().newUntypedWorkflowStub(workflowId);
+        untyped.signal("reviewDecision", "tx-1", "APPROVED", "ok");
+        untyped.getResult(Void.class);
+
+        verify(activities).processReviewDecision("tx-1", "APPROVED", "ok", null);
     }
 }

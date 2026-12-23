@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 
@@ -36,5 +37,16 @@ public class DataSourceConfig {
                 dataSource.getLeakDetectionThreshold());
 
         return dataSource;
+    }
+
+    /**
+     * Must be declared explicitly: Spring Boot only creates its own JdbcTemplate when no other
+     * exists, so with AI enabled {@code aiReadOnlyJdbcTemplate} would be the only one, and file
+     * ingestion and the outbox would try to write through the AI's read-only role.
+     */
+    @Bean
+    @Primary
+    public JdbcTemplate jdbcTemplate(DataSource dataSource) {
+        return new JdbcTemplate(dataSource);
     }
 }

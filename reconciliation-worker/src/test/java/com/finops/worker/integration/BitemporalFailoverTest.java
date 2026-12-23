@@ -8,6 +8,7 @@ import com.finops.worker.domain.repository.BatchRepository;
 import com.finops.worker.domain.repository.HistoricalTransactionRepository;
 import com.finops.worker.domain.repository.TransactionRepository;
 import com.finops.worker.service.TransactionCorrectionService;
+import io.temporal.worker.Worker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,10 +47,14 @@ import static org.mockito.Mockito.when;
  * </ul>
  */
 @SpringBootTest
-class BitemporalFailoverIT extends AbstractIntegrationTest {
+class BitemporalFailoverTest extends AbstractIntegrationTest {
 
     @MockitoBean
     private Clock clock;
+
+    /** Creating the real worker needs a running Temporal server */
+    @MockitoBean
+    private Worker reconciliationWorker;
 
     @Autowired
     private TransactionCorrectionService correctionService;

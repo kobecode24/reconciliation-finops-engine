@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 /**
  * Exact match strategy — the highest-confidence matching algorithm.
  *
- * Criteria: amount + transaction_date + opposite source_type (BANK ↔ ERP).
+ * Criteria: currency + amount + transaction_date + opposite source_type (BANK ↔ ERP).
  * Base confidence: 95.00
  * Bonus: +3.00 for matching counterparty, +2.00 for matching transaction reference.
  *
@@ -33,7 +33,8 @@ public class ExactMatchStrategy implements MatchStrategy {
         if (source.getAmount() == null || target.getAmount() == null) return false;
         if (source.getTransactionDate() == null || target.getTransactionDate() == null) return false;
 
-        return source.getAmount().compareTo(target.getAmount()) == 0
+        return MatchStrategy.sameCurrency(source, target)
+                && source.getAmount().compareTo(target.getAmount()) == 0
                 && source.getTransactionDate().equals(target.getTransactionDate())
                 && !source.getSourceType().equals(target.getSourceType());
     }

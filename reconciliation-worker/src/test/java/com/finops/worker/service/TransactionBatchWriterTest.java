@@ -56,6 +56,8 @@ class TransactionBatchWriterTest {
 
     private TransactionBatchWriter writer;
 
+    private static final UUID BATCH_ID = UUID.randomUUID();
+
     @BeforeEach
     void setUp() {
         writer = new TransactionBatchWriter(jdbcTemplate, new ObjectMapper());
@@ -94,6 +96,16 @@ class TransactionBatchWriterTest {
             assertThat(tx1).isNotSameAs(tx2);
             assertThat(writer.generateDeterministicId(tx1))
                     .isEqualTo(writer.generateDeterministicId(tx2));
+        }
+
+        @Test
+        @DisplayName("Same row in another batch → different UUIDv5 (must not be dropped as a duplicate)")
+        void sameRowInOtherBatchGetsOwnId() {
+            Transaction tx1 = buildTx(UUID.randomUUID(), "BANK", "REF-001", "1500.00", "2025-03-20");
+            Transaction tx2 = buildTx(UUID.randomUUID(), "BANK", "REF-001", "1500.00", "2025-03-20");
+
+            assertThat(writer.generateDeterministicId(tx1))
+                    .isNotEqualTo(writer.generateDeterministicId(tx2));
         }
 
         @Test
@@ -235,8 +247,12 @@ class TransactionBatchWriterTest {
      * Builds a minimal Transaction with the 4 business columns used for UUIDv5 hashing.
      */
     private Transaction buildTx(String sourceType, String ref, String amount, String date) {
+        return buildTx(BATCH_ID, sourceType, ref, amount, date);
+    }
+
+    private Transaction buildTx(UUID batchId, String sourceType, String ref, String amount, String date) {
         ReconciliationBatch mockBatch = mock(ReconciliationBatch.class);
-        when(mockBatch.getId()).thenReturn(UUID.randomUUID());
+        when(mockBatch.getId()).thenReturn(batchId);
 
         return Transaction.builder()
                 .batch(mockBatch)

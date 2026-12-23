@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -46,6 +47,23 @@ class AIDataSourceConfigTest {
                     assertThat(context).getBean("aiReadOnlyJdbcTemplate")
                             .isInstanceOf(JdbcTemplate.class);
                 });
+    }
+
+    @Test
+    @DisplayName("unqualified JdbcTemplate must use the main database, not the read-only AI role")
+    void unqualifiedJdbcTemplateIsNotTheReadOnlyOne() {
+        contextRunner
+                .withUserConfiguration(DataSourceConfig.class)
+                .withBean(DataSourceProperties.class, () -> {
+                    DataSourceProperties properties = new DataSourceProperties();
+                    properties.setUrl("jdbc:postgresql://unused/main");  // never connected to
+                    return properties;
+                })
+                .withPropertyValues(
+                        "reconciliation.ai.enabled=true",
+                        "spring.ai-datasource.hikari.jdbc-url=jdbc:h2:mem:aitest;DB_CLOSE_DELAY=-1")
+                .run(context -> assertThat(context.getBean(JdbcTemplate.class).getDataSource())
+                        .isSameAs(context.getBean("dataSource")));
     }
 
     @Test

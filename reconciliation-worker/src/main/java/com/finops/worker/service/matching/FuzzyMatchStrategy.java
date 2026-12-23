@@ -14,8 +14,8 @@ import java.math.MathContext;
  * Criteria:
  *   - Amount within configurable tolerance (±0.5%)
  *   - Transaction dates within 3-day window
- *   - Opposite source types
- *   - Counterparty similarity via Levenshtein distance
+ *   - Opposite source types, same currency
+ *   - Counterparty similarity (one name contains the other) raises confidence
  *
  * Confidence: 70.00 base, +15 for close amount, +10 for counterparty similarity.
  * Lower confidence than ExactMatch — used as fallback when exact fails.
@@ -40,6 +40,7 @@ public class FuzzyMatchStrategy implements MatchStrategy {
         if (source.getAmount() == null || target.getAmount() == null) return false;
         if (source.getTransactionDate() == null || target.getTransactionDate() == null) return false;
         if (source.getSourceType().equals(target.getSourceType())) return false;
+        if (!MatchStrategy.sameCurrency(source, target)) return false;
 
         // Amount within tolerance
         BigDecimal diff = source.getAmount().subtract(target.getAmount()).abs();
@@ -74,6 +75,16 @@ public class FuzzyMatchStrategy implements MatchStrategy {
         }
 
         return score.min(MAX_CONFIDENCE);
+    }
+
+    @Override
+    public int dateWindowDays() {
+        return DATE_WINDOW_DAYS;
+    }
+
+    @Override
+    public BigDecimal amountTolerance() {
+        return AMOUNT_TOLERANCE;
     }
 
     @Override

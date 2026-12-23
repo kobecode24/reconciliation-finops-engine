@@ -101,7 +101,9 @@ class ConcurrentApprovalStressTest extends AbstractIntegrationTest {
     @DisplayName("T7.1: 10 concurrent approvals — exactly 1 succeeds, 9 fail with optimistic lock")
     void tenConcurrentApprovals_exactlyOneSucceeds() throws Exception {
         int threadCount = 10;
-        CountDownLatch gate = new CountDownLatch(1);  // Starting gun
+        // Every thread must load the same version before any thread saves. With only a start
+        // signal, a slow thread could load after the first commit and approve legitimately.
+        CyclicBarrier loaded = new CyclicBarrier(threadCount);
         ExecutorService exec = Executors.newFixedThreadPool(threadCount);
         AtomicInteger successes = new AtomicInteger();
         AtomicInteger failures = new AtomicInteger();
@@ -109,8 +111,8 @@ class ConcurrentApprovalStressTest extends AbstractIntegrationTest {
         List<Future<?>> futures = IntStream.range(0, threadCount)
             .<Future<?>>mapToObj(i -> exec.submit(() -> {
                 try {
-                    gate.await();  // All threads wait at the gate
                     Transaction tx = transactionRepository.findById(txRowId).orElseThrow();
+                    loaded.await(15, TimeUnit.SECONDS);
                     tx.setMatchStatus(MatchStatus.APPROVED);
                     tx.setApprovedBy("checker-" + i);
                     tx.setApprovedAt(Instant.now());
@@ -118,12 +120,10 @@ class ConcurrentApprovalStressTest extends AbstractIntegrationTest {
                     successes.incrementAndGet();
                 } catch (ObjectOptimisticLockingFailureException e) {
                     failures.incrementAndGet();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);  // surfaces in f.get()
                 }
             })).toList();
-
-        gate.countDown();  // FIRE!
 
         for (Future<?> f : futures) {
             f.get(15, TimeUnit.SECONDS);

@@ -135,7 +135,7 @@ public class ReconciliationWorkflowImpl implements ReconciliationWorkflow {
      * Verified from Temporal Community Forum thread "Deduping workflow signals".
      */
     @Override
-    public void reviewDecision(String transactionId, String decision, String rationale) {
+    public void reviewDecision(String transactionId, String decision, String rationale, String reviewerId) {
         // Idempotency guard — ignore duplicate signals for the same transaction
         if (!processedReviewIds.add(transactionId)) {
             log.warn("Duplicate reviewDecision signal ignored: txId={}", transactionId);
@@ -145,7 +145,7 @@ public class ReconciliationWorkflowImpl implements ReconciliationWorkflow {
         log.info("Review decision received: txId={}, decision={}", transactionId, decision);
 
         // Persist the decision via a Temporal activity (retryable)
-        activities.processReviewDecision(transactionId, decision, rationale);
+        activities.processReviewDecision(transactionId, decision, rationale, reviewerId);
 
         // Decrement the counter — when it reaches 0, Workflow.await() unblocks
         pendingReviews--;

@@ -141,7 +141,7 @@ class ReconciliationWorkflowReplayTest {
         doNothing().when(activities).downloadAndParseFile(batchId);
         when(activities.runMatchingEngine(batchId)).thenReturn(50);
         when(activities.analyzeAnomalies(batchId)).thenReturn(2); // Triggers HITL
-        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString());
+        doNothing().when(activities).processReviewDecision(anyString(), anyString(), anyString(), anyString());
         worker.registerActivitiesImplementations(activities);
 
         env.start();
@@ -154,8 +154,8 @@ class ReconciliationWorkflowReplayTest {
                 .newWorkflowStub(ReconciliationWorkflow.class, options);
         WorkflowClient.start(stub::process, batchId);
 
-        stub.reviewDecision("tx-1", "APPROVED", "looks good");
-        stub.reviewDecision("tx-2", "REJECTED", "amount mismatch");
+        stub.reviewDecision("tx-1", "APPROVED", "looks good", "checker-1");
+        stub.reviewDecision("tx-2", "REJECTED", "amount mismatch", "checker-1");
 
         env.getWorkflowClient()
                 .newUntypedWorkflowStub(workflowId)

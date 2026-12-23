@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * Rules:
  *   1. Exact amount match (weight: 40)
  *   2. Same transaction date (weight: 25)
- *   3. Opposite source type (weight: 15) — required
+ *   3. Opposite source type (weight: 15) — required, as is the same currency
  *   4. Matching counterparty (weight: 10)
  *   5. Matching transaction reference (weight: 10)
  *
@@ -41,6 +41,9 @@ public class RuleBasedMatchStrategy implements MatchStrategy {
         if (source.getSourceType().equals(target.getSourceType())) {
             return false;
         }
+        if (!MatchStrategy.sameCurrency(source, target)) {
+            return false;
+        }
         return calculateScore(source, target) >= MATCH_THRESHOLD;
     }
 
@@ -48,6 +51,15 @@ public class RuleBasedMatchStrategy implements MatchStrategy {
     public BigDecimal confidence(Transaction source, Transaction target) {
         int score = calculateScore(source, target);
         return new BigDecimal(score).setScale(2);
+    }
+
+    /**
+     * Without a limit, amount + counterparty alone reach the threshold, so e.g. two monthly
+     * payments of the same rent would match each other.
+     */
+    @Override
+    public int dateWindowDays() {
+        return 3;
     }
 
     @Override

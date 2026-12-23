@@ -55,10 +55,12 @@ public class SecurityConfig {
                 .pathMatchers("/api/v1/health/**").permitAll()
                 // Allow SockJS HTTP handshake routing to Notification Service
                 .pathMatchers("/ws/**").permitAll()
-                // Batch upload: analyst or admin
-                .pathMatchers(HttpMethod.POST, "/api/v1/batches/**").hasAnyRole("FINOPS_ANALYST", "FINOPS_ADMIN")
-                // Batch queries: analyst, admin, or auditor
-                .pathMatchers(HttpMethod.GET, "/api/v1/batches/**").hasAnyRole("FINOPS_ANALYST", "FINOPS_ADMIN", "FINOPS_AUDITOR")
+                // Batch upload: analyst, maker or admin
+                .pathMatchers(HttpMethod.POST, "/api/v1/batches/**").hasAnyRole("FINOPS_ANALYST", "FINOPS_MAKER", "FINOPS_ADMIN")
+                // Batch and transaction queries: every finops role
+                .pathMatchers(HttpMethod.GET, "/api/v1/batches/**", "/api/v1/transactions/**").hasAnyRole(
+                        "FINOPS_ANALYST", "FINOPS_MAKER", "FINOPS_CHECKER", "FINOPS_ADMIN", "FINOPS_AUDITOR")
+                // /api/v1/review/** and /api/v1/history/** need a login here; the worker enforces the role
                 .anyExchange().authenticated()
             )
             .oauth2ResourceServer(oauth2 ->

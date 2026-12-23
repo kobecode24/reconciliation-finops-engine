@@ -288,6 +288,7 @@ class ActivityIdempotencyTest extends AbstractIntegrationTest {
                                           String amount, String date) {
         ReconciliationBatch batchRef = ReconciliationBatch.builder()
                 .id(batchId)
+                .uploadedBy("test-user")
                 .build();
 
         return Transaction.builder()

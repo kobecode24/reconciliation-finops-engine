@@ -4,7 +4,9 @@ import com.finops.worker.domain.entity.Transaction;
 import com.finops.worker.domain.enums.MatchStatus;
 import com.finops.worker.domain.repository.TransactionRepository;
 import com.finops.worker.service.matching.ExactMatchStrategy;
+import com.finops.worker.service.matching.FuzzyMatchStrategy;
 import com.finops.worker.service.matching.MatchStrategy;
+import com.finops.worker.service.matching.RuleBasedMatchStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for MatchingEngine — validates the in-memory HashMap matching architecture.
+ * Unit tests for MatchingEngine — validates in-memory matching.
  *
  * <p><strong>Change 37:</strong> Synchronized tests to match the current HashMap-based
  * matching logic (Change 17). Previous tests mocked {@code findByAmountAndTransactionDateAndSourceTypeNot}
@@ -228,5 +230,101 @@ class MatchingEngineTest {
         assertThat(matches).isEqualTo(0);
         verify(transactionRepository, never()).saveAll(any());
         verify(transactionRepository, never()).save(any());
+    }
+
+    // ── All strategies, as wired in production ────────────────────────
+
+    private int matchWithAllStrategies(Transaction... txs) {
+        when(transactionRepository.findByBatchIdAndMatchStatus(batchId, MatchStatus.UNMATCHED))
+                .thenReturn(List.of(txs));
+        return new MatchingEngine(transactionRepository, List.of(
+                new FuzzyMatchStrategy(), new RuleBasedMatchStrategy(), new ExactMatchStrategy()))
+                .matchTransactions(batchId);
+    }
+
+    private static Transaction tx(String source, String amount, String currency, String date, String counterparty) {
+        return Transaction.builder()
+                .rowId(UUID.randomUUID())
+                .sourceType(source)
+                .amount(new BigDecimal(amount))
+                .currency(currency)
+                .transactionDate(LocalDate.parse(date))
+                .counterparty(counterparty)
+                .build();
+    }
+
+    @Test
+    @DisplayName("same amount and date in different currencies must not match")
+    void shouldNotMatchAcrossCurrencies() {
+        Transaction usd = tx("BANK", "500.00", "USD", "2026-03-01", "ACME");
+        Transaction jpy = tx("ERP", "500.00", "JPY", "2026-03-01", "ACME");
+
+        assertThat(matchWithAllStrategies(usd, jpy)).isZero();
+        assertThat(usd.getMatchStatus()).isEqualTo(MatchStatus.UNMATCHED);
+    }
+
+    @Test
+    @DisplayName("rule-based: same amount and counterparty two days apart → MATCHED")
+    void ruleBasedMatchesAcrossDates() {
+        Transaction bank = tx("BANK", "500.00", "USD", "2026-03-03", "ACME");
+        Transaction erp = tx("ERP", "500.00", "USD", "2026-03-01", "acme");
+
+        assertThat(matchWithAllStrategies(bank, erp)).isEqualTo(1);
+        assertThat(bank.getMatchStatus()).isEqualTo(MatchStatus.MATCHED);
+        assertThat(bank.getMatchConfidence()).isEqualByComparingTo("65");
+    }
+
+    @Test
+    @DisplayName("monthly payments of the same amount must not match each other")
+    void doesNotMatchOutsideDateWindow() {
+        Transaction march = tx("BANK", "2000.00", "USD", "2026-03-01", "Landlord");
+        Transaction april = tx("ERP", "2000.00", "USD", "2026-04-01", "Landlord");
+
+        assertThat(matchWithAllStrategies(march, april)).isZero();
+    }
+
+    @Test
+    @DisplayName("fuzzy: amount off by 0.1% → linked as DISCREPANCY, not counted as matched")
+    void fuzzyAmountDifferenceIsDiscrepancy() {
+        Transaction bank = tx("BANK", "999.00", "USD", "2026-03-02", "ACME Corp");
+        Transaction erp = tx("ERP", "1000.00", "USD", "2026-03-01", "ACME");
+
+        assertThat(matchWithAllStrategies(bank, erp)).isZero();
+        assertThat(bank.getMatchStatus()).isEqualTo(MatchStatus.DISCREPANCY);
+        assertThat(erp.getMatchStatus()).isEqualTo(MatchStatus.DISCREPANCY);
+        assertThat(bank.getMatchedWithId()).isEqualTo(erp.getRowId());
+    }
+
+    @Test
+    @DisplayName("an exact match is never taken by an earlier fuzzy candidate")
+    void exactMatchWinsOverFuzzy() {
+        Transaction near = tx("BANK", "999.00", "USD", "2026-03-01", null);
+        Transaction exact = tx("BANK", "1000.00", "USD", "2026-03-01", null);
+        Transaction erp = tx("ERP", "1000.00", "USD", "2026-03-01", null);
+
+        assertThat(matchWithAllStrategies(near, exact, erp)).isEqualTo(1);
+        assertThat(erp.getMatchedWithId()).isEqualTo(exact.getRowId());
+        assertThat(near.getMatchStatus()).isEqualTo(MatchStatus.UNMATCHED);
+    }
+
+    @Test
+    @DisplayName("several exact candidates → the one with the same counterparty is chosen")
+    void picksBestCandidate() {
+        Transaction bank = tx("BANK", "100.00", "USD", "2026-03-01", "ACME");
+        Transaction other = tx("ERP", "100.00", "USD", "2026-03-01", "Globex");
+        Transaction same = tx("ERP", "100.00", "USD", "2026-03-01", "ACME");
+
+        assertThat(matchWithAllStrategies(bank, other, same)).isEqualTo(1);
+        assertThat(bank.getMatchedWithId()).isEqualTo(same.getRowId());
+    }
+
+    @Test
+    @DisplayName("negative amounts match within tolerance too")
+    void handlesNegativeAmounts() {
+        Transaction bank = tx("BANK", "-999.00", "USD", "2026-03-01", null);
+        Transaction erp = tx("ERP", "-1000.00", "USD", "2026-03-01", null);
+
+        matchWithAllStrategies(bank, erp);
+        assertThat(bank.getMatchStatus()).isEqualTo(MatchStatus.DISCREPANCY);
     }
 }

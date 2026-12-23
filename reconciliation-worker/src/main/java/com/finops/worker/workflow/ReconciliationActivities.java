@@ -29,9 +29,10 @@ public interface ReconciliationActivities {
      * @param transactionId UUID of the transaction being reviewed
      * @param decision      "APPROVED" or "REJECTED"
      * @param rationale     human-written justification
+     * @param reviewerId    Keycloak subject of the reviewer
      */
     @ActivityMethod
-    void processReviewDecision(String transactionId, String decision, String rationale);
+    void processReviewDecision(String transactionId, String decision, String rationale, String reviewerId);
 
     @ActivityMethod
     void publishCompletionEvent(String batchId);

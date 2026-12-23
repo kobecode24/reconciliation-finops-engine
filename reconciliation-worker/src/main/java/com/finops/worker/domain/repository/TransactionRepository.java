@@ -20,6 +20,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     List<Transaction> findByBatchId(UUID batchId);
 
+    Page<Transaction> findByBatchId(UUID batchId, Pageable pageable);
+
     List<Transaction> findByBatchIdAndMatchStatus(UUID batchId, MatchStatus status);
 
     List<Transaction> findByBatchIdAndMatchStatusIn(UUID batchId, Collection<MatchStatus> statuses);
