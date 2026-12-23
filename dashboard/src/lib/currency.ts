@@ -56,6 +56,11 @@ export function formatCurrency(
     }
 }
 
+/** A plain number such as -1234.50, as the backend expects it. */
+export function isAmount(value: string): boolean {
+    return /^-?\d{1,15}(\.\d{1,4})?$/.test(value)
+}
+
 /**
  * Safe addition of two monetary string values.
  * Returns the result as a string with fixed decimals.

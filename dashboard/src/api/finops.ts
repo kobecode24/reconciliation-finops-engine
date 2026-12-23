@@ -2,7 +2,7 @@ import axios from 'axios'
 import client from './client'
 import type {
     Account, AuditEntry, AuditVerification, Batch, Break, Comment, DemoJob, GroupStatus, Match, Page, Preview,
-    RuleSet, RuleVersion, Run, RunDetail, Side, Stats, Transaction, User,
+    RuleSet, RuleVersion, Run, RunDetail, Side, StatementDraft, Stats, Transaction, User,
 } from './types'
 
 type Query = Record<string, string | number | boolean | undefined>
@@ -28,6 +28,22 @@ export const listBatches = (filter: Query) => get<Page<Batch>>('/batches', filte
 export const getBatch = (id: string) => get<Batch>(`/batches/${id}`)
 export const listTransactions = (batchId: string, page: number) =>
     get<Page<Transaction>>(`/batches/${batchId}/transactions`, { page, size: 50 })
+
+export const getDraft = (batchId: string) => get<StatementDraft>(`/batches/${batchId}/draft`)
+/** The picture as a data URL, because an <img> cannot send the token. */
+export async function getDraftPage(batchId: string, page: number): Promise<string> {
+    const picture = (await client.get<Blob>(`/batches/${batchId}/draft/pages/${page}`, { responseType: 'blob' })).data
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = () => reject(reader.error ?? new Error('The page cannot be shown'))
+        reader.readAsDataURL(picture)
+    })
+}
+export const confirmDraft = (batchId: string, statement: {
+    openingBalance: string; closingBalance: string; rows: { date: string; text: string; amount: string }[]
+}) => post(`/batches/${batchId}/draft/confirm`, statement)
+export const discardDraft = (batchId: string) => post(`/batches/${batchId}/draft/discard`)
 
 export interface UploadTarget {
     accountId?: string

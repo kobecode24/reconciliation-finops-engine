@@ -54,7 +54,7 @@ const TONES = {
 } as const
 
 const STATUS: Record<string, [keyof typeof TONES, string]> = {
-    PENDING: ['neutral', 'Waiting'], PROCESSING: ['warn', 'Importing'], IMPORTED: ['good', 'Imported'], FAILED: ['bad', 'Failed'],
+    PENDING: ['neutral', 'Waiting'], PROCESSING: ['warn', 'Importing'], NEEDS_REVIEW: ['warn', 'Check rows'], IMPORTED: ['good', 'Imported'], FAILED: ['bad', 'Failed'],
     MATCHING: ['warn', 'Matching'], AWAITING_REVIEW: ['info', 'Needs review'], COMPLETED: ['good', 'Completed'],
     UNMATCHED: ['neutral', 'Open'], PROPOSED: ['info', 'Proposed'], MATCHED: ['good', 'Matched'], DISCREPANCY: ['warn', 'Accepted difference'],
     CONFIRMED: ['good', 'Confirmed'], REJECTED: ['bad', 'Rejected'], UNMATCH_PROPOSED: ['warn', 'Unmatch proposed'],

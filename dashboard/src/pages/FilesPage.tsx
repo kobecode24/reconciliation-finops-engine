@@ -37,7 +37,7 @@ export function FilesPage() {
                     <input aria-label="Search by name" type="search" placeholder="Search by name" className={cn(inputClass, 'w-auto')} value={filter.search} onChange={(event) => change({ search: event.target.value })} />
                     <select aria-label="Status" className={cn(inputClass, 'w-auto')} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
                         <option value="">All states</option><option value="IMPORTED">Imported</option><option value="FAILED">Failed</option>
-                        <option value="PROCESSING">Importing</option><option value="PENDING">Waiting</option>
+                        <option value="NEEDS_REVIEW">Check rows</option><option value="PROCESSING">Importing</option><option value="PENDING">Waiting</option>
                     </select>
                     <select aria-label="Account" className={cn(inputClass, 'w-auto max-w-60')} value={filter.accountId} onChange={(event) => change({ accountId: event.target.value })}>
                         <option value="">All accounts</option>

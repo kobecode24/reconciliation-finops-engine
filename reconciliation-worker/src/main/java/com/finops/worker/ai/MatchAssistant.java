@@ -16,17 +16,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
- * Asks the language model which candidate a bank item belongs to.
+ * Asks the language model which candidate a bank item belongs to. It only has to recognize the
+ * company; everything that can be calculated is checked before.
  *
  * <p>The same question is asked several times. Models say "95% confident" also when they guess, but
  * a guess comes out differently each time, so only an answer that is repeated counts.
@@ -127,42 +130,32 @@ public class MatchAssistant {
         return instructions;
     }
 
-    /** The differences are calculated here: language models are bad at arithmetic. */
+    /**
+     * Amounts and dates are left out on purpose. They fit for every candidate, see
+     * {@link com.finops.worker.matching.Candidates}, and models take an equal amount as a proof.
+     */
     public static String question(Item bank, List<Item> candidates, List<PastDecision> past) {
-        StringBuilder text = new StringBuilder("Bank item\n| Date | Amount | Name | Reference | Text |\n")
-                .append("| %s | %s %s | %s | %s | %s |\n".formatted(bank.date(), amount(bank.amount()), bank.currency(),
-                        cell(bank.name()), cell(bank.reference()), cell(bank.description())));
+        StringBuilder text = new StringBuilder("Payment\nName: %s\nText: %s\n".formatted(cell(bank.name()),
+                cell(Stream.of(bank.reference(), bank.description()).filter(Objects::nonNull).collect(Collectors.joining(" ")))));
         if (!past.isEmpty()) {
-            text.append("\nEarlier decisions for this bank name\n");
-            past.forEach(decision -> text.append("- %s: \"%s\", %d times\n".formatted(
-                    decision.confirmed() ? "confirmed" : "rejected", cell(decision.ledgerName()), decision.count())));
+            text.append("\nEarlier decisions for this name\n");
+            past.forEach(decision -> text.append("- it %s %s (%d times)\n".formatted(
+                    decision.confirmed() ? "was" : "was not", cell(decision.ledgerName()), decision.count())));
         }
-        text.append("\nCandidates in the ledger\n| Id | Date | Amount | Difference | Name | Reference | Text |\n");
+        text.append("\nCandidates\n");
         for (int i = 0; i < candidates.size(); i++) {
             Item item = candidates.get(i);
-            text.append("| C%d | %s | %s | %s | %s | %s | %s |\n".formatted(i + 1, item.date(), amount(item.amount()),
-                    difference(bank.amount(), item.amount()), cell(item.name()), cell(item.reference()),
-                    cell(item.description())));
+            text.append("C%d: %s, invoice %s\n".formatted(i + 1, cell(item.name()), cell(item.reference())));
         }
         return text.toString();
     }
 
-    private static String difference(BigDecimal bank, BigDecimal ledger) {
-        BigDecimal difference = bank.abs().subtract(ledger.abs());
-        return difference.signum() == 0 ? "0"
-                : "%s (%.1f%%)".formatted(amount(difference), 100 * difference.doubleValue() / ledger.abs().doubleValue());
-    }
-
-    private static String amount(BigDecimal amount) {
-        return amount.stripTrailingZeros().scale() > 2 ? amount.toPlainString() : amount.setScale(2).toPlainString();
-    }
-
-    /** The text of a file must not be able to add rows, end the table or fill the whole question. */
+    /** The text of a file must not be able to add lines or fill the whole question. */
     private static String cell(String text) {
         if (text == null || text.isBlank()) {
             return "-";
         }
-        String clean = text.replaceAll("[|\\p{Cntrl}\\p{Cf}\\s]+", " ").strip();
+        String clean = text.replaceAll("[\\p{Cntrl}\\p{Cf}\\s]+", " ").strip();
         return clean.length() > MAX_CELL ? clean.substring(0, MAX_CELL) + "..." : clean;
     }
 }

@@ -8,7 +8,7 @@ import { errorMessage } from '@/api/client'
 import { ErrorNote } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
-const EXTENSIONS = ['.csv', '.xlsx', '.sta', '.mt940', '.940', '.xml', '.camt053', '.camt052', '.camt054', '.bai', '.bai2',
+const EXTENSIONS = ['.csv', '.xlsx', '.pdf', '.sta', '.mt940', '.940', '.xml', '.camt053', '.camt052', '.camt054', '.bai', '.bai2',
     '.ret', '.rem', '.ach', '.nacha', '.aba', '.cemtext', '.cfonb', '.afb']
 const MAX_SIZE = 50 * 1024 * 1024
 

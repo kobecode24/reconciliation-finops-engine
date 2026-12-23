@@ -3,18 +3,23 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { getBatch, listTransactions } from '@/api/finops'
 import { Amount, DownloadButton } from '@/components/finops/shared'
+import { StatementReview } from '@/components/finops/StatementReview'
 import { Badge, Card, DataTable, ErrorNote, Loading, PageHeader, StatusBadge } from '@/components/ui'
 import { formatCurrency } from '@/lib/currency'
+import { useAuth } from '@/hooks/useAuth'
 import { useUserName } from '@/hooks/useLookups'
+import { MAKERS } from '@/lib/constants'
 import { formatTime } from '@/lib/format'
 
 export function BatchPage() {
     const { batchId = '' } = useParams()
     const [page, setPage] = useState(0)
     const userName = useUserName()
+    const { roles } = useAuth()
+    const canUpload = MAKERS.some((role) => roles.includes(role))
     const query = useQuery({
         queryKey: ['batch', batchId], queryFn: () => getBatch(batchId),
-        refetchInterval: ({ state }) => (['IMPORTED', 'FAILED'].includes(state.data?.status ?? '') ? false : 1_500),
+        refetchInterval: ({ state }) => (['IMPORTED', 'FAILED', 'NEEDS_REVIEW'].includes(state.data?.status ?? '') ? false : 1_500),
         // The worker may not know the file yet, a moment after the upload
         retry: 5, retryDelay: 1_000,
     })
@@ -38,6 +43,7 @@ export function BatchPage() {
             </PageHeader>
             {batch.status === 'FAILED' && <ErrorNote error={`This file was not imported. ${batch.errorMessage ?? ''}`} />}
             {(batch.status === 'PENDING' || batch.status === 'PROCESSING') && <Loading />}
+            {batch.status === 'NEEDS_REVIEW' && <StatementReview batch={batch} canEdit={canUpload} />}
             {batch.status === 'IMPORTED' && (
                 <Card title={`${batch.totalRecords?.toLocaleString('en')} transactions`} actions={batch.closingBalance && currency && (
                     <span className="text-xs text-muted-foreground">

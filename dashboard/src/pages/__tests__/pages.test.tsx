@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import type { AxeResults } from 'axe-core'
 import { answer, pageOf, renderPage } from '@/test/render'
+import client from '@/api/client'
 import { openItem, proposal, run } from '@/test/data'
 import { AuditPage } from '../AuditPage'
 import { BatchPage } from '../BatchPage'
@@ -205,6 +206,61 @@ describe('audit log', () => {
         serve()
         renderPage(<AuditPage />)
         expect(screen.getByText(/Only auditors and admins/)).toBeVisible()
+    })
+})
+
+describe('a statement read from a PDF', () => {
+    const draft = {
+        openingBalance: '100.00', closingBalance: '70.00', pages: 2, scanned: true, doubts: ['Opening balance and movements give 90.00'],
+        rows: [
+            { page: 1, date: '2026-03-01', text: 'Card purchase', amount: '-10.00', doubt: null },
+            { page: 2, date: null, text: 'Rent', amount: '-2.00', doubt: 'The date is hard to read' },
+        ],
+    }
+    const show = () => {
+        serve({ '/batches/b1': { ...batch, status: 'NEEDS_REVIEW' }, '/batches/b1/draft': draft, '/batches/b1/draft/pages/1': new Blob(), '/batches/b1/draft/pages/2': new Blob() })
+        return renderPage(<BatchPage />, '/batch/b1', '/batch/:batchId')
+    }
+
+    it('is imported once every row is complete and the balances add up', async () => {
+        const post = vi.spyOn(client, 'post').mockResolvedValue({ data: undefined })
+        const { container } = show()
+        expect(await screen.findByText('The date is hard to read')).toBeVisible()
+        expect(await screen.findByAltText('Page 2 of the statement')).toBeVisible() // where the first doubt is
+        expect((await axe(container) as AxeResults).violations).toEqual([])
+        const importButton = screen.getByRole('button', { name: 'Import' })
+        expect(importButton).toBeDisabled()
+
+        await userEvent.type(screen.getByLabelText('Date of row 2'), '2026-03-05')
+        expect(screen.getByRole('status')).toHaveTextContent('The balances do not add up, -18.00 is missing.')
+        await userEvent.clear(screen.getByLabelText('Amount of row 2'))
+        await userEvent.type(screen.getByLabelText('Amount of row 2'), '-20')
+        expect(screen.getByRole('status')).toHaveTextContent('The balances add up.')
+        await userEvent.click(importButton)
+        await waitFor(() => expect(post).toHaveBeenCalledWith('/batches/b1/draft/confirm', {
+            openingBalance: '100.00', closingBalance: '70.00',
+            rows: [{ date: '2026-03-01', text: 'Card purchase', amount: '-10.00' }, { date: '2026-03-05', text: 'Rent', amount: '-20' }],
+        }))
+    })
+
+    it('can get missing rows, lose wrong ones, or be discarded', async () => {
+        const post = vi.spyOn(client, 'post').mockResolvedValue({ data: undefined })
+        show()
+        await userEvent.click(await screen.findByRole('button', { name: 'Remove row 2' }))
+        await userEvent.click(screen.getByRole('button', { name: 'Row' }))
+        await userEvent.type(screen.getByLabelText('Amount of row 2'), '-20.00')
+        expect(screen.getByRole('status')).toHaveTextContent('The balances add up.') // the date is copied from the row above
+        await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+        expect(await screen.findByAltText('Page 1 of the statement')).toBeVisible()
+        await userEvent.click(screen.getByRole('button', { name: 'Discard file' }))
+        await waitFor(() => expect(post).toHaveBeenCalledWith('/batches/b1/draft/discard', {}))
+    })
+
+    it('can only be read by others', async () => {
+        roles = ['finops-auditor']
+        show()
+        expect(await screen.findByLabelText('Amount of row 1')).toBeDisabled()
+        expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument()
     })
 })
 

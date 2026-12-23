@@ -19,7 +19,7 @@ export interface User {
     name: string
 }
 
-export type BatchStatus = 'PENDING' | 'PROCESSING' | 'IMPORTED' | 'FAILED'
+export type BatchStatus = 'PENDING' | 'PROCESSING' | 'NEEDS_REVIEW' | 'IMPORTED' | 'FAILED'
 
 export interface Batch {
     id: string
@@ -37,6 +37,16 @@ export interface Batch {
     errorMessage: string | null
     createdAt: string
     completedAt: string | null
+}
+
+/** What was read from a PDF. `doubt` says why a person has to look at a row. */
+export interface StatementDraft {
+    openingBalance: string | null
+    closingBalance: string | null
+    rows: { page: number; date: string | null; text: string; amount: string | null; doubt: string | null }[]
+    pages: number
+    scanned: boolean
+    doubts: string[]
 }
 
 export interface Stats {

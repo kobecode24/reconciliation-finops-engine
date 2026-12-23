@@ -12,14 +12,21 @@ import java.util.regex.Pattern;
 
 /**
  * Finds the ledger items that could belong to an open bank item, for a person or a model to choose
- * from. What no fee or discount explains is not offered, so nobody can choose it by mistake.
+ * from. Whatever can be calculated is decided here: the difference in the amount must be possible
+ * as a fee or a discount, and the payment must not name another invoice.
  */
 public final class Candidates {
 
-    /** Fees are a few dozen in any currency, discounts a few percent. */
-    static final BigDecimal MAX_DIFFERENCE = new BigDecimal("50");
-    static final BigDecimal MAX_DIFFERENCE_RATIO = new BigDecimal("0.05");
+    /** Fees are a few dozen in any currency. Discounts are a few percent, and the payment mentions them. */
+    static final BigDecimal MAX_FEE = new BigDecimal("50");
+    static final BigDecimal MAX_DISCOUNT = new BigDecimal("0.05");
     static final int MAX_DAYS = 90;
+
+    private static final Pattern DISCOUNT = Pattern.compile("skonto|discount|escompte|descuento|desconto|rabatt|remise",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern REFERENCE = Pattern.compile("\\b([A-Za-z]{2,5})[-/ ]?(\\d{4,})\\b");
+    /** More different than one missing or two swapped digits: another invoice. */
+    private static final double SAME_NUMBER = 0.9;
 
     private static final Pattern NUMBER = Pattern.compile("\\d{4,}");
     private static final JaroWinklerSimilarity JARO_WINKLER = new JaroWinklerSimilarity();
@@ -44,11 +51,29 @@ public final class Candidates {
     }
 
     static boolean possible(Item bank, Item ledger) {
-        BigDecimal difference = bank.amount().subtract(ledger.amount()).abs();
         return bank.currency().equals(ledger.currency())
                 && bank.amount().signum() == ledger.amount().signum()
-                && difference.compareTo(MAX_DIFFERENCE.max(ledger.amount().abs().multiply(MAX_DIFFERENCE_RATIO))) <= 0
-                && Math.abs(ChronoUnit.DAYS.between(bank.date(), ledger.date())) <= MAX_DAYS;
+                && Math.abs(ChronoUnit.DAYS.between(bank.date(), ledger.date())) <= MAX_DAYS
+                && differenceIsPossible(bank, ledger) && !namesAnotherInvoice(bank, ledger);
+    }
+
+    private static boolean differenceIsPossible(Item bank, Item ledger) {
+        BigDecimal less = ledger.amount().abs().subtract(bank.amount().abs());
+        return less.abs().compareTo(MAX_FEE) <= 0 && less.abs().compareTo(bank.amount().abs()) < 0
+                || less.signum() > 0 && less.compareTo(ledger.amount().abs().multiply(MAX_DISCOUNT)) <= 0
+                && bank.description() != null && DISCOUNT.matcher(bank.description()).find();
+    }
+
+    /** The payment says "INV-20931" and the candidate is INV-20544. */
+    private static boolean namesAnotherInvoice(Item bank, Item ledger) {
+        var reference = REFERENCE.matcher(String.valueOf(ledger.reference()));
+        if (!reference.find()) {
+            return false;
+        }
+        List<String> sameKind = REFERENCE.matcher(bank.reference() + " " + bank.description()).results()
+                .filter(number -> number.group(1).equalsIgnoreCase(reference.group(1))).map(number -> number.group(2)).toList();
+        return !sameKind.isEmpty()
+                && sameKind.stream().noneMatch(number -> JARO_WINKLER.apply(number, reference.group(2)) >= SAME_NUMBER);
     }
 
     private record Rated(Item item, double rating) {
@@ -62,8 +87,8 @@ public final class Candidates {
         double reference = numbers.stream()
                 .flatMap(a -> numbers(item).stream().map(b -> (double) JARO_WINKLER.apply(a, b)))
                 .max(Double::compare).orElse(0.0);
-        double limit = MAX_DIFFERENCE.max(item.amount().abs().multiply(MAX_DIFFERENCE_RATIO)).doubleValue();
-        double amount = 1 - bank.amount().subtract(item.amount()).abs().doubleValue() / limit;
+        double amount = 1 - bank.amount().subtract(item.amount()).abs().doubleValue()
+                / MAX_FEE.max(item.amount().abs().multiply(MAX_DISCOUNT)).doubleValue();
         double days = 1 - Math.abs(ChronoUnit.DAYS.between(bank.date(), item.date())) / (double) MAX_DAYS;
         // Weak similarities are noise: any two names share a few letters
         return 2 * Math.max(0, party - 0.6) / 0.4 + 2 * Math.max(0, reference - 0.8) / 0.2
