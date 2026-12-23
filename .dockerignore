@@ -1,0 +1,9 @@
+.git
+**/target
+**/node_modules
+**/dist
+**/coverage
+**/__pycache__
+**/.venv
+docs
+FX

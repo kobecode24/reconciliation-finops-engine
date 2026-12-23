@@ -27,7 +27,7 @@ spec:
                 name: api-gateway
                 port:
                   number: 8080
-          - path: /actuator/
+          - path: /ws
             pathType: Prefix
             backend:
               service:

@@ -34,16 +34,37 @@ spec:
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
-            - name: DB_PASSWORD
+            - name: APP_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: finops-secrets
-                  key: db-password
-            - name: MINIO_SECRET_KEY
+                  key: app-db-password
+            # The owner of the tables, only for the migrations at the start
+            - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
                   name: finops-secrets
-                  key: minio-secret-key
+                  key: db-owner-user
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: finops-secrets
+                  key: db-owner-password
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: finops-secrets
+                  key: storage-access-key
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: finops-secrets
+                  key: storage-secret-key
+            - name: AI_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: finops-secrets
+                  key: ai-db-password
           resources:
             requests:
               memory: 768Mi

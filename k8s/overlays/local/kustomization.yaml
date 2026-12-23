@@ -66,12 +66,21 @@ patches:
 configMapGenerator:
   - name: global-config
     literals:
-      - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/finops
-      - TEMPORAL_SERVICE_ADDRESS=temporal:7233
+      - TEMPORAL_TARGET=temporal:7233
       - MINIO_ENDPOINT=http://minio:9000
-      - KEYCLOAK_ISSUER_URI=http://keycloak:8443/realms/finops
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - REDIS_HOST=redis
+      - MAIL_HOST=mailpit
+      - KEYCLOAK_ISSUER_URI=http://keycloak:8080/realms/finops
+      - KEYCLOAK_URL=http://keycloak:8080
+      - CORS_ALLOWED_ORIGINS=http://localhost:5173
+      - DASHBOARD_URL=http://localhost:5173
+      - WORKER_BASE_URL=http://reconciliation-worker:8081
+      - AUDIT_BASE_URL=http://audit-service:8083
+      - NOTIFICATION_WS_URL=http://notification-service:8082
+      - API_DOCS_ENABLED=true
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
 
 images:
   - name: finops/api-gateway

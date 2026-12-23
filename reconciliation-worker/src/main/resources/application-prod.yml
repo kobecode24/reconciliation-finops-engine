@@ -1,57 +1,19 @@
-# ═══════════════════════════════════════════════════════════════
-#  Reconciliation Worker — Production Profile
-#  Activated via: SPRING_PROFILES_ACTIVE=prod
-#  CRITICAL: Liquibase disabled — migrations run via K8s Init Container
-# ═══════════════════════════════════════════════════════════════
-
+# Production. Migrations run at the start of the first instance; the others wait for its lock.
 spring:
-  liquibase:
-    enabled: false # Directive 4: Decouple migrations from app startup
-
-  jpa:
-    hibernate:
-      ddl-auto: validate # Validates schema matches entities at boot
-
   datasource:
     hikari:
       maximum-pool-size: 25
-      minimum-idle: 10
 
-  # ── Change 39: Production Kafka Tuning ────────────────────────
-  kafka:
-    consumer:
-      properties:
-        max.poll.records: 100              # Limit batch size for predictable latency
-    producer:
-      properties:
-        linger.ms: 50                      # Batch small messages for throughput
-        batch.size: 65536                  # 64KB batches
-
-# ── Change 44: Production Temporal Concurrency ─────────────────
 temporal:
   worker:
-    max-concurrent-activities: 3           # Production pods have dedicated memory
-    max-concurrent-workflows: 10
+    max-concurrent-activities: 4
+    max-concurrent-workflows: 16
 
-# ── Production Logging ─────────────────────────────────────────
+management:
+  tracing:
+    sampling:
+      probability: 0.1
+
 logging:
   level:
     com.finops: INFO
-    com.finops.worker.service.MatchingEngine: INFO
-    com.finops.worker.service.TransactionBatchWriter: INFO
-    com.zaxxer.hikari: WARN
-    org.hibernate.SQL: WARN
-    io.temporal: WARN
-
-# ── Actuator Security ──────────────────────────────────────────
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,prometheus,info     # No metrics endpoint in prod
-  endpoint:
-    health:
-      show-details: when_authorized          # Require auth for health details
-  tracing:
-    sampling:
-      probability: 0.1                       # Sample 10% of traces in production

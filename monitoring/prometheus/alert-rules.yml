@@ -88,8 +88,7 @@ groups:
 
       - alert: OutboxBacklogGrowing
         expr: |
-          count(outbox_events{status="PENDING"}) > 1000
-          or hikaricp_connections_pending{pool="finops-worker-pool"} > 5
+          max(finops_outbox_pending) > 1000
         for: 5m
         labels:
           severity: warning
