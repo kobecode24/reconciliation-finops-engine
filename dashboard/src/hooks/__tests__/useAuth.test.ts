@@ -74,6 +74,17 @@ describe('useAuth', () => {
         expect(result.current.isAdmin).toBe(true)
     })
 
+    it('reads roles from the access token when the ID token has none (Keycloak default)', () => {
+        const payload = btoa(JSON.stringify({ realm_access: { roles: ['finops-checker'] } }))
+        mockUseAuth.mockReturnValue(
+            createAuthState({}, { access_token: `header.${payload}.signature` })
+        )
+
+        const { result } = renderHook(() => useAuth())
+
+        expect(result.current.roles).toEqual(['finops-checker'])
+    })
+
     it('merges and deduplicates roles from both JWT vectors', () => {
         mockUseAuth.mockReturnValue(
             createAuthState({

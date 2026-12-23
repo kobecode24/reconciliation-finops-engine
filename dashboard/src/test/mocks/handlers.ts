@@ -17,6 +17,9 @@ import {
     mockHistoricalTransactions,
 } from './data/factories'
 
+/** Pagination metadata as the backend sends it */
+const pageInfo = (totalElements: number) => ({ size: 20, number: 0, totalElements, totalPages: 1 })
+
 export const restHandlers = [
     // ── Batch Endpoints ──
 
@@ -29,7 +32,7 @@ export const restHandlers = [
             : mockBatches
         return HttpResponse.json({
             content: filtered,
-            totalElements: filtered.length,
+            page: pageInfo(filtered.length),
         })
     }),
 
@@ -68,7 +71,7 @@ export const restHandlers = [
     http.get('/api/v1/batches/:id/transactions', () =>
         HttpResponse.json({
             content: mockTransactions,
-            totalElements: mockTransactions.length,
+            page: pageInfo(mockTransactions.length),
         }),
     ),
 
@@ -89,7 +92,7 @@ export const restHandlers = [
     http.get('/api/v1/review/pending', () =>
         HttpResponse.json({
             content: mockReviewItems,
-            totalElements: mockReviewItems.length,
+            page: pageInfo(mockReviewItems.length),
         }),
     ),
 
@@ -155,13 +158,13 @@ export const restHandlers = [
         HttpResponse.json({
             content: [
                 {
-                    id: 1,
+                    id: 'a-1',
                     action: 'CREATE',
                     entityType: 'BATCH',
                     entityId: 'b1a2c3d4-e5f6-7890-abcd-ef1234567890',
                     actor: 'john.doe',
-                    beforeState: null,
-                    afterState: { status: 'PENDING', fileName: 'invoices-2026-Q1.csv' },
+                    previousState: null,
+                    newState: { status: 'PENDING', fileName: 'invoices-2026-Q1.csv' },
                     ipAddress: '192.168.1.10',
                     traceId: 'abc123def456ghi789jkl012mno345pq',
                     createdAt: new Date(Date.now() - 300_000).toISOString(), // 5 min ago
@@ -172,14 +175,14 @@ export const restHandlers = [
                     entityType: 'TRANSACTION',
                     entityId: 'f9e8d7c6-b5a4-3210-fedc-ba0987654321',
                     actor: 'system',
-                    beforeState: { matchStatus: 'UNMATCHED' },
-                    afterState: { matchStatus: 'MATCHED', matchConfidence: '97.5' },
+                    previousState: { matchStatus: 'UNMATCHED' },
+                    newState: { matchStatus: 'MATCHED', matchConfidence: '97.5' },
                     ipAddress: '10.0.0.1',
                     traceId: 'xyz789abc012def345ghi678jkl901mno',
                     createdAt: new Date(Date.now() - 60_000).toISOString(), // 1 min ago
                 },
             ],
-            totalElements: 2,
+            page: pageInfo(2),
         }),
     ),
 ]

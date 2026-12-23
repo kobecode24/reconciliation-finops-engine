@@ -130,7 +130,7 @@ function ComparisonRow({
     highlight = false,
 }: {
     label: string
-    value: string
+    value: string | null
     highlight?: boolean
 }) {
     return (
@@ -140,7 +140,7 @@ function ComparisonRow({
                 className={`mt-0.5 text-sm font-medium ${highlight ? 'text-destructive' : 'text-foreground'
                     }`}
             >
-                {value}
+                {value ?? '—'}
             </dd>
         </div>
     )

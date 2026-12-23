@@ -2,12 +2,33 @@ import { useAuth as useOidcAuth } from 'react-oidc-context'
 import { useMemo } from 'react'
 import { OIDC_CLIENT_ID, ROLES, type Role } from '@/lib/constants'
 
+interface RoleClaims {
+    realm_access?: { roles?: string[] }
+    resource_access?: Record<string, { roles?: string[] }>
+}
+
+/**
+ * Reads the claims of the access token without verifying it. Good enough to decide what
+ * to show; the gateway and the services verify the token and enforce the roles.
+ */
+function accessTokenClaims(token: string | undefined): RoleClaims {
+    try {
+        const payload = token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+        return JSON.parse(atob(payload)) as RoleClaims
+    } catch {
+        return {}
+    }
+}
+
 /**
  * Custom auth hook wrapping react-oidc-context.
  *
  * Document 5: Extracts roles from BOTH JWT vectors:
  * - Vector 1: realm_access.roles (global across all Keycloak clients)
  * - Vector 2: resource_access.[clientId].roles (scoped to this app)
+ *
+ * Both are read from the profile (ID token) and from the access token: by default
+ * Keycloak puts roles in the access token only.
  *
  * Memoized via useMemo to prevent re-renders on every parent render cycle.
  * Dependency: auth.user — only re-parses when the OIDC token changes.
@@ -17,20 +38,15 @@ export function useAuth() {
 
     // Extract roles from both JWT claim vectors (Document 5 §Extracting RBAC Claims)
     const roles = useMemo<string[]>(() => {
-        const profile = auth.user?.profile as Record<string, unknown> | undefined
-        if (!profile) return []
+        if (!auth.user) return []
 
-        // Vector 1: Realm-level roles (global permissions)
-        const realmRoles =
-            (profile.realm_access as { roles?: string[] } | undefined)?.roles ?? []
-
-        // Vector 2: Client-specific roles (scoped to this frontend application)
-        const resourceAccess =
-            profile.resource_access as Record<string, { roles?: string[] }> | undefined
-        const clientRoles = resourceAccess?.[OIDC_CLIENT_ID]?.roles ?? []
+        const sources = [auth.user.profile as RoleClaims, accessTokenClaims(auth.user.access_token)]
 
         // Merge and deduplicate
-        return [...new Set([...realmRoles, ...clientRoles])]
+        return [...new Set(sources.flatMap((claims) => [
+            ...(claims.realm_access?.roles ?? []),
+            ...(claims.resource_access?.[OIDC_CLIENT_ID]?.roles ?? []),
+        ]))]
     }, [auth.user])
 
     const hasRole = (role: Role): boolean => roles.includes(role)

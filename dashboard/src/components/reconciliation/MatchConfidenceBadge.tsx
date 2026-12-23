@@ -17,6 +17,30 @@ const statusConfig: Record<
         label: 'Discrepancy',
         className: 'bg-destructive/15 text-destructive',
     },
+    MANUAL_REVIEW: {
+        label: 'Manual Review',
+        className: 'bg-warning/15 text-warning',
+    },
+    AI_SUGGESTED: {
+        label: 'AI Suggested',
+        className: 'bg-primary/15 text-primary',
+    },
+    APPROVED: {
+        label: 'Approved',
+        className: 'bg-success/15 text-success',
+    },
+    REJECTED: {
+        label: 'Rejected',
+        className: 'bg-destructive/15 text-destructive',
+    },
+    CANCELLED: {
+        label: 'Cancelled',
+        className: 'bg-muted text-muted-foreground',
+    },
+    FAILED: {
+        label: 'Failed',
+        className: 'bg-destructive/15 text-destructive',
+    },
 }
 
 export function MatchConfidenceBadge({

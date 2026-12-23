@@ -43,7 +43,7 @@ describe('batchService', () => {
         const result = await fetchBatches({ page: 0, size: 20 })
 
         expect(result.content).toHaveLength(3)
-        expect(result.totalElements).toBe(3)
+        expect(result.page.totalElements).toBe(3)
         expect(result.content[0].id).toBe('batch-001')
         expect(result.content[0].status).toBe('COMPLETED')
     })
@@ -54,8 +54,8 @@ describe('batchService', () => {
         expect(batch.id).toBe('batch-001')
         expect(batch.fileName).toBe('invoices-2026-Q1.csv')
         expect(batch.totalRecords).toBe(10_000)
-        expect(batch.matchedCount).toBe(9_850)
-        expect(batch.discrepancyCount).toBe(150)
+        expect(batch.matchedRecords).toBe(9_850)
+        expect(batch.discrepancies).toBe(150)
     })
 
     it('fetchBatchStats returns dashboard KPI statistics', async () => {
@@ -74,7 +74,7 @@ describe('batchService', () => {
         const result = await fetchTransactions('batch-001')
 
         expect(result.content).toHaveLength(3)
-        expect(result.totalElements).toBe(3)
+        expect(result.page.totalElements).toBe(3)
         // Verify monetary values are strings (not numbers)
         expect(typeof result.content[0].amount).toBe('string')
         expect(result.content[0].amount).toBe('100.10')

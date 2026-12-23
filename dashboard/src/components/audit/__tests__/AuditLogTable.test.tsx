@@ -14,27 +14,27 @@ import type { AuditLog } from '@/types/audit'
 
 const mockAuditLogs: AuditLog[] = [
     {
-        id: 1,
+        id: 'a-1',
         action: 'CREATE',
         entityType: 'BATCH',
         entityId: 'b1a2c3d4-e5f6-7890-abcd-ef1234567890',
         actor: 'john.doe',
-        beforeState: null,
-        afterState: { status: 'PENDING' },
+        previousState: null,
+        newState: { status: 'PENDING' },
         ipAddress: '192.168.1.10',
         traceId: 'abc123def456ghi789jkl012mno345pq',
         createdAt: new Date(Date.now() - 300_000).toISOString(),
     },
     {
-        id: 2,
+        id: 'a-2',
         action: 'DELETE',
         entityType: 'TRANSACTION',
         entityId: 'f9e8d7c6-b5a4-3210-fedc-ba0987654321',
         actor: 'admin-user',
-        beforeState: { matchStatus: 'UNMATCHED' },
-        afterState: null,
-        ipAddress: '10.0.0.1',
-        traceId: 'xyz789abc012def345ghi678jkl901mno',
+        previousState: { matchStatus: 'UNMATCHED' },
+        newState: null,
+        ipAddress: null,
+        traceId: null,
         createdAt: new Date(Date.now() - 60_000).toISOString(),
     },
 ]
@@ -73,7 +73,7 @@ describe('AuditLogTable', () => {
 
         // Truncated Trace IDs (first 12 chars + ...)
         expect(screen.getByText('abc123def456...')).toBeInTheDocument()
-        expect(screen.getByText('xyz789abc012...')).toBeInTheDocument()
+        expect(screen.getByText('—')).toBeInTheDocument()
     })
 
     it('applies correct color classes to action badges', () => {

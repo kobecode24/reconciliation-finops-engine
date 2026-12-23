@@ -7,7 +7,7 @@ import type { Batch } from '@/types/batch'
 export function BatchCard({ batch }: { batch: Batch }) {
     const matchRate =
         batch.totalRecords > 0
-            ? ((batch.matchedCount / batch.totalRecords) * 100).toFixed(1)
+            ? ((batch.matchedRecords / batch.totalRecords) * 100).toFixed(1)
             : '0.0'
 
     return (

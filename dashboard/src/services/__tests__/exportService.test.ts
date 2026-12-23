@@ -26,7 +26,7 @@ import {
     isExportInProgress,
 } from '../exportService'
 
-const mockedApi = vi.mocked(api)
+const mockedApi = { get: vi.mocked(api.get) }
 
 // Track anchor element creation
 const mockClick = vi.fn()

@@ -24,7 +24,6 @@ vi.mock('@/services/api', () => ({
 const baseTransaction: Transaction = {
     id: 'txn-001',
     batchId: 'batch-001',
-    tenantId: 'tenant-001',
     transactionRef: 'REF-2026-001',
     amount: '10000.00',
     currency: 'USD',

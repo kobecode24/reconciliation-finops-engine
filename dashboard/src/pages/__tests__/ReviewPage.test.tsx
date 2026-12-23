@@ -185,7 +185,7 @@ describe('ReviewPage — HITL Workflow', () => {
 
         server.use(
             http.get('/api/v1/review/pending', () =>
-                HttpResponse.json({ content: [], totalElements: 0 })
+                HttpResponse.json({ content: [], page: { size: 20, number: 0, totalElements: 0, totalPages: 0 } })
             )
         )
 

@@ -53,7 +53,6 @@ function withQueryClient(ui: ReactNode) {
 const mockTransaction: Transaction = {
     id: 'tx-001',
     batchId: 'batch-001',
-    tenantId: 'tenant-1',
     transactionRef: 'INV-2026-0001',
     amount: '100.10',
     currency: 'USD',

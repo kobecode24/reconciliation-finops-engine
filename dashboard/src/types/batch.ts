@@ -1,18 +1,26 @@
+/** Mirrors BatchQueryController.BatchResponse in reconciliation-worker */
 export interface Batch {
     id: string
-    tenantId: string
     status: BatchStatus
     fileName: string
-    fileSize: number
+    fileSizeBytes: number | null
     totalRecords: number
-    matchedCount: number
-    discrepancyCount: number
-    createdBy: string
+    matchedRecords: number
+    unmatchedRecords: number
+    discrepancies: number
+    uploadedBy: string | null
     createdAt: string
     completedAt: string | null
 }
 
-export type BatchStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
+export type BatchStatus =
+    | 'PENDING'
+    | 'VALIDATING'
+    | 'PROCESSING'
+    | 'MATCHED'
+    | 'AWAITING_REVIEW'
+    | 'COMPLETED'
+    | 'FAILED'
 
 export interface BatchUploadResponse {
     batchId: string

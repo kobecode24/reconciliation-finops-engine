@@ -52,8 +52,8 @@ export function AuditLogTable({ data }: AuditLogTableProps) {
                         UPDATE: 'bg-primary/15 text-primary',
                         DELETE: 'bg-destructive/15 text-destructive',
                         MATCH: 'bg-success/15 text-success',
-                        UPLOAD: 'bg-warning/15 text-warning',
-                        RESOLVE: 'bg-primary/15 text-primary',
+                        REJECT: 'bg-destructive/15 text-destructive',
+                        STATUS_CHANGE: 'bg-primary/15 text-primary',
                     }
                     return (
                         <span
@@ -95,9 +95,9 @@ export function AuditLogTable({ data }: AuditLogTableProps) {
             {
                 accessorKey: 'traceId',
                 header: 'Trace ID',
-                cell: ({ getValue }) => (
+                cell: ({ row: { original: { traceId } } }) => (
                     <span className="font-mono text-xs text-muted-foreground">
-                        {getValue<string>().slice(0, 12)}...
+                        {traceId ? `${traceId.slice(0, 12)}...` : '—'}
                     </span>
                 ),
                 size: 120,

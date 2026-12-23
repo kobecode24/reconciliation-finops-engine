@@ -22,7 +22,7 @@ describe('reviewService', () => {
         const result = await fetchPendingReviews({ page: 0, size: 20 })
 
         expect(result.content).toHaveLength(2)
-        expect(result.totalElements).toBe(2)
+        expect(result.page.totalElements).toBe(2)
         expect(result.content[0].id).toBe('review-001')
         expect(result.content[0].matchStatus).toBe('AI_SUGGESTED')
         // Monetary values must be strings (IEEE 754 safety)

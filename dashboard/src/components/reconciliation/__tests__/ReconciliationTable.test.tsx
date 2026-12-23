@@ -17,7 +17,6 @@ const mockTransactions: Transaction[] = [
     {
         id: 'tx-001',
         batchId: 'batch-001',
-        tenantId: 'tenant-1',
         transactionRef: 'INV-2026-0001',
         amount: '100.10',
         currency: 'USD',
@@ -39,7 +38,6 @@ const mockTransactions: Transaction[] = [
     {
         id: 'tx-002',
         batchId: 'batch-001',
-        tenantId: 'tenant-1',
         transactionRef: 'INV-2026-0002',
         amount: '250.75',
         currency: 'USD',

@@ -5,8 +5,13 @@ export const WS_HTTP_URL = import.meta.env.VITE_WS_URL || `${window.location.ori
 
 // ── DEBUG OVERRIDES FOR DEVTOOLS CONSOLE ────────────────────────
 // The user console cannot access the `import.meta` scope. Exposing natively.
+declare global {
+    interface Window {
+        __FINOPS_WS_CONFIG__?: { WS_URL: string; WS_HTTP_URL: string; RAW_ENV_URL?: string }
+    }
+}
+
 if (typeof window !== 'undefined') {
-    // @ts-ignore
     window.__FINOPS_WS_CONFIG__ = { WS_URL, WS_HTTP_URL, RAW_ENV_URL: import.meta.env.VITE_WS_URL };
     console.log("🟦 [FinOps Boot] WebSocket Constants ->", window.__FINOPS_WS_CONFIG__);
 }
@@ -17,6 +22,8 @@ export const OIDC_REDIRECT_URI = import.meta.env.VITE_OIDC_REDIRECT_URI || windo
 
 export const ROLES = {
     ANALYST: 'finops-analyst',
+    MAKER: 'finops-maker',
+    CHECKER: 'finops-checker',
     ADMIN: 'finops-admin',
     AUDITOR: 'finops-auditor',
 } as const

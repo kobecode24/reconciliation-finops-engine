@@ -107,9 +107,7 @@ export function BatchDetailPage() {
     }
 
     // ── Computed Values ──────────────────────────────────────────
-    const unmatchedCount =
-        batch.totalRecords - batch.matchedCount - batch.discrepancyCount
-    const fileSizeFormatted = formatFileSize(batch.fileSize)
+    const fileSizeFormatted = formatFileSize(batch.fileSizeBytes ?? 0)
     const statusColor =
         BATCH_STATUS_COLORS[batch.status] ?? 'text-muted-foreground bg-muted'
 
@@ -168,7 +166,7 @@ export function BatchDetailPage() {
                 <MetricCard
                     icon={User}
                     label="Uploaded By"
-                    value={batch.createdBy}
+                    value={batch.uploadedBy ?? '—'}
                     detail={formatDate(batch.createdAt)}
                 />
                 <MetricCard
@@ -196,21 +194,21 @@ export function BatchDetailPage() {
                 <StatCard
                     icon={CheckCircle2}
                     label="Matched"
-                    count={batch.matchedCount}
+                    count={batch.matchedRecords}
                     total={batch.totalRecords}
                     color="text-emerald-500"
                 />
                 <StatCard
                     icon={AlertTriangle}
                     label="Discrepancies"
-                    count={batch.discrepancyCount}
+                    count={batch.discrepancies}
                     total={batch.totalRecords}
                     color="text-amber-500"
                 />
                 <StatCard
                     icon={XCircle}
                     label="Unmatched"
-                    count={unmatchedCount}
+                    count={batch.unmatchedRecords}
                     total={batch.totalRecords}
                     color="text-red-500"
                 />

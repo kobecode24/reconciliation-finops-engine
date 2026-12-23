@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useStore } from '@/store/useStore'
-import { ROLES } from '@/lib/constants'
+import { ROLES, type Role } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import {
     LayoutDashboard,
@@ -21,25 +21,25 @@ const navItems = [
         label: 'Dashboard',
         href: '/',
         icon: LayoutDashboard,
-        roles: [ROLES.ANALYST, ROLES.ADMIN, ROLES.AUDITOR],
+        roles: Object.values(ROLES),
     },
     {
         label: 'Upload Batch',
         href: '/upload',
         icon: Upload,
-        roles: [ROLES.ANALYST, ROLES.ADMIN],
+        roles: [ROLES.ANALYST, ROLES.MAKER, ROLES.ADMIN],
     },
     {
         label: 'Reconciliation',
         href: '/reconciliation',
         icon: FileSearch,
-        roles: [ROLES.ANALYST, ROLES.ADMIN, ROLES.AUDITOR],
+        roles: Object.values(ROLES),
     },
     {
         label: 'AI Review',
         href: '/review',
         icon: ShieldCheck,
-        roles: [ROLES.ANALYST, ROLES.ADMIN],
+        roles: [ROLES.CHECKER, ROLES.ADMIN], // same roles the worker accepts,
     },
     {
         label: 'History',
@@ -60,7 +60,7 @@ export function Sidebar() {
     const { sidebarOpen, toggleSidebar } = useStore()
 
     const visibleItems = navItems.filter((item) =>
-        item.roles.some((r) => roles.includes(r))
+        item.roles.some((r: Role) => roles.includes(r))
     )
 
     return (

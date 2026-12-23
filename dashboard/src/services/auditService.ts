@@ -1,4 +1,5 @@
 import api from './api'
+import type { Page } from '@/types/page'
 import type { AuditLog } from '@/types/audit'
 
 export async function fetchAuditLogs(params?: {
@@ -9,7 +10,7 @@ export async function fetchAuditLogs(params?: {
     to?: string
     page?: number
     size?: number
-}): Promise<{ content: AuditLog[]; totalElements: number }> {
+}): Promise<Page<AuditLog>> {
     const { data } = await api.get('/audit', { params })
     return data
 }

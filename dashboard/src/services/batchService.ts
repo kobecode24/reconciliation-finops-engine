@@ -1,4 +1,5 @@
 import api from './api'
+import type { Page } from '@/types/page'
 import type { Batch, BatchStats, BatchUploadResponse } from '@/types/batch'
 import type { Transaction } from '@/types/transaction'
 
@@ -41,7 +42,7 @@ export async function fetchBatches(params?: {
     status?: string
     page?: number
     size?: number
-}): Promise<{ content: Batch[]; totalElements: number }> {
+}): Promise<Page<Batch>> {
     const { data } = await api.get('/batches', { params })
     return data
 }
@@ -68,7 +69,7 @@ export async function fetchBatchStats(): Promise<BatchStats> {
 export async function fetchTransactions(
     batchId: string,
     params?: { matchStatus?: string; page?: number; size?: number }
-): Promise<{ content: Transaction[]; totalElements: number }> {
+): Promise<Page<Transaction>> {
     const { data } = await api.get(`/batches/${batchId}/transactions`, {
         params,
     })

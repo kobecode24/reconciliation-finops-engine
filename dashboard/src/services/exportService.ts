@@ -1,3 +1,4 @@
+import type { AxiosResponse } from 'axios'
 import api from './api'
 
 /**
@@ -108,11 +109,9 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
  * Extract filename from Content-Disposition header.
  * Falls back to null if header is missing or malformed.
  */
-function extractFilename(
-    response: { headers: Record<string, string> }
-): string | null {
-    const disposition = response.headers['content-disposition']
-    if (!disposition) return null
+function extractFilename(response: Pick<AxiosResponse, 'headers'>): string | null {
+    const disposition: unknown = response.headers['content-disposition']
+    if (typeof disposition !== 'string') return null
 
     const match = disposition.match(/filename="?([^";\n]+)"?/)
     return match?.[1] ?? null

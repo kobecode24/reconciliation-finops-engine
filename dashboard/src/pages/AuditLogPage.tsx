@@ -105,7 +105,7 @@ function AuditLogContent() {
 
                 {data && (
                     <span className="text-xs text-muted-foreground">
-                        {(data.totalElements ?? 0).toLocaleString()} events
+                        {data.page.totalElements.toLocaleString()} events
                     </span>
                 )}
             </div>

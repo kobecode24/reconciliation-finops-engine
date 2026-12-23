@@ -15,6 +15,21 @@ const statusConfig: Record<
         className: 'bg-warning/15 text-warning',
         dotClass: 'bg-warning animate-pulse',
     },
+    VALIDATING: {
+        label: 'Validating',
+        className: 'bg-warning/15 text-warning',
+        dotClass: 'bg-warning animate-pulse',
+    },
+    MATCHED: {
+        label: 'Matching',
+        className: 'bg-warning/15 text-warning',
+        dotClass: 'bg-warning animate-pulse',
+    },
+    AWAITING_REVIEW: {
+        label: 'Awaiting review',
+        className: 'bg-primary/15 text-primary',
+        dotClass: 'bg-primary',
+    },
     COMPLETED: {
         label: 'Completed',
         className: 'bg-success/15 text-success',

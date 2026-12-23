@@ -1,14 +1,24 @@
+/** Mirrors AuditLog in audit-service */
 export interface AuditLog {
-    id: number
+    id: string
     entityType: string
     entityId: string
     action: AuditAction
     actor: string
-    beforeState: Record<string, unknown> | null
-    afterState: Record<string, unknown> | null
-    ipAddress: string
-    traceId: string
+    previousState: Record<string, unknown> | null
+    newState: Record<string, unknown> | null
+    ipAddress: string | null
+    traceId: string | null
     createdAt: string
 }
 
-export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'MATCH' | 'UPLOAD' | 'RESOLVE'
+export type AuditAction =
+    | 'CREATE'
+    | 'UPDATE'
+    | 'DELETE'
+    | 'MATCH'
+    | 'REJECT'
+    | 'MANUAL_OVERRIDE'
+    | 'STATUS_CHANGE'
+    | 'FILE_UPLOAD'
+    | 'FILE_DOWNLOAD'

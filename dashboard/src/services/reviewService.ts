@@ -1,4 +1,5 @@
 import api from './api'
+import type { Page } from '@/types/page'
 
 /**
  * Review item — matches TransactionReviewController.ReviewItemResponse
@@ -28,7 +29,7 @@ export interface ReviewItem {
 export async function fetchPendingReviews(params?: {
     page?: number
     size?: number
-}): Promise<{ content: ReviewItem[]; totalElements: number }> {
+}): Promise<Page<ReviewItem>> {
     const { data } = await api.get('/review/pending', { params })
     return data
 }

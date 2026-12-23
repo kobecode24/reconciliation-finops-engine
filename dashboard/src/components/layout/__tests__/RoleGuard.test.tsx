@@ -32,7 +32,7 @@ describe('RoleGuard — RBAC Security', () => {
 
         const { container } = render(
             <RoleGuard
-                allowedRoles={['finops_admin']}
+                allowedRoles={['finops-admin']}
                 fallback={<div>Access Denied</div>}
             >
                 <div>Protected Content</div>
@@ -49,12 +49,12 @@ describe('RoleGuard — RBAC Security', () => {
 
     it('renders children when user has the exact required role', () => {
         mockUseAuth.mockReturnValue({
-            roles: ['finops_admin'],
+            roles: ['finops-admin'],
             isLoading: false,
         })
 
         render(
-            <RoleGuard allowedRoles={['finops_admin']}>
+            <RoleGuard allowedRoles={['finops-admin']}>
                 <div>Admin Dashboard</div>
             </RoleGuard>,
         )
@@ -64,13 +64,13 @@ describe('RoleGuard — RBAC Security', () => {
 
     it('blocks analyst from admin-only content', () => {
         mockUseAuth.mockReturnValue({
-            roles: ['finops_analyst'],
+            roles: ['finops-analyst'],
             isLoading: false,
         })
 
         render(
             <RoleGuard
-                allowedRoles={['finops_admin', 'finops_auditor']}
+                allowedRoles={['finops-admin', 'finops-auditor']}
                 fallback={<div>Access Denied</div>}
             >
                 <div>Audit Logs</div>
@@ -83,12 +83,12 @@ describe('RoleGuard — RBAC Security', () => {
 
     it('allows auditor to view audit content', () => {
         mockUseAuth.mockReturnValue({
-            roles: ['finops_auditor'],
+            roles: ['finops-auditor'],
             isLoading: false,
         })
 
         render(
-            <RoleGuard allowedRoles={['finops_admin', 'finops_auditor']}>
+            <RoleGuard allowedRoles={['finops-admin', 'finops-auditor']}>
                 <div>Audit Logs</div>
             </RoleGuard>,
         )
@@ -104,7 +104,7 @@ describe('RoleGuard — RBAC Security', () => {
 
         render(
             <RoleGuard
-                allowedRoles={['finops_admin']}
+                allowedRoles={['finops-admin']}
                 fallback={<div>Login Required</div>}
             >
                 <div>Protected Content</div>
@@ -117,12 +117,12 @@ describe('RoleGuard — RBAC Security', () => {
 
     it('renders fallback as null when no fallback prop provided', () => {
         mockUseAuth.mockReturnValue({
-            roles: ['finops_analyst'],
+            roles: ['finops-analyst'],
             isLoading: false,
         })
 
         const { container } = render(
-            <RoleGuard allowedRoles={['finops_admin']}>
+            <RoleGuard allowedRoles={['finops-admin']}>
                 <div>Admin Only</div>
             </RoleGuard>,
         )
@@ -133,12 +133,12 @@ describe('RoleGuard — RBAC Security', () => {
 
     it('grants access when user has one of multiple allowed roles', () => {
         mockUseAuth.mockReturnValue({
-            roles: ['finops_analyst', 'finops_auditor'],
+            roles: ['finops-analyst', 'finops-auditor'],
             isLoading: false,
         })
 
         render(
-            <RoleGuard allowedRoles={['finops_auditor']}>
+            <RoleGuard allowedRoles={['finops-auditor']}>
                 <div>Auditor Content</div>
             </RoleGuard>,
         )

@@ -39,7 +39,7 @@ export function ReviewPage() {
     })
 
     const reviews = data?.content ?? []
-    const totalElements = data?.totalElements ?? 0
+    const totalElements = data?.page.totalElements ?? 0
 
     // ── Mutations ──────────────────────────────────────────────
     const approveMutation = useMutation({
