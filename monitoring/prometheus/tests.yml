@@ -19,6 +19,21 @@ tests:
               summary: "audit-service does not answer"
               runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
 
+  - name: the file storage fills up
+    interval: 1m
+    input_series:
+      - { series: 'minio_cluster_capacity_usable_total_bytes', values: "100x10" }
+      - { series: 'minio_cluster_capacity_usable_free_bytes', values: "50 40 30 20 15 5 5 5 5 5 5" }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: StorageAlmostFull, exp_alerts: [] }
+      - eval_time: 8m
+        alertname: StorageAlmostFull
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "The file storage has only 5% left. Without space nobody can upload"
+              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
+
   - name: one bad file of a user is no reason to wake anybody, errors of ours are
     interval: 1m
     input_series:

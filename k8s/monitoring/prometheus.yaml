@@ -41,6 +41,11 @@ data:
         static_configs:
           - targets: ['postgres-exporter:9187']
 
+      - job_name: storage
+        metrics_path: /minio/v2/metrics/cluster
+        static_configs:
+          - targets: ['minio.finops:9000']
+
       # What the pods cost
       - job_name: opencost
         scrape_interval: 1m

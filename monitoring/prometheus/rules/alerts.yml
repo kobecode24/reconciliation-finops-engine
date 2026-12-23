@@ -58,6 +58,14 @@ groups:
           summary: "PostgreSQL does not answer"
           runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasedown
 
+      - alert: StorageAlmostFull
+        expr: minio_cluster_capacity_usable_free_bytes / minio_cluster_capacity_usable_total_bytes < 0.1
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "The file storage has only {{ $value | humanizePercentage }} left. Without space nobody can upload"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
+
   - name: finops-messages
     rules:
       - alert: DeadLetterEvents

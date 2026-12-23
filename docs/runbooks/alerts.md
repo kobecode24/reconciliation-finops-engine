@@ -54,6 +54,14 @@ All connections are in use and requests wait.
 
 See [database failover](database-failover.md). The services connect again by themselves.
 
+## StorageAlmostFull
+
+New uploads are refused with *507* before long. Files that are being processed are not affected.
+
+1. How much is left? `docker exec finops-minio df -h /data`, in Kubernetes `kubectl -n finops exec minio-0 -- df -h /data`.
+2. Make the volume larger. Do not delete files of the bucket `finops-audit`: they have to be kept for seven years and are locked.
+3. The uploaded files in `finops-batches` are only needed to import them again. How long they are kept is a decision of the business.
+
 ## DeadLetterEvents
 
 A message failed several times and was put aside, so that the ones behind it can go on.
