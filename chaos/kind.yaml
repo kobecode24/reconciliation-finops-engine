@@ -14,3 +14,8 @@ kubeadmConfigPatches:
   - |
     kind: KubeletConfiguration
     failCgroupV1: false # Docker on older systems, for example some WSL2 installations
+containerdConfigPatches:
+  - |-
+    # For Docker inside of another container, for example in a cloud workspace, where nothing may raise its own priority
+    [plugins."io.containerd.cri.v1.runtime"]
+      restrict_oom_score_adj = true
