@@ -1,28 +1,11 @@
 package com.finops.worker.domain.enums;
 
-/**
- * Transaction matching result states.
- *
- * <p><strong>AI_SUGGESTED:</strong> SOX 404 mandatory — AI-generated matches
- * remain in this state until a human analyst approves/rejects them (HITL workflow).
- * This prevents autonomous ledger closure by probabilistic models.
- */
+/** State of one transaction. */
 public enum MatchStatus {
     UNMATCHED,
+    /** Part of a proposed match that a person has to decide. */
+    PROPOSED,
     MATCHED,
-    DISCREPANCY,
-    MANUAL_REVIEW,
-    AI_SUGGESTED,
-
-    /** HITL approved — human analyst confirmed the AI-suggested match */
-    APPROVED,
-
-    /** HITL rejected — human analyst rejected the AI-suggested match */
-    REJECTED,
-
-    /** Maker withdrew the batch before Checker reviewed (Phase 1 — Maker/Checker) */
-    CANCELLED,
-
-    /** Downstream activity failed after Checker approved (Phase 1 — Maker/Checker) */
-    FAILED
+    /** Matched, with a difference above the tolerance that a person accepted. */
+    DISCREPANCY
 }

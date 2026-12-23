@@ -1,0 +1,117 @@
+package com.finops.worker.controller;
+
+import com.finops.worker.domain.entity.ReconciliationBatch;
+import com.finops.worker.domain.entity.Transaction;
+import com.finops.worker.domain.enums.BatchStatus;
+import com.finops.worker.domain.repository.BatchRepository;
+import com.finops.worker.domain.repository.TransactionRepository;
+import com.finops.worker.service.NotFoundException;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/** The uploaded files and their transactions. */
+@RestController
+@RequestMapping("/api/v1/batches")
+@RequiredArgsConstructor
+class BatchController {
+
+    private final BatchRepository batches;
+    private final TransactionRepository transactions;
+    private final JdbcClient jdbc;
+
+    /** Newest first. All filters are optional, the dates are inclusive and in UTC. */
+    @GetMapping
+    Page<BatchView> list(@RequestParam(required = false) BatchStatus status,
+                         @RequestParam(required = false) UUID accountId,
+                         @RequestParam(required = false) String search,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         @RequestParam(defaultValue = "0") int page,
+                         @RequestParam(defaultValue = "20") int size) {
+        return batches.findAll((root, query, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            if (status != null) where.add(cb.equal(root.get("status"), status));
+            if (accountId != null) where.add(cb.equal(root.get("accountId"), accountId));
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + search.toLowerCase(Locale.ROOT).replaceAll("([\\\\%_])", "\\\\$1") + "%";
+                where.add(cb.like(cb.lower(root.get("fileName")), pattern, '\\'));
+            }
+            if (from != null) where.add(cb.greaterThanOrEqualTo(root.get("createdAt"), startOf(from)));
+            if (to != null) where.add(cb.lessThan(root.get("createdAt"), startOf(to.plusDays(1))));
+            return cb.and(where);
+        }, PageRequest.of(page, Math.min(size, 100), Sort.by("createdAt").descending())).map(BatchView::of);
+    }
+
+    @GetMapping("/{id}")
+    BatchView get(@PathVariable UUID id) {
+        return batches.findById(id).map(BatchView::of).orElseThrow(() -> new NotFoundException("Batch"));
+    }
+
+    @GetMapping("/{id}/transactions")
+    Page<TransactionView> transactions(@PathVariable UUID id,
+                                       @RequestParam(defaultValue = "0") int page,
+                                       @RequestParam(defaultValue = "100") int size) {
+        return transactions.findByBatchIdAndSystemTo(id, Transaction.CURRENT,
+                PageRequest.of(page, Math.min(size, 1000), Sort.by("rowNumber"))).map(TransactionView::of);
+    }
+
+    /** Numbers for the start page. */
+    @GetMapping("/stats")
+    Stats stats() {
+        return jdbc.sql("""
+                        SELECT (SELECT count(*) FROM reconciliation_batches) AS total_batches,
+                               (SELECT count(*) FROM reconciliation_batches WHERE status = 'IMPORTED') AS imported_batches,
+                               (SELECT count(*) FROM reconciliation_batches WHERE status IN ('PENDING', 'PROCESSING')) AS processing_batches,
+                               (SELECT count(*) FROM reconciliation_batches WHERE status = 'FAILED') AS failed_batches,
+                               t.total AS transactions, t.matched, t.discrepancies,
+                               CASE WHEN t.total = 0 THEN NULL ELSE round(100.0 * (t.matched + t.discrepancies) / t.total, 1) END AS match_rate,
+                               (SELECT count(*) FROM breaks WHERE status = 'OPEN') AS open_items,
+                               (SELECT count(*) FROM breaks WHERE status = 'OPEN' AND due_date < current_date) AS overdue_items,
+                               (SELECT count(*) FROM match_groups WHERE status IN ('PROPOSED', 'UNMATCH_PROPOSED')) AS pending_reviews
+                        FROM (SELECT count(*) AS total, count(*) FILTER (WHERE match_status = 'MATCHED') AS matched,
+                                     count(*) FILTER (WHERE match_status = 'DISCREPANCY') AS discrepancies
+                              FROM transactions WHERE system_to = '9999-12-31T23:59:59Z') t""")
+                .query(Stats.class).single();
+    }
+
+    private static Instant startOf(LocalDate date) {
+        return date.atStartOfDay(ZoneOffset.UTC).toInstant();
+    }
+
+    /** @param matchRate percent of all transactions, null without any */
+    record Stats(long totalBatches, long importedBatches, long processingBatches, long failedBatches, long transactions,
+                 long matched, long discrepancies, BigDecimal matchRate, long openItems, long overdueItems,
+                 long pendingReviews) {
+    }
+
+    record BatchView(UUID id, String fileName, String fileType, Long fileSizeBytes, UUID accountId, String side,
+                     BatchStatus status, Integer totalRecords, BigDecimal openingBalance, BigDecimal closingBalance,
+                     String uploadedBy, String errorMessage, Instant createdAt, Instant completedAt) {
+
+        static BatchView of(ReconciliationBatch batch) {
+            return new BatchView(batch.getId(), batch.getFileName(), batch.getFileType(), batch.getFileSizeBytes(),
+                    batch.getAccountId(), batch.getSide() == null ? null : batch.getSide().name(), batch.getStatus(),
+                    batch.getTotalRecords(), batch.getOpeningBalance(), batch.getClosingBalance(), batch.getUploadedBy(),
+                    batch.getErrorMessage(), batch.getCreatedAt(), batch.getCompletedAt());
+        }
+    }
+}

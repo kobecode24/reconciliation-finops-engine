@@ -1,63 +1,87 @@
 package com.finops.worker.domain.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import com.finops.worker.domain.enums.GroupStatus;
+import com.finops.worker.matching.MatchRule;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
-/**
- * Phase 3 — Match Group entity for many-to-many matching.
- *
- * <p>Represents a group of N transactions that form a reconciliation match.
- * For example: 3 invoices (debits) matched against 1 bulk payment (credit)
- * where the sum of invoices equals the payment amount within tolerance.
- */
+/** Transactions of both sides that belong together. The members are in {@code match_group_members}. */
 @Entity
 @Table(name = "match_groups")
-@Getter @Setter
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class MatchGroup {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "group_ref", nullable = false, length = 100)
-    private String groupRef;
+    @Column(name = "run_id", nullable = false)
+    private UUID runId;
 
-    /** EXACT, SUBSET_SUM, AI_SUGGESTED */
-    @Column(name = "match_type", nullable = false, length = 50)
-    private String matchType;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MatchRule rule;
 
-    /** Residual amount after matching (0 = perfect match) */
-    @Column(name = "net_difference", precision = 19, scale = 4)
-    @Builder.Default
-    private BigDecimal netDifference = BigDecimal.ZERO;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private GroupStatus status;
 
-    @Column(precision = 5, scale = 2)
-    private BigDecimal confidence;
+    /** Bank amount minus ERP amount. */
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal residual;
 
-    @Column(nullable = false, length = 50)
-    @Builder.Default
-    private String status = "PENDING";
+    @Column(nullable = false, length = 3)
+    private String currency;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(nullable = false)
+    private boolean discrepancy;
+
+    @Column(nullable = false)
+    private int confidence;
+
+    /** Why it was proposed, by the model or a person. */
+    @Column(columnDefinition = "TEXT")
+    private String reason;
+
+    @Column(length = 100)
+    private String model;
+
+    /** Null if the rules or the model proposed it. */
+    @Column(name = "proposed_by")
+    private String proposedBy;
+
+    @Column(name = "decided_by")
+    private String decidedBy;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
+
+    @Column(name = "decision_note", columnDefinition = "TEXT")
+    private String decisionNote;
+
+    @Column(name = "created_at", nullable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();
 
-    @Column(name = "confirmed_by", length = 100)
-    private String confirmedBy;
-
-    @Column(name = "confirmed_at")
-    private Instant confirmedAt;
-
-    @OneToMany(mappedBy = "matchGroup", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
-    private List<MatchGroupMember> members = new ArrayList<>();
+    /** Two people deciding at the same time: the second one gets a conflict. */
+    @Version
+    @Column(nullable = false)
+    private Integer version;
 }

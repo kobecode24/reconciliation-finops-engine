@@ -61,12 +61,6 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
-        <!-- Spring Data Redis (caching) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-
         <!-- Spring AI — Ollama (local LLM inference via Qwen3-4B) -->
         <!-- Artifact renamed in 1.0.0 GA (May 2025): was spring-ai-ollama-spring-boot-starter -->
         <dependency>
@@ -78,12 +72,6 @@
         <dependency>
             <groupId>io.temporal</groupId>
             <artifactId>temporal-sdk</artifactId>
-        </dependency>
-
-        <!-- MinIO S3 Client (file download) -->
-        <dependency>
-            <groupId>io.minio</groupId>
-            <artifactId>minio</artifactId>
         </dependency>
 
         <!-- fastexcel-reader — streaming XLSX parsing (Change 26, T7-3) -->
@@ -101,6 +89,37 @@
             <version>2.9.1</version>
         </dependency>
 
+        <!-- Object storage -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+        </dependency>
+
+        <!-- Exchange rates -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
+        <!-- Reports -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel</artifactId>
+            <version>0.20.4</version>
+        </dependency>
+
+        <!-- SFTP pickup -->
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-sftp</artifactId>
+            <version>2.21.0</version>
+        </dependency>
+
         <!-- Name similarity for matching -->
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -116,18 +135,7 @@
             <version>2.5.0</version>
         </dependency>
 
-        <!-- AOP Starter -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aspectj</artifactId>
-        </dependency>
         
-
-        <!-- Resilience4j (circuit breaker) -->
-        <dependency>
-            <groupId>io.github.resilience4j</groupId>
-            <artifactId>resilience4j-spring-boot4</artifactId>
-        </dependency>
 
         <!-- Validation -->
         <dependency>
@@ -135,18 +143,15 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- fastexcel writer — test-only: creates in-memory XLSX for XlsxFormatParserTest -->
-        <dependency>
-            <groupId>org.dhatim</groupId>
-            <artifactId>fastexcel</artifactId>
-            <version>0.20.0</version>
-            <scope>test</scope>
-        </dependency>
-
         <!-- ── Test Dependencies ──────────────────────────────── -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-minio</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

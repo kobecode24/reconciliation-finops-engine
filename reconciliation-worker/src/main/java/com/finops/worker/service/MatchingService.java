@@ -1,0 +1,156 @@
+package com.finops.worker.service;
+
+import com.finops.worker.domain.entity.MatchGroup;
+import com.finops.worker.domain.entity.ReconciliationRun;
+import com.finops.worker.domain.enums.GroupStatus;
+import com.finops.worker.domain.enums.RunStatus;
+import com.finops.worker.domain.repository.RunRepository;
+import com.finops.worker.matching.BreakReason;
+import com.finops.worker.matching.Item;
+import com.finops.worker.matching.MatchResult;
+import com.finops.worker.matching.MatchRule;
+import com.finops.worker.matching.Matcher;
+import com.finops.worker.matching.RuleSet;
+import com.finops.worker.matching.Side;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** Runs the {@link Matcher} on the open transactions of a run. */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MatchingService {
+
+    private static final String ITEM_COLUMNS = """
+            SELECT t.row_id, t.side, t.amount, t.currency, t.transaction_date, t.transaction_ref,
+                   t.counterparty, t.description
+            FROM transactions t
+            """;
+
+    private final RunRepository runs;
+    private final MatchStore store;
+    private final FxRateService rates;
+    private final JdbcClient jdbc;
+    private final TransactionTemplate transaction;
+
+    public void match(UUID runId) {
+        ReconciliationRun run = runs.findById(runId).orElseThrow(() -> new NotFoundException("Run"));
+        if (run.getStatus() != RunStatus.MATCHING || hasResults(runId)) {
+            return; // the attempt before was committed but not reported
+        }
+        List<Item> items = openItems(run);
+        MatchResult result = Matcher.match(items, run.getRules(), rates);
+        transaction.executeWithoutResult(status -> save(runId, result));
+        log.info("Run {}: {} items, {} matches, {} open", runId, items.size(), result.groups().size(),
+                result.open().size());
+    }
+
+    /** What the rules would have done in a finished run. Changes nothing. */
+    public Preview preview(UUID runId, RuleSet rules) {
+        ReconciliationRun run = runs.findById(runId).orElseThrow(() -> new NotFoundException("Run"));
+        // Everything the rules decided in that run, without what people and the model did later
+        List<Item> items = jdbc.sql(ITEM_COLUMNS + """
+                        WHERE t.row_id IN (
+                            SELECT m.transaction_id FROM match_group_members m JOIN match_groups g ON g.id = m.group_id
+                            WHERE g.run_id = :run
+                            UNION SELECT b.transaction_id FROM breaks b WHERE b.run_id = :run)
+                          AND t.system_to = '9999-12-31T23:59:59Z'""")
+                .param("run", runId).query(MatchingService::item).list();
+        return new Preview(items.size(),
+                Summary.of(Matcher.match(items, run.getRules(), rates)),
+                Summary.of(Matcher.match(items, rules, rates)));
+    }
+
+    /**
+     * All open items of the account up to the end of the period, not only those of the period: what
+     * was left over before is carried forward this way.
+     */
+    private List<Item> openItems(ReconciliationRun run) {
+        String open = " AND t.match_status = 'UNMATCHED' AND t.system_to = '9999-12-31T23:59:59Z'";
+        if (run.getBatchId() != null) {
+            return jdbc.sql(ITEM_COLUMNS + "WHERE t.batch_id = :batch" + open)
+                    .param("batch", run.getBatchId()).query(MatchingService::item).list();
+        }
+        // Items a person has settled are not offered again
+        return jdbc.sql(ITEM_COLUMNS + """
+                        JOIN reconciliation_batches b ON b.id = t.batch_id
+                        WHERE b.account_id = :account AND b.status = 'IMPORTED' AND t.transaction_date <= :to
+                          AND NOT EXISTS (SELECT 1 FROM breaks k WHERE k.transaction_id = t.row_id AND k.status = 'CLOSED')
+                        """ + open)
+                .param("account", run.getAccountId())
+                .param("to", run.getPeriodTo())
+                .query(MatchingService::item).list();
+    }
+
+    private boolean hasResults(UUID runId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM match_groups WHERE run_id = :run)
+                            OR EXISTS (SELECT 1 FROM breaks WHERE run_id = :run)""")
+                .param("run", runId).query(Boolean.class).single();
+    }
+
+    private void save(UUID runId, MatchResult result) {
+        Map<MatchGroup, List<UUID>> groups = new LinkedHashMap<>();
+        for (MatchResult.Group group : result.groups()) {
+            groups.put(MatchGroup.builder()
+                    .id(UUID.randomUUID())
+                    .runId(runId)
+                    .rule(group.rule())
+                    .status(group.discrepancy() ? GroupStatus.PROPOSED : GroupStatus.CONFIRMED)
+                    .residual(group.residual())
+                    .currency(group.currency())
+                    .discrepancy(group.discrepancy())
+                    .confidence(group.rule().confidence())
+                    .reason(group.discrepancy() ? "Same reference, but the amounts differ" : null)
+                    .build(), Stream.concat(group.bank().stream(), group.erp().stream()).map(Item::id).toList());
+        }
+        store.insert(groups);
+        store.closeBreaksAsMatched(groups.entrySet().stream()
+                .filter(group -> group.getKey().getStatus() == GroupStatus.CONFIRMED)
+                .flatMap(group -> group.getValue().stream()).toList(), EventPublisher.SYSTEM);
+        store.openBreaks(runId, result.open());
+    }
+
+    private static Item item(ResultSet rs, int row) throws SQLException {
+        return new Item(rs.getObject("row_id", UUID.class), Side.valueOf(rs.getString("side")),
+                rs.getBigDecimal("amount"), rs.getString("currency"), rs.getObject("transaction_date", LocalDate.class),
+                rs.getString("transaction_ref"), rs.getString("counterparty"), rs.getString("description"));
+    }
+
+    public record Preview(int items, Summary before, Summary after) {
+    }
+
+    /**
+     * @param matched items that are matched without a question
+     * @param largestResidual the largest difference that was accepted, in the currency of its items
+     */
+    public record Summary(int matched, int discrepancies, int open, Map<MatchRule, Long> groupsByRule,
+                          Map<BreakReason, Long> openByReason, BigDecimal largestResidual) {
+
+        static Summary of(MatchResult result) {
+            List<MatchResult.Group> accepted = result.groups().stream().filter(group -> !group.discrepancy()).toList();
+            return new Summary(
+                    accepted.stream().mapToInt(group -> group.bank().size() + group.erp().size()).sum(),
+                    result.groups().size() - accepted.size(),
+                    result.open().size(),
+                    accepted.stream().collect(Collectors.groupingBy(MatchResult.Group::rule, TreeMap::new, Collectors.counting())),
+                    result.open().values().stream().collect(Collectors.groupingBy(r -> r, TreeMap::new, Collectors.counting())),
+                    accepted.stream().map(group -> group.residual().abs()).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO));
+        }
+    }
+}

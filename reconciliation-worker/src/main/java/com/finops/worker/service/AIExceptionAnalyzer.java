@@ -1,7 +1,7 @@
 package com.finops.worker.service;
 
 import com.finops.worker.domain.dto.AISuggestion;
-import com.finops.worker.domain.entity.Transaction;
+import com.finops.worker.matching.Item;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * Core AI service — analyzes unmatched transactions to find potential matches.
@@ -66,7 +65,7 @@ public class AIExceptionAnalyzer {
      * @param candidates  potential matching candidates
      * @return AI suggestion wrapped in Optional, or empty on failure (fail-open)
      */
-    public Optional<AISuggestion> analyze(Transaction unmatched, List<Transaction> candidates) {
+    public Optional<AISuggestion> analyze(Item unmatched, List<Item> candidates) {
         try {
             var converter = new BeanOutputConverter<>(AISuggestion.class);
 
@@ -91,7 +90,7 @@ public class AIExceptionAnalyzer {
             ChatResponse response = chatModel.call(prompt);
             String json = response.getResult().getOutput().getText();
 
-            log.debug("AI raw response for tx={}: {}", unmatched.getRowId(), json);
+            log.debug("AI raw response for tx={}: {}", unmatched.id(), json);
 
             // Correction #9: Defensive deserialization
             AISuggestion suggestion = converter.convert(json);
@@ -100,7 +99,7 @@ public class AIExceptionAnalyzer {
         } catch (Exception e) {
             // Correction #9: NEVER crash the pipeline on AI failure
             log.warn("AI analysis failed for tx={}: {}. Fail-open: transaction remains UNMATCHED.",
-                     unmatched.getRowId(), e.getMessage());
+                     unmatched.id(), e.getMessage());
             return Optional.empty();
         }
     }
@@ -109,36 +108,14 @@ public class AIExceptionAnalyzer {
      * Builds the user prompt with transaction details formatted as a table.
      * No JSON formatting instructions — schema is enforced at API level.
      */
-    private String buildUserPrompt(Transaction unmatched, List<Transaction> candidates) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("## UNMATCHED TRANSACTION\n");
-        sb.append(String.format("| Ref: %s | Amount: %s %s | Date: %s | Counterparty: %s | Description: %s |\n",
-                unmatched.getTransactionRef(),
-                unmatched.getAmount(),
-                unmatched.getCurrency(),
-                unmatched.getTransactionDate(),
-                unmatched.getCounterparty(),
-                unmatched.getDescription()));
-
-        sb.append("\n## CANDIDATE MATCHES\n");
-        sb.append("| Ref | Amount | Currency | Date | Counterparty | Source |\n");
-        sb.append("|-----|--------|----------|------|--------------|--------|\n");
-
-        // Limit candidates to 20 to prevent context window overflow
-        List<Transaction> limited = candidates.stream()
-                .limit(20)
-                .collect(Collectors.toList());
-
-        for (Transaction c : limited) {
-            sb.append(String.format("| %s | %s | %s | %s | %s | %s |\n",
-                    c.getTransactionRef(),
-                    c.getAmount(),
-                    c.getCurrency(),
-                    c.getTransactionDate(),
-                    c.getCounterparty(),
-                    c.getSourceType()));
+    private String buildUserPrompt(Item unmatched, List<Item> candidates) {
+        StringBuilder sb = new StringBuilder("## UNMATCHED TRANSACTION\n");
+        sb.append(row("X", unmatched)).append("\n## CANDIDATE MATCHES\n")
+                .append("| Id | Ref | Amount | Currency | Date | Counterparty | Description |\n")
+                .append("|----|-----|--------|----------|------|--------------|-------------|\n");
+        for (int i = 0; i < candidates.size(); i++) {
+            sb.append(row(candidateId(i), candidates.get(i)));
         }
-
         return sb.toString();
     }
 
@@ -146,6 +123,21 @@ public class AIExceptionAnalyzer {
      * Loads the system prompt from classpath resource.
      * NO JSON formatting instructions allowed — Correction #2.
      */
+    /** Short ids: a model copies "C3" reliably, a UUID not always. */
+    static String candidateId(int index) {
+        return "C" + (index + 1);
+    }
+
+    private static String row(String id, Item item) {
+        return "| %s | %s | %s | %s | %s | %s | %s |\n".formatted(id, cell(item.reference()),
+                item.amount().toPlainString(), item.currency(), item.date(), cell(item.name()), cell(item.description()));
+    }
+
+    /** File content must not be able to add rows to the table. */
+    private static String cell(String text) {
+        return text == null ? "-" : text.replaceAll("[|\\s]+", " ").strip();
+    }
+
     private String loadSystemPrompt() {
         try {
             return systemPromptResource.getContentAsString(StandardCharsets.UTF_8);

@@ -1,7 +1,5 @@
-# ═══════════════════════════════════════════════════════════════
-#  Reconciliation Worker — Configuration
-# ═══════════════════════════════════════════════════════════════
-
+# Reconciliation worker. Every value that differs between environments comes from a variable; the
+# defaults fit a worker on the host and the services of docker-compose.yml.
 server:
   port: 8081
 
@@ -9,206 +7,116 @@ spring:
   application:
     name: reconciliation-worker
 
-  # ── PostgreSQL + HikariCP ───────────────────────────────────
+  # The worker connects as finops_app, which owns no table: otherwise PostgreSQL would not apply
+  # the row-level security to it. Migrations run as the owner.
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}?reWriteBatchedInserts=true
-    username: ${POSTGRES_USER:finops}
-    password: ${POSTGRES_PASSWORD:finops_secret}
+    username: ${APP_DB_USER:finops_app}
+    password: ${APP_DB_PASSWORD:finops_app_secret}
     hikari:
-      maximum-pool-size: 10          # Formula: (4 cores × 2) + 1 SSD = 9 ≈ 10
-      minimum-idle: 10               # Fixed-size pool — no spin-up latency
-      connection-timeout: 5000       # Fail-fast (5s) instead of 30s silent blocking
-      # ── T7-2: HikariCP Hardening ─────────────────────────────
-      max-lifetime: 480000           # Change 30: 8min — recycled before PG's idle_in_transaction_session_timeout (5min)
-      leak-detection-threshold: 60000 # Watchdog: logs WARNING if connection held >60s
-      keepalive-time: 300000         # 5min TCP keepalive — prevents NAT/firewall killing idle sockets
-      pool-name: finops-worker-pool  # Visible in Grafana HikariCP metrics dashboards
-      validation-timeout: 3000       # Change 30: 3s fast-fail on stale connections (default 5s)
-
-  # ── JPA / Hibernate ─────────────────────────────────────────
+      pool-name: finops-worker-pool
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      max-lifetime: 480000
+      keepalive-time: 300000
+      leak-detection-threshold: 60000
+  liquibase:
+    analytics-enabled: false
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    user: ${POSTGRES_USER:finops}
+    password: ${POSTGRES_PASSWORD:finops_secret}
+    parameters:
+      legacyTenant: ${LEGACY_TENANT:acme}   # owner of the data from before there were tenants
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
-    properties:
-      hibernate:
-        # dialect removed — Hibernate 6 auto-detects PostgreSQL 16 (Report 1/2/3 consensus)
-        jdbc.batch_size: 50
-        order_inserts: true
-        order_updates: true
 
-  # ── Liquibase (Formatted SQL changelogs) ──────────────────────
-  # NOTE: Enabled for dev. Disabled in application-prod.yml
-  #       Production migrations run via K8s Init Container / CI Job
-  liquibase:
-    enabled: true
-    change-log: classpath:db/changelog/db.changelog-master.xml
-
-  # ── Spring Security OAuth2 — Keycloak JWT (Phase 1: Maker/Checker) ──
   security:
     oauth2:
       resourceserver:
         jwt:
-          # jwk-set-uri is where the RSA public keys are fetched from.
-          # Fetch is LAZY — happens only when the first JWT arrives, NOT at startup.
-          # This prevents ApplicationContext crash if Keycloak is briefly slow to start.
-          # Defaults suit a worker running on the host; override both when running in a container.
-          jwk-set-uri: ${KEYCLOAK_JWKS_URI:${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs}
-          # Must equal the token's 'iss' claim, i.e. the Keycloak URL the BROWSER uses
-          # (http://localhost:8180/...), not the Docker-internal one. Inside Docker, keep
-          # this as is and point KEYCLOAK_JWKS_URI at http://keycloak:8080/...
+          # Must equal the token's 'iss', the Keycloak URL the browser uses
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/finops}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/certs}
 
-  # ── Kafka Consumer + Admin ──────────────────────────────────
-  # Poison pill protection: ErrorHandlingDeserializer wraps JsonDeserializer.
-  # On deserialization failure → null payload + exception in headers → DLT routing.
-  # Type mapping: producer's __TypeId__ (ClaimCheckEvent) → LinkedHashMap.
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    # fail-fast=false prevents ApplicationContext crash if Kafka broker is briefly
-    # unavailable at startup. KafkaAdmin retries silently in the background.
-    # Without this: HikariCP timeout on admin socket → fatal exception → JVM exit.
-    admin:
-      fail-fast: false
     consumer:
       group-id: reconciliation-group
       auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-      properties:
-        spring.deserializer.value.delegate.class: >-
-          org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        spring.json.trusted.packages: "*"
-        spring.json.value.default.type: java.util.LinkedHashMap
-        spring.json.type.mapping: >-
-          com.finops.gateway.dto.ClaimCheckEvent:java.util.LinkedHashMap
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
-      # ── Change 32: Kafka Producer Durability ──────────────────────
-      acks: all                        # Wait for ALL in-sync replicas to ACK
-      retries: 3                       # Retry transient failures (broker leader election)
-      properties:
-        enable.idempotence: true        # Prevents duplicate delivery on retry (requires acks=all)
-        max.in.flight.requests.per.connection: 1  # Guarantees ordering with idempotence
-        delivery.timeout.ms: 30000     # Total timeout for send including retries (30s)
+    listener:
+      auto-startup: ${reconciliation.worker.enabled}
 
-  # ── Redis ───────────────────────────────────────────────────
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:redis_secret}
-
-  # ── Spring AI × Ollama (Local LLM — Corrections #3, #12, #13, #14) ──
   ai:
+    model:
+      chat: ${AI_PROVIDER:ollama}
     ollama:
-      base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${AI_MODEL:qwen3:4b}
-        temperature: 0.7           # Correction #14: official Qwen3 non-thinking training dist
-        top-p: 0.8                 # Correction #14: official Qwen3 non-thinking top_p
-        num-ctx: 8192              # 8K context — prevents KV cache overflow on 6GB VRAM
-        num-predict: 1024          # Max output tokens per response
-        think: false               # Correction #13: API-level hard switch (NOT prompt /no_think)
+        temperature: 0.7
+        top-p: 0.8
+        num-ctx: 8192
+        num-predict: 1024
+        think: false
 
-  # ── AI Read-Only DataSource (Correction #16: separate HikariCP pool) ──
+  # Read-only database user for the tools of the model
   ai-datasource:
     hikari:
       jdbc-url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:finops}
       username: ${AI_DB_USER:finops_ai_agent}
       password: ${AI_DB_PASSWORD:finops_ai_secret}
-      read-only: true                # Driver hint (optimization, NOT security — RBAC is security)
-      maximum-pool-size: 3           # AI tools don't need many connections
+      read-only: true
+      maximum-pool-size: 3
       pool-name: finops-ai-readonly-pool
 
-# ── Temporal ──────────────────────────────────────────────────
 temporal:
   target: ${TEMPORAL_TARGET:localhost:7233}
   namespace: ${TEMPORAL_NAMESPACE:default}
   task-queue: reconciliation-queue
-  # ── Change 44: Externalized concurrency (WSL2/JVM Crash Reports) ──
   worker:
-    max-concurrent-activities: ${TEMPORAL_MAX_ACTIVITIES:8}    # was: 5 (Ryzen 7: 8 cores available)
-    max-concurrent-workflows: ${TEMPORAL_MAX_WORKFLOWS:16}     # was: 10 (lightweight state transitions)
-    max-activity-pollers: 4                                    # was: 2 (leverage more cores for polling)
-    max-workflow-pollers: 4                                    # was: 2
+    max-concurrent-activities: ${TEMPORAL_MAX_ACTIVITIES:8}
+    max-concurrent-workflows: ${TEMPORAL_MAX_WORKFLOWS:16}
 
-# ── MinIO ─────────────────────────────────────────────────────
 minio:
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
   access-key: ${MINIO_ROOT_USER:finops_minio}
   secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
   bucket: ${MINIO_BUCKET:finops-batches}
 
-# ── Resilience4j (Spring Boot auto-configuration) ────────────
-# Named instances are injected via @CircuitBreaker(name = "minio")
-# DO NOT manually create CircuitBreakerRegistry beans — use this YAML.
-#
-# CRITICAL — Aspect Order Override:
-#   Default Resilience4j ordering is: Retry(CircuitBreaker(method))
-#   This INFLATES circuit breaker failure metrics: 1 real failure with
-#   3 retries = 3 CB failures recorded → trips the circuit prematurely.
-#
-#   Correct order: CircuitBreaker(Retry(method))
-#   CB only sees the FINAL outcome — internal retries are transparent.
-#   Set: circuitBreakerAspectOrder < retryAspectOrder (lower = outer)
-resilience4j:
-  circuitbreaker:
-    circuitBreakerAspectOrder: 1 # OUTER — wraps Retry completely
-    configs:
-      default:
-        register-health-indicator: true
-        sliding-window-size: 20
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 30s
-        permitted-number-of-calls-in-half-open-state: 3
-        minimum-number-of-calls: 5
-    instances:
-      minio:
-        base-config: default
-        sliding-window-size: 10
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 15s
-        permitted-number-of-calls-in-half-open-state: 2
-        slow-call-duration-threshold: 30s
-        slow-call-rate-threshold: 80
-      temporal:
-        base-config: default
-        sliding-window-size: 20
-        failure-rate-threshold: 60
-        wait-duration-in-open-state: 60s
-        permitted-number-of-calls-in-half-open-state: 3
-      # ── Ollama Circuit Breaker (Correction #10, #11) ──
-      ollama:
-        base-config: default
-        sliding-window-size: 10
-        sliding-window-type: COUNT_BASED
-        failure-rate-threshold: 60
-        wait-duration-in-open-state: 30s
-        permitted-number-of-calls-in-half-open-state: 2
-        slow-call-duration-threshold: 45s   # Correction #11: LLM calls take 10-30s normally
-        slow-call-rate-threshold: 80
+fx:
+  url: ${FX_URL:https://api.frankfurter.dev}
 
-  retry:
-    retryAspectOrder: 2 # INNER — transparent to CircuitBreaker
-    instances:
-      minio:
-        max-attempts: 3
-        wait-duration: 500ms
-        enable-exponential-backoff: true
-        exponential-backoff-multiplier: 2
-        retry-exceptions:
-          - java.io.IOException
-      temporal:
-        max-attempts: 2
-        wait-duration: 1s
-        enable-exponential-backoff: true
-        exponential-backoff-multiplier: 2
-        retry-exceptions:
-          - io.grpc.StatusRuntimeException
+reconciliation:
+  break-due-days: 7
+  worker:
+    enabled: ${RECONCILIATION_WORKER_ENABLED:true}   # false: only the API, no background work
+  ai:
+    enabled: ${AI_ENABLED:true}
+    max-items-per-run: ${AI_MAX_ANALYZE:100}
+    min-materiality-amount: ${AI_MIN_AMOUNT:50.00}
+  sod:
+    enabled: ${SOD_ENABLED:true}                     # false only for local tests with one user
+  entropy:
+    num-probes: ${ENTROPY_PROBES:5}
+    auto-approve-threshold: ${ENTROPY_THRESHOLD:0.3}
 
-# ── Actuator ──────────────────────────────────────────────────
+# Example of a directory (SFTP_DIRECTORIES_0_PATH, ..._TENANT, ..._ACCOUNT_ID, ..._SIDE):
+#   directories:
+#     - path: /outgoing/statements
+#       tenant: acme
+#       account-id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+#       side: BANK
+sftp:
+  enabled: ${SFTP_ENABLED:false}
+  interval: ${SFTP_INTERVAL:5m}
+  host: ${SFTP_HOST:localhost}
+  port: ${SFTP_PORT:22}
+  username: ${SFTP_USER:finops}
+  private-key: ${SFTP_KEY:/etc/finops/sftp/id_ed25519}
+  known-hosts: ${SFTP_KNOWN_HOSTS:/etc/finops/sftp/known_hosts}
+
 management:
   otlp:
     metrics:
@@ -217,10 +125,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,prometheus,info,metrics
+        include: health,prometheus,info
   endpoint:
     health:
-      show-details: always
       probes:
         enabled: true
   tracing:
@@ -232,43 +139,6 @@ management:
         otlp:
           endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
-# ── Feature Flags ──────────────────────────────────────────────
-reconciliation:
-  worker:
-    enabled: ${RECONCILIATION_WORKER_ENABLED:true}
-  # ── AI Feature Flags ──────────────────────────────────────────
-  ai:
-    enabled: ${AI_ENABLED:true}
-    max-unmatched-per-batch: ${AI_MAX_ANALYZE:100}  # Top N by amount desc
-    min-materiality-amount: ${AI_MIN_AMOUNT:50.00}  # Correction #8: floor threshold
-    timeout-seconds: ${AI_TIMEOUT:120}  # Increased from 30s — accommodates cold-start + inference
-  # ── Separation of Duties (Phase 1: Maker/Checker) ──
-  sod:
-    enabled: ${SOD_ENABLED:true}  # Set to false for dev/staging to bypass four-eyes
-  # ── Semantic Entropy (Phase 4) ──
-  entropy:
-    num-probes: ${ENTROPY_PROBES:5}
-    auto-approve-threshold: ${ENTROPY_THRESHOLD:0.3}  # entropy < 0.3 → auto-approvable
-
-# ── SFTP Ingestion Pipeline (Phase 6) ─────────────────────────
-sftp:
-  enabled: ${SFTP_ENABLED:false}
-  host: ${SFTP_HOST:sftp.bank.com}
-  port: ${SFTP_PORT:22}
-  username: ${SFTP_USER:finops}
-  private-key-path: ${SFTP_KEY:/etc/finops/id_rsa}
-  remote-directory: ${SFTP_DIR:/incoming/statements}
-  archive-directory: ${SFTP_ARCHIVE:/archive/processed}
-  quarantine-directory: ${SFTP_QUARANTINE:/error/quarantine}
-  poll-interval-seconds: ${SFTP_POLL:900}  # 15 minutes
-
 logging:
   level:
     com.finops: DEBUG
-    # ── Change 35: Throttle high-volume DEBUG loggers ──────────────
-    com.finops.worker.service.MatchingEngine: INFO      # Suppress per-match DEBUG logs (1500+/batch)
-    com.finops.worker.service.TransactionBatchWriter: INFO  # Suppress per-chunk INSERT logs
-    com.zaxxer.hikari: INFO                             # Suppress pool lifecycle noise
-    org.hibernate.SQL: WARN
-    io.temporal: INFO
-    org.springframework.ai: INFO                        # Spring AI framework logs

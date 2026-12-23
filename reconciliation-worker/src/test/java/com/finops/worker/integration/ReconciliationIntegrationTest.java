@@ -1,0 +1,515 @@
+package com.finops.worker.integration;
+
+import com.finops.worker.domain.dto.AISuggestion;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import tools.jackson.databind.JsonNode;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ReconciliationIntegrationTest extends IntegrationTest {
+
+    private static final String BANK_STATEMENT = """
+            :20:MARCH
+            :25:DE00/1
+            :28C:1/1
+            :60F:C260228EUR1000,00
+            :61:260302C100,00NTRFINV-1001
+            :86:/NAME/Acme/
+            :61:260305C250,00NTRFNONREF//B2
+            :86:/NAME/Globex/
+            :61:260310D49,90NTRFNONREF//B3
+            :86:/NAME/Hosting Inc/
+            :62F:C260310EUR1300,10
+            """;
+
+    private static final String LEDGER = """
+            reference,date,amount,currency,counterparty
+            INV-1001,2026-03-01,100.00,EUR,Acme GmbH
+            INV-2002,2026-03-04,250.00,EUR,Globex Corp
+            INV-3003,2026-03-09,777.00,EUR,Initech
+            """;
+
+    /** Same reference with another amount, so a person has to decide. */
+    private static final String DISCREPANCY = """
+            source_type,reference,date,amount,currency
+            BANK,INV-1001,2026-03-01,90.00,EUR
+            ERP,INV-1001,2026-03-01,100.00,EUR
+            """;
+
+    private static final String UNRELATED = """
+            source_type,reference,date,amount,currency,counterparty
+            BANK,B1,2026-03-01,500.00,EUR,Alpha
+            ERP,E1,2026-01-01,480.00,EUR,Omega
+            """;
+
+    // ── Runs ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("an MT940 statement is matched with a CSV from the ledger")
+    void bankAgainstLedger() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        importFile(account, "BANK", "bank.sta", BANK_STATEMENT);
+        importFile(account, "ERP", "ledger.csv", LEDGER);
+
+        JsonNode run = waitForRun(startRun(account, "2026-03-01", "2026-03-31"), "COMPLETED");
+
+        assertThat(run.get("matched").asInt()).isEqualTo(4);
+        assertThat(run.get("open").asInt()).isEqualTo(2);
+        assertThat(run.get("accountName").asString()).isEqualTo("Main");
+        assertThat(run.get("statements")).hasSize(2);
+        assertThat(matches(uuid(run.get("id")))).extracting(match -> match.get("rule").asString())
+                .containsExactlyInAnyOrder("REFERENCE", "EXACT");
+        assertThat(breaks("?runId=" + run.get("id").asString()))
+                .extracting(item -> item.get("counterparty").asString() + " " + item.get("amount").asString())
+                .containsExactlyInAnyOrder("Hosting Inc -49.9000", "Initech 777.0000");
+    }
+
+    @Test
+    @DisplayName("an open payment of last month is matched this month")
+    void openItemsAreCarriedOver() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        importFile(account, "BANK", "feb.csv", "reference,date,amount\nPAY-1111,2026-02-27,70.00\n");
+        importFile(account, "ERP", "feb-erp.csv", "reference,date,amount\nINV-9999,2026-02-01,1.00\n");
+        waitForRun(startRun(account, "2026-02-01", "2026-02-28"), "COMPLETED");
+        assertThat(breaks("")).hasSize(2);
+
+        importFile(account, "ERP", "mar-erp.csv", "reference,date,amount\nPAY-1111,2026-03-02,70.00\n");
+        JsonNode run = waitForRun(startRun(account, "2026-03-01", "2026-03-31"), "COMPLETED");
+
+        assertThat(run.get("matched").asInt()).isEqualTo(2);
+        assertThat(breaks("")).singleElement().satisfies(item ->
+                assertThat(item.get("reference").asString()).isEqualTo("INV-9999"));
+        assertThat(breaks("?status=MATCHED")).hasSize(1);
+    }
+
+    @Test
+    void aRunNeedsBothSides() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        importFile(account, "BANK", "bank.sta", BANK_STATEMENT);
+        send("maker", "/runs", Map.of("accountId", account, "from", "2026-03-01", "to", "2026-03-31"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("There are no open ERP transactions until 2026-03-31. Upload a statement first"));
+        send("maker", "/runs", Map.of("accountId", account, "from", "2026-03-31", "to", "2026-03-01"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("a file with both sides is reconciled without further steps")
+    void singleFile() throws Exception {
+        UUID run = runOfSingleFile("""
+                source_type,transaction_ref,amount,currency,transaction_date,counterparty
+                BANK,TRX-1,"1,000.00",USD,2026-03-01,ACME
+                ERP,,1000,USD,2026-03-02,Acme Inc
+                """);
+        assertThat(waitForRun(run, "COMPLETED").get("matched").asInt()).isEqualTo(2);
+    }
+
+    // ── Import ────────────────────────────────────────────────────────
+
+    @Test
+    void equalRowsAreBothKept() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        UUID batch = importFile(account, "BANK", "a.csv", "reference,date,amount\nX,2026-03-01,3.50\nX,2026-03-01,3.50\n");
+        assertThat(read(fetch("maker", "/batches/{id}/transactions", batch)).get("content")).hasSize(2);
+    }
+
+    @Test
+    void aStatementWithAMissingRowIsRefused() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        String incomplete = BANK_STATEMENT.replace(":61:260305C250,00NTRFNONREF//B2\n", "");
+        JsonNode batch = waitForBatch(upload("maker", account, "BANK", "bank.sta", incomplete), "FAILED");
+        assertThat(batch.get("errorMessage").asString()).contains("balances do not add up").contains("1050.1").contains("1300.1");
+        assertThat(inTenant(() -> jdbc.queryForObject("SELECT count(*) FROM transactions", Integer.class))).isZero();
+    }
+
+    @Test
+    void balancesCanBeGivenForACsvFile() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        String csv = "date,amount\n2026-03-01,10.00\n2026-03-02,-4.00\n";
+        waitForBatch(upload("maker", account, "BANK", "good.csv", csv, "100", "106"), "IMPORTED");
+        waitForBatch(upload("maker", account, "BANK", "bad.csv", csv + "\n", "100", "107"), "FAILED");
+    }
+
+    @Test
+    void theSameFileIsNotImportedTwice() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        importFile(account, "BANK", "bank.sta", BANK_STATEMENT);
+        JsonNode second = waitForBatch(upload("maker", account, "BANK", "copy.sta", BANK_STATEMENT), "FAILED");
+        assertThat(second.get("errorMessage").asString()).isEqualTo("This file was already imported as 'bank.sta'");
+    }
+
+    @Test
+    @DisplayName("an unreadable file fails with a message for the user, in the list and as a notification")
+    void unreadableFile() {
+        UUID batch = upload("maker", null, null, "bad.csv", "source_type,date,amount,currency\nBANK,2026-03-01,abc,EUR\n");
+        assertThat(waitForBatch(batch, "FAILED").get("errorMessage").asString()).startsWith("Line 2: Unable to parse amount");
+        assertThat(events("finops.notification.events", 1)).singleElement().satisfies(event -> {
+            assertThat(event.get("eventType").asString()).isEqualTo("BATCH_FAILED");
+            assertThat(event.get("newState").get("error").asString()).startsWith("Line 2");
+        });
+    }
+
+    // ── Two people ────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("a discrepancy waits for a person; approving marks both transactions and completes the run")
+    void discrepancyIsApproved() throws Exception {
+        UUID run = runOfSingleFile(DISCREPANCY);
+        waitForRun(run, "AWAITING_REVIEW");
+        JsonNode proposal = read(fetch("checker", "/review/pending")).get("content").get(0);
+        assertThat(proposal.get("residual").asString()).isEqualTo("-10.0000");
+
+        send("maker", "/review/{id}/approve", Map.of(), uuid(proposal.get("id"))).andExpect(status().isForbidden());
+        send("checker", "/review/{id}/approve", Map.of("note", "bank fee"), uuid(proposal.get("id")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        send("checker", "/review/{id}/approve", Map.of(), uuid(proposal.get("id"))).andExpect(status().isConflict());
+
+        waitForRun(run, "COMPLETED");
+        for (JsonNode member : proposal.get("members")) {
+            fetch("maker", "/transactions/{id}", uuid(member.get("id")))
+                    .andExpect(jsonPath("$.matchStatus").value("DISCREPANCY"))
+                    .andExpect(jsonPath("$.matchGroupId").value(proposal.get("id").asString()));
+        }
+    }
+
+    @Test
+    void rejectedProposalsBecomeOpenItems() throws Exception {
+        UUID run = runOfSingleFile(DISCREPANCY);
+        waitForRun(run, "AWAITING_REVIEW");
+        UUID proposal = uuid(matches(run).get(0).get("id"));
+        send("checker", "/review/{id}/reject", Map.of("note", ""), proposal).andExpect(status().isBadRequest());
+        send("checker", "/review/{id}/reject", Map.of("note", "other customer"), proposal).andExpect(status().isOk());
+
+        assertThat(waitForRun(run, "COMPLETED").get("open").asInt()).isEqualTo(2);
+        assertThat(breaks("?reason=REJECTED")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("match and unmatch by hand need a second person and appear in the audit log")
+    void manualMatchAndUnmatch() throws Exception {
+        UUID run = runOfSingleFile(UNRELATED);
+        waitForRun(run, "COMPLETED");
+        List<UUID> open = new ArrayList<>();
+        breaks("").forEach(item -> open.add(uuid(item.get("transactionId"))));
+
+        JsonNode match = read(send("maker", "/runs/{id}/matches",
+                Map.of("transactionIds", open, "reason", "same deal"), run));
+        assertThat(match.get("status").asString()).isEqualTo("PROPOSED");
+        send("maker", "/runs/{id}/matches", Map.of("transactionIds", open, "reason", "again"), run)
+                .andExpect(status().isConflict());
+        UUID id = uuid(match.get("id"));
+        send("checker", "/review/{id}/approve", Map.of(), id).andExpect(status().isOk());
+        assertThat(breaks("")).isEmpty();
+
+        // The admin may propose and decide, but not both for the same match
+        send("admin", "/runs/{run}/matches/{id}/unmatch", Map.of("reason", "wrong deal"), run, id).andExpect(status().isOk());
+        send("admin", "/review/{id}/approve", Map.of(), id).andExpect(status().isForbidden());
+        send("checker", "/review/{id}/approve", Map.of(), id)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UNMATCHED"));
+        assertThat(breaks("?reason=UNMATCHED")).hasSize(2);
+
+        assertThat(auditEvents(8)).contains("BATCH_UPLOADED by maker", "BATCH_IMPORTED by system", "RUN_STARTED by maker",
+                "RUN_COMPLETED by system", "MATCH_PROPOSED by maker", "MATCH_DECIDED by checker",
+                "UNMATCH_PROPOSED by admin", "UNMATCH_DECIDED by checker");
+    }
+
+    @Test
+    void theUploaderMayNotDecide() throws Exception {
+        UUID batch = upload("admin", null, null, "both.csv", DISCREPANCY);
+        waitForBatch(batch, "IMPORTED");
+        await().atMost(Duration.ofSeconds(20)).until(() -> !read(fetch("admin", "/review/pending")).get("content").isEmpty());
+        UUID proposal = uuid(read(fetch("admin", "/review/pending")).get("content").get(0).get("id"));
+        send("admin", "/review/{id}/approve", Map.of(), proposal).andExpect(status().isForbidden());
+        send("admin-2", "/review/{id}/approve", Map.of(), proposal).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("of ten people who decide at the same time only one succeeds")
+    void concurrentDecisions() throws Exception {
+        UUID run = runOfSingleFile(DISCREPANCY);
+        waitForRun(run, "AWAITING_REVIEW");
+        UUID proposal = uuid(matches(run).get(0).get("id"));
+        List<Callable<Integer>> decisions = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String user = "checker-" + i;
+            String decision = i % 2 == 0 ? "approve" : "reject";
+            decisions.add(() -> send(user, "/review/{id}/" + decision, Map.of("note", "n"), proposal)
+                    .andReturn().getResponse().getStatus());
+        }
+        List<Integer> results = new ArrayList<>();
+        try (var threads = Executors.newFixedThreadPool(10)) {
+            for (var result : threads.invokeAll(decisions)) {
+                results.add(result.get());
+            }
+        }
+        assertThat(results).containsOnlyOnce(HttpStatus.OK.value());
+        assertThat(results).filteredOn(code -> code != 200).containsOnly(HttpStatus.CONFLICT.value());
+    }
+
+    @Test
+    @DisplayName("a suggestion of the model becomes a proposal with both transactions")
+    void suggestionOfTheModel() throws Exception {
+        when(analyzer.analyze(argThat(item -> item != null && "Alpha".equals(item.name())), any()))
+                .thenReturn(Optional.of(new AISuggestion("C1", 85, "Alpha was renamed to Omega", false, null)));
+        UUID run = runOfSingleFile(UNRELATED);
+        waitForRun(run, "AWAITING_REVIEW");
+
+        assertThat(matches(run)).singleElement().satisfies(match -> {
+            assertThat(match.get("rule").asString()).isEqualTo("AI");
+            assertThat(match.get("confidence").asInt()).isEqualTo(85);
+            assertThat(match.get("reason").asString()).isEqualTo("Alpha was renamed to Omega");
+            assertThat(match.get("members")).hasSize(2);
+        });
+        send("checker", "/review/bulk-approve", Map.of("minConfidence", 90, "note", "ok"))
+                .andExpect(jsonPath("$.approved").value(0));
+        send("checker", "/review/bulk-approve", Map.of("minConfidence", 80, "note", "ok"))
+                .andExpect(jsonPath("$.approved").value(1));
+        waitForRun(run, "COMPLETED");
+        assertThat(breaks("")).isEmpty();
+    }
+
+    @Test
+    void inventedCandidatesOfTheModelAreIgnored() throws Exception {
+        when(analyzer.analyze(any(), any())).thenReturn(Optional.of(new AISuggestion("C99", 99, "sure", false, null)));
+        UUID run = runOfSingleFile(UNRELATED);
+        assertThat(waitForRun(run, "COMPLETED").get("open").asInt()).isEqualTo(2);
+    }
+
+    // ── Open items ────────────────────────────────────────────────────
+
+    @Test
+    void openItemIsAssignedDiscussedAndClosed() throws Exception {
+        waitForRun(runOfSingleFile(UNRELATED), "COMPLETED");
+        UUID item = uuid(breaks("").get(0).get("id"));
+        String tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
+
+        send("maker", "/breaks/{id}/assign", Map.of("assignee", "maker", "dueDate", tomorrow), item)
+                .andExpect(status().isNoContent());
+        send("maker", "/breaks/{id}/comments", Map.of("text", "asked the bank"), item).andExpect(status().isNoContent());
+        assertThat(breaks("?assignee=maker")).singleElement().satisfies(found -> {
+            assertThat(found.get("dueDate").asString()).isEqualTo(tomorrow);
+            assertThat(found.get("comments").asInt()).isEqualTo(1);
+        });
+        fetch("maker", "/breaks/{id}/comments", item).andExpect(jsonPath("$[0].text").value("asked the bank"));
+
+        send("maker", "/breaks/{id}/close", Map.of("text", "fee"), item).andExpect(status().isForbidden());
+        send("checker", "/breaks/{id}/close", Map.of("text", "bank fee, booked"), item).andExpect(status().isNoContent());
+        send("checker", "/breaks/{id}/close", Map.of("text", "again"), item).andExpect(status().isConflict());
+        assertThat(breaks("?status=CLOSED")).singleElement().satisfies(found ->
+                assertThat(found.get("closeNote").asString()).isEqualTo("bank fee, booked"));
+    }
+
+    // ── Rules ─────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("a changed tolerance can be previewed and applies to the next run without a deployment")
+    void rulesAreVersioned() throws Exception {
+        String almost = """
+                source_type,date,amount,currency,counterparty
+                BANK,2026-03-01,102.00,EUR,Acme
+                ERP,2026-03-01,100.00,EUR,Acme
+                """;
+        UUID before = runOfSingleFile(almost);
+        assertThat(waitForRun(before, "COMPLETED").get("matched").asInt()).isZero();
+
+        Map<String, Object> rules = Map.of("amountTolerancePercent", 3, "amountToleranceAbsolute", 5, "dateWindowDays", 3,
+                "referenceWindowDays", 90, "nameSimilarity", 0.88, "maxGroupSize", 5, "groupWindowDays", 45, "fxTolerancePercent", 1);
+        send("maker", "/rules/preview", Map.of("runId", before, "rules", rules))
+                .andExpect(jsonPath("$.before.matched").value(0)).andExpect(jsonPath("$.after.matched").value(2));
+
+        Map<String, Object> change = Map.of("rules", rules, "comment", "fees went up", "basedOn", 0);
+        send("maker", "/rules", change).andExpect(status().isForbidden());
+        send("admin", "/rules", change).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        send("admin", "/rules", change).andExpect(status().isConflict()); // based on an old version
+        fetch("maker", "/rules").andExpect(jsonPath("$.length()").value(2));
+
+        JsonNode after = waitForRun(runOfSingleFile(almost), "COMPLETED");
+        assertThat(after.get("matched").asInt()).isEqualTo(2);
+        assertThat(after.get("ruleVersion").asInt()).isEqualTo(1);
+        assertThat(read(fetch("maker", "/runs/{id}", before)).get("ruleVersion").asInt()).isZero();
+    }
+
+    // ── Corrections ───────────────────────────────────────────────────
+
+    @Test
+    void correctionKeepsTheOldVersion() throws Exception {
+        UUID run = runOfSingleFile(UNRELATED);
+        waitForRun(run, "COMPLETED");
+        JsonNode item = breaks("").get(0);
+        UUID logicalId = uuid(item.get("logicalTransactionId"));
+        Instant before = Instant.now();
+
+        send("maker", "/transactions/{id}/corrections", Map.of("amount", 480), logicalId).andExpect(status().isBadRequest());
+        send("maker", "/transactions/{id}/corrections", Map.of("amount", 481.5, "reason", "typo"), logicalId)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value("481.5"));
+
+        JsonNode history = read(fetch("auditor", "/history/{id}", logicalId));
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).get("correctionReason").asString()).isEqualTo("typo");
+        assertThat(history.get(1).get("amount").asString()).isEqualTo(item.get("amount").asString());
+        fetch("auditor", "/history/{id}/as-of?asOf={time}", logicalId, before)
+                .andExpect(jsonPath("$.amount").value(item.get("amount").asString()));
+        assertThat(breaks("")).hasSize(2) // the open item moved to the new version
+                .anyMatch(open -> open.get("amount").asString().equals("481.5000"));
+    }
+
+    // ── Sign-off and reports ──────────────────────────────────────────
+
+    @Test
+    void signedRunIsFrozenAndItsReportStored() throws Exception {
+        UUID run = runOfSingleFile(UNRELATED);
+        waitForRun(run, "COMPLETED");
+        List<UUID> open = new ArrayList<>();
+        breaks("").forEach(item -> open.add(uuid(item.get("transactionId"))));
+
+        assertThat(pdf(run)).startsWith("%PDF");
+        send("maker", "/runs/{id}/sign-off", Map.of(), run).andExpect(status().isForbidden());
+        send("checker", "/runs/{id}/sign-off", Map.of("note", "all explained"), run)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.signedOffBy").value("checker"))
+                .andExpect(jsonPath("$.reportSha256").isNotEmpty());
+        assertThat(pdf(run)).isEqualTo(pdf(run)); // from the storage, not created again
+
+        send("maker", "/runs/{id}/matches", Map.of("transactionIds", open, "reason", "late"), run)
+                .andExpect(status().isConflict());
+        byte[] excel = fetch("auditor", "/runs/{id}/report.xlsx", run).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(excel, 0, 2, StandardCharsets.US_ASCII)).isEqualTo("PK");
+    }
+
+    private String pdf(UUID run) throws Exception {
+        return new String(fetch("auditor", "/runs/{id}/report.pdf", run).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray(), StandardCharsets.ISO_8859_1);
+    }
+
+    @Test
+    void csvExportCannotRunFormulas() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        UUID batch = importFile(account, "BANK", "a.csv", "date,amount,name\n2026-03-01,-3.50,\"=HYPERLINK(\"\"x\"\",1)\"\n");
+        assertThat(fetch("auditor", "/batches/{id}/export.csv", batch).andReturn().getResponse().getContentAsString())
+                .contains("\"'=HYPERLINK(\"\"x\"\",1)\"").contains(",-3.5000,");
+    }
+
+    // ── Lists ─────────────────────────────────────────────────────────
+
+    @Test
+    void batchFiltersAndNumbers() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        importFile(account, "BANK", "Bank_March.sta", BANK_STATEMENT);
+        waitForBatch(upload("maker", null, null, "bad.csv", "x"), "FAILED");
+
+        fetch("maker", "/batches?status=FAILED").andExpect(jsonPath("$.content[*].fileName").value("bad.csv"));
+        fetch("maker", "/batches?search=k_mar").andExpect(jsonPath("$.content[*].fileName").value("Bank_March.sta"));
+        fetch("maker", "/batches?search=%").andExpect(jsonPath("$.page.totalElements").value(0));
+        fetch("maker", "/batches?accountId=" + account).andExpect(jsonPath("$.page.totalElements").value(1));
+        fetch("maker", "/batches?to=2020-01-01").andExpect(jsonPath("$.page.totalElements").value(0));
+        fetch("maker", "/batches/stats").andExpect(jsonPath("$.totalBatches").value(2))
+                .andExpect(jsonPath("$.transactions").value(3)).andExpect(jsonPath("$.failedBatches").value(1));
+        fetch("maker", "/users").andExpect(jsonPath("$[*].name").value(org.hamcrest.Matchers.hasItem("Name of maker")));
+    }
+
+    // ── Tenants ───────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("another tenant sees nothing, neither over the API nor with plain SQL")
+    void tenantsAreSeparated() throws Exception {
+        UUID account = createAccount("Main", "EUR");
+        UUID batch = importFile(account, "BANK", "bank.sta", BANK_STATEMENT);
+        importFile(account, "ERP", "ledger.csv", LEDGER);
+        UUID run = startRun(account, "2026-03-01", "2026-03-31");
+        waitForRun(run, "COMPLETED");
+        UUID match = uuid(matches(run).get(0).get("id"));
+
+        newTenant();
+        fetch("admin", "/batches/{id}", batch).andExpect(status().isNotFound());
+        fetch("admin", "/runs/{id}", run).andExpect(status().isNotFound());
+        fetch("admin", "/runs/{id}/report.pdf", run).andExpect(status().isNotFound());
+        send("admin", "/runs/{run}/matches/{id}/unmatch", Map.of("reason", "x"), run, match).andExpect(status().isNotFound());
+        assertThat(breaks("")).isEmpty();
+        for (String table : List.of("accounts", "reconciliation_batches", "transactions", "reconciliation_runs",
+                "match_groups", "match_group_members", "breaks", "break_comments", "rule_versions")) {
+            assertThat(inTenant(() -> jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class))).as(table).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table + " without tenant").isZero();
+        }
+        assertThat(inTenant(() -> jdbc.update("UPDATE transactions SET amount = 0"))).isZero();
+        assertThatThrownBy(() -> inTenant(() -> jdbc.update("""
+                INSERT INTO accounts (tenant_id, name, currency, created_by) VALUES ('other', 'x', 'EUR', 'x')""")))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("row-level security");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO accounts (name, currency, created_by) VALUES ('x', 'EUR', 'x')"))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    // ── Outbox ────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("an event that was locked by a worker that died is sent by the next one")
+    void outboxSurvivesACrash() throws Exception {
+        try (var connection = POSTGRES.createConnection("")) {
+            connection.setAutoCommit(false);
+            connection.createStatement().execute("""
+                    INSERT INTO outbox_events (topic, message_key, payload)
+                    VALUES ('finops.audit.events', gen_random_uuid(), '{"tenantId": "%s", "eventType": "CRASH", "actor": "x"}')"""
+                    .formatted(tenant));
+            connection.commit();
+            connection.rollback();
+        }
+        assertThat(auditEvents(1)).containsExactly("CRASH by x");
+        await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE payload ->> 'tenantId' = ?", Integer.class, tenant) == 0);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────
+
+    private List<String> auditEvents(int count) {
+        return events("finops.audit.events", count).stream()
+                .map(event -> event.get("eventType").asString() + " by " + event.get("actor").asString()).toList();
+    }
+
+    /** At least {@code count} events of this test's tenant. */
+    private List<JsonNode> events(String topic, int count) {
+        List<JsonNode> found = new ArrayList<>();
+        try (var consumer = new KafkaConsumer<String, String>(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, UUID.randomUUID().toString(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class))) {
+            consumer.subscribe(List.of(topic));
+            await().atMost(Duration.ofSeconds(20)).until(() -> {
+                consumer.poll(Duration.ofMillis(200)).forEach(record -> {
+                    JsonNode event = json.readTree(record.value());
+                    if (tenant.equals(event.path("tenantId").asString())) {
+                        found.add(event);
+                    }
+                });
+                return found.size() >= count;
+            });
+        }
+        return found;
+    }
+}

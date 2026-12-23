@@ -1,5 +1,6 @@
 package com.finops.worker.config;
 
+import com.finops.common.tenant.TenantAwareDataSource;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -52,6 +53,6 @@ public class AIDataSourceConfig {
     @Bean(name = "aiReadOnlyJdbcTemplate")
     public JdbcTemplate aiReadOnlyJdbcTemplate(
             @Qualifier("aiReadOnlyDataSource") DataSource dataSource) {
-        return new JdbcTemplate(dataSource);
+        return new JdbcTemplate(new TenantAwareDataSource(dataSource));
     }
 }

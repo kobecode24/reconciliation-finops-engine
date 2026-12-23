@@ -1,10 +1,20 @@
 package com.finops.worker.domain.entity;
 
 import com.finops.worker.domain.enums.MatchStatus;
-import jakarta.persistence.*;
-import lombok.*;
+import com.finops.worker.matching.Side;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
@@ -14,60 +24,55 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * JPA entity mapping to the transactions table.
+ * One version of a transaction. A correction does not change a row: it ends the row's system time
+ * and adds a new row with the same {@code logicalTransactionId}. The valid time says when the
+ * facts were true in the world, the system time when this system believed them.
  *
- * <p><strong>Phase 2 — Bitemporal Entity:</strong>
- * <ul>
- *   <li>{@code row_id} is the TRUE database PK (surrogate)</li>
- *   <li>{@code logicalTransactionId} groups all versions of the same business entity</li>
- *   <li>{@code @SQLRestriction} filters ALL JPA queries to current versions only</li>
- *   <li>For historical queries, use {@code HistoricalTransaction} (no restriction)</li>
- * </ul>
- *
- * <p><strong>Execution Trap #1 (Fact-Checked):</strong> Hibernate L1 cache is
- * {@code Map<@Id, Entity>}. If 3 corrections create 3 rows with same id,
- * L1 cache silently overwrites versions. Surrogate {@code row_id} prevents this.
+ * <p>Queries must ask for {@code systemTo = CURRENT} unless they want the history.
  */
 @Entity
 @Table(name = "transactions")
-@SQLRestriction("system_to = TIMESTAMP WITH TIME ZONE '9999-12-31T23:59:59Z'")  // Viral query prevention (Report 1)
-@Getter @Setter
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@Builder(toBuilder = true)
 public class Transaction {
 
-    // ── Surrogate PK (Execution Trap #1) ─────────────────────────────
-    /** True database PK — each version has a unique row_id */
+    /** End of the system time of a row that is still current. */
+    public static final Instant CURRENT = Instant.parse("9999-12-31T23:59:59Z");
+
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "row_id")
     private UUID rowId;
 
-    /** Logical entity ID — groups all versions of the same business transaction */
-    @Column(name = "logical_transaction_id")
+    @Column(name = "logical_transaction_id", nullable = false)
     private UUID logicalTransactionId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "batch_id", nullable = false)
-    private ReconciliationBatch batch;
+    @Column(name = "batch_id", nullable = false)
+    private UUID batchId;
 
-    @Column(name = "source_type", nullable = false, length = 50)
+    /** Position in the file. */
+    @Column(name = "row_number", nullable = false)
+    private int rowNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 4)
+    private Side side;
+
+    /** As written in a file that holds both sides. */
+    @Column(name = "source_type", length = 50)
     private String sourceType;
 
-    @Column(name = "transaction_ref", nullable = false)
+    @Column(name = "transaction_ref")
     private String transactionRef;
 
-    /**
-     * DECIMAL(19,4) — exact financial precision.
-     * Supports up to 999 trillion with 4 decimal places for basis points.
-     */
+    /** Positive for money in, negative for money out. */
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal amount;
 
     @Column(nullable = false, length = 3)
-    @Builder.Default
-    private String currency = "USD";
+    private String currency;
 
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
@@ -82,85 +87,41 @@ public class Transaction {
     @Builder.Default
     private MatchStatus matchStatus = MatchStatus.UNMATCHED;
 
-    @Column(name = "matched_with_id")
-    private UUID matchedWithId;
+    @Column(name = "match_group_id")
+    private UUID matchGroupId;
 
-    @Column(name = "match_confidence", precision = 5, scale = 2)
-    private BigDecimal matchConfidence;
-
-    /**
-     * Original CSV/XLSX row data preserved as JSONB.
-     * GIN indexed with jsonb_path_ops for efficient containment queries.
-     */
+    /** The original fields of the file. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "raw_data", columnDefinition = "jsonb")
     private Map<String, Object> rawData;
 
-    // ── AI Audit Columns (COSO Compliance) ──────────────────────────────
-    /** AI chain-of-thought — immutable audit evidence for SOX 404 */
-    @Column(name = "ai_reasoning", columnDefinition = "TEXT")
-    private String aiReasoning;
-
-    /** Exact model version with quantization: "qwen3:4b-q4_K_M-2507" (ITGC program change tracking) */
-    @Column(name = "ai_model", length = 100)
-    private String aiModel;
-
-    /** HITL approval timestamp — when a human analyst approved/rejected the AI suggestion */
-    @Column(name = "approved_at")
-    private Instant approvedAt;
-
-    /** HITL approver identity — SSO User ID of the analyst who reviewed the suggestion */
-    @Column(name = "approved_by", length = 100)
-    private String approvedBy;
-
-    /** HITL review rationale — human-written audit justification for approve/reject decision */
-    @Column(name = "review_rationale", columnDefinition = "TEXT")
-    private String reviewRationale;
-
-    /** Rejection reason — required when status transitions to REJECTED */
-    @Column(name = "rejection_reason", columnDefinition = "TEXT")
-    private String rejectionReason;
-
-    // ── Phase 1: Maker/Checker SoD ──────────────────────────────────────
-    /** Keycloak subject ID of the batch uploader — for SoD four-eyes validation */
     @Column(name = "uploaded_by", length = 100)
     private String uploadedBy;
 
-    /**
-     * JPA Optimistic Lock — TOCTOU race condition prevention (Report 1).
-     *
-     * <p>If two checkers try to approve the same transaction simultaneously,
-     * the second will get {@code StaleObjectStateException} instead of
-     * silently overwriting the first approval. This is critical for SOX 404
-     * because it prevents concurrent mutations of audit-relevant state.
-     */
+    @Column(name = "corrected_by")
+    private String correctedBy;
+
+    @Column(name = "correction_reason", columnDefinition = "TEXT")
+    private String correctionReason;
+
     @Version
-    @Column(name = "version", nullable = false)
-    @Builder.Default
-    private Integer version = 0;
+    @Column(nullable = false)
+    private Integer version;
 
-    // ── Phase 2: Bitemporality (SQL:2011) ────────────────────────────────
-    /** When the fact became true in the real world */
     @Column(name = "valid_from", nullable = false)
-    @Builder.Default
-    private Instant validFrom = Instant.now();
+    private Instant validFrom;
 
-    /** When the fact stopped being true (infinity = still current) */
     @Column(name = "valid_to", nullable = false)
     @Builder.Default
-    private Instant validTo = Instant.parse("9999-12-31T23:59:59Z");
+    private Instant validTo = CURRENT;
 
-    /** When our system first recorded this version */
     @Column(name = "system_from", nullable = false)
-    @Builder.Default
-    private Instant systemFrom = Instant.now();
+    private Instant systemFrom;
 
-    /** When our system superseded this version (infinity = still current) */
     @Column(name = "system_to", nullable = false)
     @Builder.Default
-    private Instant systemTo = Instant.parse("9999-12-31T23:59:59Z");
+    private Instant systemTo = CURRENT;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    @Builder.Default
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 }

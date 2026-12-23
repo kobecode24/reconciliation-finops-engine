@@ -1,0 +1,1 @@
+CREATE ROLE finops_app LOGIN PASSWORD 'app';

@@ -34,7 +34,7 @@ public record RuleSet(
             new BigDecimal("0.5"), new BigDecimal("5.00"), 3, 90, 0.88, 5, 45, new BigDecimal("1.0"));
 
     /** The largest accepted difference for an amount. */
-    BigDecimal tolerance(BigDecimal amount) {
+    public BigDecimal tolerance(BigDecimal amount) {
         return percentOf(amount, amountTolerancePercent).min(amountToleranceAbsolute);
     }
 

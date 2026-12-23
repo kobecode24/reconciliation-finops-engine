@@ -148,7 +148,7 @@ final class AmountParser {
             return negate ? result.negate() : result;
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                    "Unable to parse amount: '" + value + "' (normalized to '" + numericStr + "')", e);
+                    "Unable to parse amount: '" + value + "'", e);
         }
     }
 
