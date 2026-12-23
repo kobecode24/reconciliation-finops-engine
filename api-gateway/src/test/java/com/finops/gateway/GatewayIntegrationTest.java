@@ -1,5 +1,7 @@
 package com.finops.gateway;
 
+import org.springframework.test.util.ReflectionTestUtils;
+import com.finops.gateway.controller.HealthController;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.SerializationFeature;
 import java.nio.file.Files;
@@ -95,6 +97,28 @@ class GatewayIntegrationTest {
 
     @Autowired
     private WebTestClient client;
+
+    @Test
+    void healthOfTheDependencies() {
+        client.get().uri("/api/v1/health").exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.status").isEqualTo("UP")
+                .jsonPath("$.components.minio.status").isEqualTo("UP")
+                .jsonPath("$.components.kafka.status").isEqualTo("UP");
+    }
+
+    @Test
+    @DisplayName("the health check is public, so it does not say why something is down")
+    void healthDoesNotLeakDetails(@Autowired HealthController health) {
+        Object bucket = ReflectionTestUtils.getField(health, "bucket");
+        ReflectionTestUtils.setField(health, "bucket", "missing-bucket");
+        try {
+            client.get().uri("/api/v1/health").exchange().expectBody()
+                    .jsonPath("$.status").isEqualTo("DOWN")
+                    .jsonPath("$.components.minio.error").isEqualTo("unreachable");
+        } finally {
+            ReflectionTestUtils.setField(health, "bucket", bucket);
+        }
+    }
 
     @Test
     @DisplayName("writes the description of the API, see contracts/README.md")

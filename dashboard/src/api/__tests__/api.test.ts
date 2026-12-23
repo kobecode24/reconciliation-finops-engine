@@ -1,7 +1,7 @@
 import axios, { AxiosError, type AxiosResponse } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import client, { errorMessage } from '../client'
-import { listBreaks, uploadFile } from '../finops'
+import { download, listBreaks, uploadFile } from '../finops'
 
 const failure = (status: number, data: unknown = {}) =>
     new AxiosError('failed', undefined, undefined, undefined, { status, data } as AxiosResponse)
@@ -35,5 +35,27 @@ describe('requests', () => {
         expect(await uploadFile(file, { accountId: 'a1', side: 'BANK' }, () => {})).toBe('b1')
         expect(order).toEqual(['/batches/initiate', 'http://storage/x', '/batches/b1/confirm'])
         expect(put.mock.calls[0][2]?.headers).toBeUndefined() // the token must not go to the storage
+    })
+
+    it('carry the token of the login', async () => {
+        vi.restoreAllMocks()
+        const adapter = vi.fn((config) => Promise.resolve({ data: {}, status: 200, statusText: '', headers: {}, config }))
+        await client.get('/x', { adapter })
+        expect(adapter.mock.calls[0][0].headers.Authorization).toBeUndefined()
+        localStorage.setItem('oidc.user:finops', JSON.stringify({ access_token: 'secret' }))
+        await client.get('/x', { adapter })
+        expect(adapter.mock.calls[1][0].headers.Authorization).toBe('Bearer secret')
+        localStorage.clear()
+    })
+
+    it('hand a downloaded file to the browser under the name the server gave it', async () => {
+        vi.spyOn(client, 'get').mockResolvedValue({ data: new Blob(), headers: { 'content-disposition': 'attachment; filename="report.pdf"' } })
+        URL.createObjectURL = vi.fn(() => 'blob:x')
+        URL.revokeObjectURL = vi.fn()
+        const names: string[] = []
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
+        await download('/runs/1/report.pdf')
+        expect(names).toEqual(['report.pdf'])
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x')
     })
 })

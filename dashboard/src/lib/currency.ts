@@ -48,7 +48,7 @@ export function formatCurrency(
             style: 'currency',
             currency,
         }).formatToParts(0)
-        const symbol = parts.find((p) => p.type === 'currency')?.value ?? '$'
+        const symbol = parts.filter((p) => p.type === 'currency').map((p) => p.value).join('')
 
         return `${sign}${symbol}${intFormatted}.${fracPart}`
     } catch {

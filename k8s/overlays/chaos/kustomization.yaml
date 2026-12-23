@@ -1,0 +1,21 @@
+# The local cluster with two workers, ports that chaos/run.py can reach, and a storage that can get full
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: finops
+
+resources:
+  - ../local
+  - ports.yaml
+
+patches:
+  - target: { kind: Deployment, name: reconciliation-worker }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 2 }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/limits/cpu, value: "2" }
+  - target: { kind: StatefulSet, name: minio }
+    patch: |-
+      - { op: remove, path: /spec/volumeClaimTemplates }
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, emptyDir: { medium: Memory, sizeLimit: 128Mi } }]

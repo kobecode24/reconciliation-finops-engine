@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata: { name: postgres }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres }
+spec:
+  serviceName: postgres
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17-trixie
+          args: ["-c", "max_connections=200"]
+          env:
+            - { name: POSTGRES_DB, value: finops }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-user } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-password } }
+          ports: [{ containerPort: 5432 }]
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+          readinessProbe:
+            exec: { command: [pg_isready, -d, finops] }
+            periodSeconds: 3
+          resources:
+            requests: { memory: 256Mi, cpu: 200m }
+            limits: { memory: 1Gi, cpu: "2" }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
+---
+# The database users of the services, see docker/postgres/create-roles.sh
+apiVersion: batch/v1
+kind: Job
+metadata: { name: postgres-roles }
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: roles
+          image: pgvector/pgvector:pg17-trixie
+          command: [bash, /scripts/create-roles.sh]
+          env:
+            - { name: PGHOST, value: postgres }
+            - { name: PGDATABASE, value: finops }
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-user } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-password } }
+            - name: APP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: app-db-password } }
+            - name: AI_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: finops-secrets, key: ai-db-password } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes:
+        - name: scripts
+          configMap: { name: postgres-scripts }

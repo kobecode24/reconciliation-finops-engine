@@ -3,10 +3,26 @@ kind: Kustomization
 
 namespace: finops
 
+# The whole system in a cluster on your own machine, see "Kubernetes" in docs/getting-started.md
 resources:
   - ../../base
+  - ../../platform
 
-# Local development: minimal resources, single replicas
+# Passwords for your own machine only. Elsewhere this secret is created outside of the repository
+secretGenerator:
+  - name: finops-secrets
+    literals:
+      - db-owner-user=finops
+      - db-owner-password=finops_secret
+      - app-db-password=finops_app_secret
+      - ai-db-password=finops_ai_secret
+      - redis-password=redis_secret
+      - storage-access-key=finops_minio
+      - storage-secret-key=minio_secret_key
+      - keycloak-audit-client-secret=audit-secret
+      - mail-username=
+      - mail-password=
+
 patches:
   - patch: |-
       apiVersion: apps/v1
@@ -64,6 +80,10 @@ patches:
         replicas: 1
 
 configMapGenerator:
+  - name: postgres-scripts
+    files: [../../../docker/postgres/create-roles.sh]
+  - name: keycloak-realm
+    files: [../../../keycloak/realm-export.json]
   - name: global-config
     literals:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
@@ -80,7 +100,8 @@ configMapGenerator:
       - AUDIT_BASE_URL=http://audit-service:8083
       - NOTIFICATION_WS_URL=http://notification-service:8082
       - API_DOCS_ENABLED=true
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318/v1/traces
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318/v1/traces
+      - AI_ENABLED=false
 
 images:
   - name: finops/api-gateway

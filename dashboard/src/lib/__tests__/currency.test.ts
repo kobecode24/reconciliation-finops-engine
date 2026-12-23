@@ -17,6 +17,7 @@ import {
     divideMoney,
     variancePercent,
     formatCurrency,
+    isAmount,
 } from '../currency'
 import Big from 'big.js'
 
@@ -173,4 +174,13 @@ describe('IEEE 754 Safety — currency.ts', () => {
         const result = formatCurrency('-250.75')
         expect(result).toBe('-$250.75')
     })
+})
+
+describe('isAmount', () => {
+    it.each(['0', '-12.5', '1234567.8901'])('accepts %s', (value) => expect(isAmount(value)).toBe(true))
+    it.each(['', '-', '1,5', '1.23456', '1e3', ' 1', '.5'])('refuses "%s"', (value) => expect(isAmount(value)).toBe(false))
+})
+
+it('formatCurrency shows a dash for something that is no number', () => {
+    expect(formatCurrency('abc', 'EUR')).toBe('—')
 })

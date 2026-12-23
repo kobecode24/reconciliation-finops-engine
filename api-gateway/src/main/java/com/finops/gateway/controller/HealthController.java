@@ -37,6 +37,9 @@ public class HealthController {
     private final S3AsyncClient s3AsyncClient;
     private final KafkaTemplate<?, ?> kafkaTemplate;
 
+    /** Anybody can call this, so it does not tell addresses or versions; the log does. */
+    private static final String UNREACHABLE = "unreachable";
+
     @org.springframework.beans.factory.annotation.Value("${minio.bucket}")
     private String bucket;
 
@@ -74,7 +77,7 @@ public class HealthController {
                 .map(resp -> new ComponentHealth("UP", System.currentTimeMillis() - startMs, null))
                 .onErrorResume(ex -> {
                     log.warn("MinIO health check failed: {}", ex.getMessage());
-                    return Mono.just(new ComponentHealth("DOWN", System.currentTimeMillis() - startMs, ex.getMessage()));
+                    return Mono.just(new ComponentHealth("DOWN", System.currentTimeMillis() - startMs, UNREACHABLE));
                 });
     }
 
@@ -96,7 +99,7 @@ public class HealthController {
                 );
             } catch (Exception ex) {
                 log.warn("Kafka health check failed: {}", ex.getMessage());
-                return new ComponentHealth("DOWN", System.currentTimeMillis() - startMs, ex.getMessage());
+                return new ComponentHealth("DOWN", System.currentTimeMillis() - startMs, UNREACHABLE);
             }
         }).subscribeOn(Schedulers.boundedElastic());
     }

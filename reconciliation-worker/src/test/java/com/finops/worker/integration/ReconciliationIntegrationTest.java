@@ -645,6 +645,40 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     // ── Tenants ───────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("SQL in a file, a search or a reason is only text")
+    void sqlInjection() throws Exception {
+        String attack = "'; DROP TABLE transactions; --";
+        UUID run = runOfSingleFile("source_type,reference,date,amount,currency,counterparty\nBANK,%s,2026-03-01,5.00,EUR,%s\nERP,E1,2026-03-01,7.00,EUR,Omega\n"
+                .formatted(attack, attack));
+        waitForRun(run, "COMPLETED");
+        assertThat(breaks("").toString()).contains(attack);
+        fetch("checker", "/batches?search={text}", attack).andExpect(status().isOk());
+        fetch("checker", "/breaks?reason={text}", attack).andExpect(status().isBadRequest());
+        send("maker", "/accounts", Map.of("name", attack, "currency", "EUR")).andExpect(status().is2xxSuccessful());
+        assertThat(inTenant(() -> jdbc.queryForObject("SELECT count(*) FROM transactions", Integer.class))).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("every role can do its own work only")
+    void roles() throws Exception {
+        UUID account = createAccount("Roles", "EUR");
+        Map<String, Object> newRun = Map.of("accountId", account, "from", "2026-03-01", "to", "2026-03-31");
+        for (String user : List.of("checker", "auditor")) {
+            send(user, "/runs", newRun).andExpect(status().isForbidden());
+            send(user, "/accounts", Map.of("name", "x", "currency", "EUR")).andExpect(status().isForbidden());
+        }
+        for (String user : List.of("maker", "analyst", "auditor")) {
+            send(user, "/review/{id}/approve", Map.of(), UUID.randomUUID()).andExpect(status().isForbidden());
+            send(user, "/runs/{id}/sign-off", Map.of("note", "x"), UUID.randomUUID()).andExpect(status().isForbidden());
+        }
+        for (String user : List.of("maker", "checker", "auditor")) {
+            send(user, "/rules", Map.of()).andExpect(status().isForbidden());
+        }
+        fetch("maker", "/history/{id}", UUID.randomUUID()).andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/runs")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("another tenant sees nothing, neither over the API nor with plain SQL")
     void tenantsAreSeparated() throws Exception {
         UUID account = createAccount("Main", "EUR");

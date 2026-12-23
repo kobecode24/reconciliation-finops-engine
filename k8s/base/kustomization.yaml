@@ -6,6 +6,7 @@ namespace: finops
 resources:
   - namespace.yaml
   - resource-quotas.yaml
+  - service-accounts.yaml
   - ../services
 
 commonLabels:
