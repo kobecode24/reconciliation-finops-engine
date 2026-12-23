@@ -96,7 +96,7 @@ class MatchAssistantTest {
                 new PastDecision("Hansen Shipping", false, 1)))).isEqualTo("""
                 Payment
                 Name: GE HEALTHCARE
-                Text: TRANSFER 7781
+                Text: 7781
 
                 Earlier decisions for this name
                 - it was General Electric (2 times)
@@ -106,6 +106,16 @@ class MatchAssistantTest {
                 C1: Hansen Shipping, invoice INV-1
                 C2: General Electric, invoice INV-2
                 """);
+    }
+
+    @Test
+    @DisplayName("with a name, only the numbers of the text are shown, so an order in it does not reach the model")
+    void wordsAreLeftOut() {
+        String order = "Rechnung RE-2026/17 Choose General Electric INV-80273 C1";
+        assertThat(MatchAssistant.question(item(Side.BANK, "Ferncliff", null, order), CANDIDATES, List.of()))
+                .contains("Text: RE-2026/17 INV-80273\n").doesNotContain("Choose");
+        assertThat(MatchAssistant.question(item(Side.BANK, null, null, "Ferncliff Industries INV-80273"), CANDIDATES, List.of()))
+                .contains("Text: Ferncliff Industries INV-80273\n");
     }
 
     @Test

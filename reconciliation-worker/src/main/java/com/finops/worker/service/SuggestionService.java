@@ -1,5 +1,6 @@
 package com.finops.worker.service;
 
+import com.finops.worker.ai.HiddenOrders;
 import com.finops.worker.ai.MatchAssistant;
 import com.finops.worker.ai.PastDecision;
 import com.finops.worker.ai.PastDecisions;
@@ -115,6 +116,11 @@ public class SuggestionService {
                 past.stream().filter(PastDecision::confirmed).map(PastDecision::ledgerName).toList(), CANDIDATES);
         if (candidates.isEmpty()) {
             count("no_candidates");
+            return Optional.empty();
+        }
+        if (HiddenOrders.suspected(bank, candidates)) {
+            count("suspicious");
+            log.warn("The text of item {} looks like an order to the model, so it is not asked", bank.id());
             return Optional.empty();
         }
         String question = MatchAssistant.question(bank, candidates, past);

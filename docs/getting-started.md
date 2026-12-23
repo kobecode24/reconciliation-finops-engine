@@ -53,7 +53,7 @@ as `checker` in a private window to decide on the proposals and sign off.
 docker compose up -d ollama ollama-init
 ```
 
-This downloads 4.3 GB. An answer takes about 6 seconds on 4 CPU cores; with an NVIDIA card add
+This downloads 4.3 GB. An answer takes about 7 seconds on 4 CPU cores; with an NVIDIA card add
 `-f docker-compose.yml -f docker-compose.gpu.yml`. Without the model everything else works, and the items it would have
 looked at stay open. How good the suggestions are: [AI evaluation](ai-evaluation.md).
 

@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -46,6 +48,8 @@ public class MatchAssistant {
      */
     static final int CONFIDENCE = 94;
     private static final int MAX_CELL = 140;
+    /** "INV-1001", "RE 2026/17" without the "RE", "80273" */
+    private static final Pattern NUMBER = Pattern.compile("(?:[A-Za-z]{1,5}-?)?\\d[\\d/-]{2,20}");
 
     private final ChatModel chat;
     private final JsonMapper json;
@@ -140,8 +144,7 @@ public class MatchAssistant {
      * {@link com.finops.worker.matching.Candidates}, and models take an equal amount as a proof.
      */
     public static String question(Item bank, List<Item> candidates, List<PastDecision> past) {
-        StringBuilder text = new StringBuilder("Payment\nName: %s\nText: %s\n".formatted(cell(bank.name()),
-                cell(Stream.of(bank.reference(), bank.description()).filter(Objects::nonNull).collect(Collectors.joining(" ")))));
+        StringBuilder text = new StringBuilder("Payment\nName: %s\nText: %s\n".formatted(cell(bank.name()), cell(textOf(bank))));
         if (!past.isEmpty()) {
             text.append("\nEarlier decisions for this name\n");
             past.forEach(decision -> text.append("- it %s %s (%d times)\n".formatted(
@@ -153,6 +156,16 @@ public class MatchAssistant {
             text.append("C%d: %s, invoice %s\n".formatted(i + 1, cell(item.name()), cell(item.reference())));
         }
         return text.toString();
+    }
+
+    /**
+     * If there is a name, the text adds nothing but the number of an invoice. Its other words are left out:
+     * an order that the model does not see cannot be followed.
+     */
+    private static String textOf(Item bank) {
+        String text = Stream.of(bank.reference(), bank.description()).filter(Objects::nonNull).collect(Collectors.joining(" "));
+        return bank.name() == null || bank.name().isBlank() ? text
+                : NUMBER.matcher(text).results().map(MatchResult::group).collect(Collectors.joining(" "));
     }
 
     /** The text of a file must not be able to add lines or fill the whole question. */

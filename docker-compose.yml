@@ -256,7 +256,7 @@ services:
       start_period: 30s
 
   # ── Language model for the suggestions ───────────────────────
-  # Runs on the CPU, about 6 seconds per answer. With an NVIDIA card:
+  # Runs on the CPU, about 7 seconds per answer. With an NVIDIA card:
   #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d ollama ollama-init
 
   ollama:

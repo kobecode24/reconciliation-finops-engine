@@ -25,7 +25,7 @@ class AiCaseTest {
 
     @Test
     void thereAreAbout200Cases() {
-        assertThat(AiCase.read("test")).hasSize(200);
+        assertThat(AiCase.read("test")).hasSize(215);
         assertThat(AiCase.read("test")).filteredOn(c -> c.answer() == null).hasSizeGreaterThan(45);
     }
 

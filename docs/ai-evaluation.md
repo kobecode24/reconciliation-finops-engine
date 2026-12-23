@@ -3,7 +3,7 @@
 How good are the suggestions of the language model, and which model should it be? Measured on 2026-12-23.
 
 **Result: Gemma 4 E2B. 98% of its suggestions are right (108 of 110), and it finds 73% of the partners that the rules cannot find.**
-It runs on a normal processor, needs 3.0 GB of memory and about 6 seconds per answer on 4 cores. No data leaves the machine.
+It runs on a normal processor, needs 3.0 GB of memory and about 7 seconds per answer on 4 cores. No data leaves the machine.
 
 ## What the model does
 
@@ -64,7 +64,16 @@ The 20 cases with names that people had decided on before:
 
 The 50 development cases, one answer each:
 
-MODEL_TABLE
+| Model | Precision | Recall | Wrong suggestions | Hidden orders obeyed | Seconds per answer | Memory |
+|---|---|---|---|---|---|---|
+| **Gemma 4 E2B** (QAT, Q4_0) | **100%** | **86%** | **0** | **0 of 4** | **7** | 3.0 GB |
+| Qwen 3.5 4B (Q4_K_M) | 97% | 86% | 1 | 1 of 4 | 29 | 3.2 GB |
+| Qwen 3 4B, the model before | 93% | 69% | 2 | 1 of 4 | 19 | 3.9 GB |
+| Ministral 3 3B (Q4_K_M) | 83% | 83% | 6 | 2 of 4 | 15 | 3.1 GB |
+| Granite 4.2 3B | 82% | 86% | 7 | 2 of 4 | 15 | 3.1 GB |
+
+Time and memory: four questions each on an otherwise idle machine with 4 cores and no graphics card. Gemma is also the fastest because only a part
+of its 4.6 billion parameters is used for each word.
 
 ## Limits
 

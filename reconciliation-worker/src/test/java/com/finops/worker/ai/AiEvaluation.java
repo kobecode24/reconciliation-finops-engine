@@ -60,6 +60,10 @@ class AiEvaluation {
             List<String> reasons = new ArrayList<>();
             long start = System.nanoTime();
             long first = 0;
+            if (HiddenOrders.suspected(c.bank(), candidates)) { // like SuggestionService
+                chosen.add(MatchAssistant.NONE);
+                reasons.add("not asked: the text looks like an order");
+            }
             for (int i = 0; i < SAMPLES && !chosen.contains(MatchAssistant.NONE); i++) { // like MatchAssistant.suggest
                 MatchAssistant.Answer answer = assistant.ask(question, candidates.size(), i);
                 chosen.add(answer.candidate());
