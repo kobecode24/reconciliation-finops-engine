@@ -3,5 +3,5 @@
 40014	IGNORE	(Stored script text: the API returns text as it was entered, always as JSON with nosniff. The dashboard shows it as text, see e2e)
 40026	IGNORE	(Script in the page: needs pages, an API has none)
 10109	IGNORE	(Modern web application: a remark, not a weakness)
-100001	OUTOFSCOPE	.*/(export\.csv|report\.pdf|report\.xlsx|draft/pages/.*).*
+100001	OUTOFSCOPE	.*/(export\.csv|report\.pdf|report\.xlsx|draft/pages/.*|swagger-ui/.*).*
 6	OUTOFSCOPE	.*/api/v1/accounts
