@@ -12,7 +12,8 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "contract": "openapi-typescript ../contracts/openapi/worker.json -o src/api/generated/worker.ts && openapi-typescript ../contracts/openapi/gateway.json -o src/api/generated/gateway.ts && openapi-typescript ../contracts/openapi/audit.json -o src/api/generated/audit.ts"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.3.0",
@@ -53,6 +54,7 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "jsdom": "^28.1.0",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^7.3.1",

@@ -56,9 +56,11 @@ function RuleForm({ current }: { current: RuleVersion }) {
         Object.fromEntries(FIELDS.map(({ key }) => [key, String(Number(current.rules[key]))])) as Record<keyof RuleSet, string>)
     const [saving, setSaving] = useState(false)
     const queryClient = useQueryClient()
-    const rules = Object.fromEntries(FIELDS.map(({ key }) => [key, Number(values[key])])) as unknown as RuleSet
-    const valid = FIELDS.every(({ key, min, max }) => values[key] !== '' && rules[key] >= min && rules[key] <= max)
-    const changed = FIELDS.some(({ key }) => rules[key] !== Number(current.rules[key]))
+    // Tolerances stay text, like all amounts
+    const rules = Object.fromEntries(FIELDS.map(({ key }) =>
+        [key, typeof current.rules[key] === 'string' ? values[key] : Number(values[key])])) as unknown as RuleSet
+    const valid = FIELDS.every(({ key, min, max }) => values[key] !== '' && Number(values[key]) >= min && Number(values[key]) <= max)
+    const changed = FIELDS.some(({ key }) => Number(values[key]) !== Number(current.rules[key]))
     return (
         <Card title={`In use: version ${current.version}`}>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -88,14 +88,17 @@ abstract class IntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        // OutageIntegrationTest puts a proxy in between
+        registry.add("spring.datasource.url", () -> "jdbc:postgresql://${test.database:%s:%d}/%s".formatted(
+                POSTGRES.getHost(), POSTGRES.getMappedPort(5432), POSTGRES.getDatabaseName()));
+        registry.add("spring.liquibase.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", () -> "finops_app");
         registry.add("spring.datasource.password", () -> "app");
         registry.add("spring.liquibase.user", POSTGRES::getUsername);
         registry.add("spring.liquibase.password", POSTGRES::getPassword);
         registry.add("spring.ai-datasource.hikari.jdbc-url", POSTGRES::getJdbcUrl);
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-        registry.add("minio.endpoint", MINIO::getS3URL);
+        registry.add("minio.endpoint", () -> "${test.storage:" + MINIO.getS3URL() + "}");
         registry.add("minio.access-key", MINIO::getUserName);
         registry.add("minio.secret-key", MINIO::getPassword);
     }

@@ -104,6 +104,7 @@ minio:
 
 # ── API documentation: http://localhost:8080/swagger-ui.html ──
 springdoc:
+  writer-with-order-by-keys: true   # a stable order, because the file is compared
   api-docs:
     enabled: ${API_DOCS_ENABLED:true}
   swagger-ui:

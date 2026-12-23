@@ -196,14 +196,14 @@ export interface Comment {
 }
 
 export interface RuleSet {
-    amountTolerancePercent: number
-    amountToleranceAbsolute: number
+    amountTolerancePercent: string
+    amountToleranceAbsolute: string
     dateWindowDays: number
     referenceWindowDays: number
     nameSimilarity: number
     maxGroupSize: number
     groupWindowDays: number
-    fxTolerancePercent: number
+    fxTolerancePercent: string
 }
 
 export interface RuleVersion {

@@ -1,5 +1,9 @@
 package com.finops.gateway;
 
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import com.finops.gateway.dto.ClaimCheckEvent;
 import com.finops.gateway.dto.UploadTicket;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -91,6 +95,16 @@ class GatewayIntegrationTest {
 
     @Autowired
     private WebTestClient client;
+
+    @Test
+    @DisplayName("writes the description of the API, see contracts/README.md")
+    void describeApi() throws Exception {
+        String api = new String(client.get().uri("/v3/api-docs").exchange().expectStatus().isOk().expectBody()
+                .returnResult().getResponseBodyContent(), StandardCharsets.UTF_8);
+        JsonMapper pretty = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+        Path file = Files.createDirectories(Path.of("../contracts/openapi")).resolve("gateway.json");
+        Files.writeString(file, pretty.writeValueAsString(pretty.readTree(api)) + "\n");
+    }
 
     private WebTestClient as(String user, String role) {
         return as(user, role, List.of("acme"));

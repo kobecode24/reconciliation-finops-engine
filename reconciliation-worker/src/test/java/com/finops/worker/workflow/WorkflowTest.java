@@ -90,7 +90,7 @@ class WorkflowTest {
     void internalErrorIsRetriedAndItsDetailsAreNotShown() {
         doThrow(new IllegalStateException("password=...")).when(imports).importFile(any());
         assertThatThrownBy(() -> workflow(ImportWorkflow.class).importBatch(ITEM)).isInstanceOf(WorkflowFailedException.class);
-        verify(imports, times(5)).importFile(any());
+        verify(imports, times(Retries.ATTEMPTS)).importFile(any());
         verify(imports).markFailed(eq(ITEM), contains("Internal error"));
     }
 

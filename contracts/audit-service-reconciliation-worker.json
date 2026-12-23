@@ -1,0 +1,117 @@
+{
+  "consumer": {
+    "name": "audit-service"
+  },
+  "messages": [
+    {
+      "contents": {
+        "action": "STATUS_CHANGE",
+        "actor": "system",
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "entityType": "ReconciliationRun",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "RUN_COMPLETED",
+        "newState": {
+          "status": "COMPLETED"
+        },
+        "occurredAt": "2026-03-31T08:00:00Z",
+        "tenantId": "acme"
+      },
+      "description": "the event of a finished run",
+      "matchingRules": {
+        "body": {
+          "$.action": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "CREATE|UPDATE|DELETE|MATCH|REJECT|MANUAL_OVERRIDE|STATUS_CHANGE|FILE_UPLOAD|FILE_DOWNLOAD|LOGIN|LOGIN_FAILED|LOGOUT"
+              }
+            ]
+          },
+          "$.actor": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.entityType": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventType": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.newState.status": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.occurredAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:.+Z"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "reconciliation-worker"
+  }
+}

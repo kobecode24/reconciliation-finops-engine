@@ -1,4 +1,4 @@
-.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval
+.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation
 
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
@@ -43,3 +43,7 @@ dashboards:
 ai-eval:
 	mvn -B -q test -pl common,reconciliation-worker -Dtest=AiEvaluation -Dsurefire.failIfNoSpecifiedTests=false -Dai.model=$(MODEL)
 	python3 scripts/ai_report.py -v reconciliation-worker/target/ai/*.jsonl
+
+# Changes the matching code in hundreds of ways: does a test fail each time? Report in target/pit-reports
+mutation:
+	mvn -B -q test-compile -Pmutation -pl common,reconciliation-worker

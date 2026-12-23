@@ -1,5 +1,8 @@
 package com.finops.audit;
 
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import tools.jackson.databind.SerializationFeature;
+import java.nio.file.Files;
 import com.finops.audit.archive.AuditDigestService;
 import com.finops.audit.archive.AuditRetentionService;
 import com.finops.audit.keycloak.LoginEventImporter;
@@ -110,6 +113,15 @@ class AuditServiceIntegrationTest {
     private final String tenant = "t-" + UUID.randomUUID();
 
     // ── Storing events ────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("writes the description of the API, see contracts/README.md")
+    void describeApi() throws Exception {
+        String api = mvc.perform(MockMvcRequestBuilders.get("/v3/api-docs")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        JsonMapper pretty = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+        Path file = Files.createDirectories(Path.of("../contracts/openapi")).resolve("audit.json");
+        Files.writeString(file, pretty.writeValueAsString(pretty.readTree(api)) + "\n");
+    }
 
     @Test
     void eventIsStoredWithAllFields() throws Exception {

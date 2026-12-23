@@ -1,0 +1,132 @@
+{
+  "consumer": {
+    "name": "reconciliation-worker"
+  },
+  "messages": [
+    {
+      "contents": {
+        "accountId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "batchId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "closingBalance": 90.25,
+        "fileName": "bank.csv",
+        "fileSizeBytes": 1024,
+        "fileType": "CSV",
+        "objectKey": "tenants/acme/1/bank.csv",
+        "openingBalance": 100.5,
+        "side": "BANK",
+        "tenantId": "acme",
+        "uploadedBy": "u1"
+      },
+      "description": "an uploaded file",
+      "matchingRules": {
+        "body": {
+          "$.accountId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.batchId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.closingBalance": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "decimal"
+              }
+            ]
+          },
+          "$.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.fileSizeBytes": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.fileType": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.objectKey": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.openingBalance": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "decimal"
+              }
+            ]
+          },
+          "$.side": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "BANK|ERP"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.uploadedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "api-gateway"
+  }
+}

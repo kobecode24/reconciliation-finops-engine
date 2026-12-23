@@ -1,7 +1,6 @@
 package com.finops.worker.workflow;
 
 import io.temporal.activity.ActivityOptions;
-import io.temporal.common.RetryOptions;
 import io.temporal.failure.ActivityFailure;
 import io.temporal.workflow.Workflow;
 
@@ -12,19 +11,17 @@ public class ImportWorkflowImpl implements ImportWorkflow {
     /** A signal can get lost, so the database is asked from time to time. */
     private static final Duration CHECK_INTERVAL = Duration.ofHours(6);
 
-    private static final RetryOptions RETRIES = RetryOptions.newBuilder().setMaximumAttempts(5).build();
-
     private final ImportActivities activities = Workflow.newActivityStub(ImportActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofMinutes(1))
-                    .setRetryOptions(RETRIES)
+                    .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
     private final ImportActivities longActivities = Workflow.newActivityStub(ImportActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
                     .setHeartbeatTimeout(Heartbeat.TIMEOUT)
-                    .setRetryOptions(RETRIES)
+                    .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
     private boolean reviewed;

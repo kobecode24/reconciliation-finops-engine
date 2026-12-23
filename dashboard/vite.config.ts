@@ -43,7 +43,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/test/**', 'src/types/**', 'src/main.tsx'],
+      exclude: ['src/test/**', 'src/types/**', 'src/main.tsx', 'src/api/generated/**', 'src/api/contract.ts'],
       thresholds: {
         // ── Global defaults ──
         branches: 80,

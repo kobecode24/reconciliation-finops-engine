@@ -1,0 +1,337 @@
+{
+  "consumer": {
+    "name": "notification-service"
+  },
+  "messages": [
+    {
+      "contents": {
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "BATCH_FAILED",
+        "newState": {
+          "error": "Line 3",
+          "fileName": "bank.sta"
+        },
+        "tenantId": "acme"
+      },
+      "description": "BATCH_FAILED",
+      "matchingRules": {
+        "body": {
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.newState.error": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.newState.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    },
+    {
+      "contents": {
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "BATCH_IMPORTED",
+        "newState": {
+          "fileName": "bank.sta",
+          "totalRecords": 21
+        },
+        "tenantId": "acme"
+      },
+      "description": "BATCH_IMPORTED",
+      "matchingRules": {
+        "body": {
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.newState.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.newState.totalRecords": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    },
+    {
+      "contents": {
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "BATCH_NEEDS_REVIEW",
+        "newState": {
+          "fileName": "scan.pdf"
+        },
+        "tenantId": "acme"
+      },
+      "description": "BATCH_NEEDS_REVIEW",
+      "matchingRules": {
+        "body": {
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.newState.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    },
+    {
+      "contents": {
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "RUN_AWAITING_REVIEW",
+        "newState": {
+          "name": "Main March",
+          "proposals": 3
+        },
+        "tenantId": "acme"
+      },
+      "description": "RUN_AWAITING_REVIEW",
+      "matchingRules": {
+        "body": {
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.newState.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.newState.proposals": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    },
+    {
+      "contents": {
+        "entityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "eventType": "RUN_COMPLETED",
+        "newState": {
+          "discrepancies": 1,
+          "matched": 90,
+          "name": "Main March",
+          "open": 9
+        },
+        "tenantId": "acme"
+      },
+      "description": "RUN_COMPLETED",
+      "matchingRules": {
+        "body": {
+          "$.entityId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.eventId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.newState.discrepancies": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.newState.matched": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.newState.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.newState.open": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "reconciliation-worker"
+  }
+}

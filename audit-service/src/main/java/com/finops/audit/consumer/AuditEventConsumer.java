@@ -49,7 +49,7 @@ public class AuditEventConsumer {
             Map<String, Object> previousState, Map<String, Object> newState, Map<String, Object> metadata,
             String ipAddress, String traceId) {
 
-        void requireComplete() {
+        public void requireComplete() {
             if (eventId == null || tenantId == null || eventType == null || entityType == null
                     || entityId == null || action == null || actor == null || occurredAt == null) {
                 throw new IllegalArgumentException("Incomplete audit event: " + this);

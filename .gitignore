@@ -194,3 +194,6 @@ __pycache__/
 
 # Secret address of the Slack webhook
 monitoring/alertmanager/slack-url
+
+# Tokens of the load test
+k6/tokens.json

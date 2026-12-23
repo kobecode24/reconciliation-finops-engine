@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,10 +20,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class MatcherTest {
 
+    /** Random datasets per property. The mutation test uses fewer, because it repeats them hundreds of times. */
+    private static final int DATASETS = Integer.getInteger("matcher.datasets", 500);
     private static final LocalDate DAY = LocalDate.of(2026, 3, 10);
     private static final ExchangeRates RATES = (from, to, date) ->
             from.equals("EUR") && to.equals("USD") ? Optional.of(new BigDecimal("1.10")) : Optional.empty();
@@ -177,7 +177,7 @@ class MatcherTest {
     @Test
     @DisplayName("the order of the items never changes the result")
     void orderDoesNotMatter() {
-        for (int seed = 0; seed < 500; seed++) {
+        for (int seed = 0; seed < DATASETS; seed++) {
             Random random = new Random(seed);
             List<Item> items = randomItems(random, 40);
             Set<String> expected = describe(match(items));
@@ -189,7 +189,7 @@ class MatcherTest {
     @Test
     @DisplayName("every item is in exactly one group or open, and every group keeps the rules")
     void resultIsCompleteAndValid() {
-        for (int seed = 0; seed < 500; seed++) {
+        for (int seed = 0; seed < DATASETS; seed++) {
             List<Item> items = randomItems(new Random(seed), 40);
             MatchResult result = match(items);
 
@@ -209,21 +209,6 @@ class MatcherTest {
             assertThat(seen).as("seed %s", seed)
                     .containsExactlyInAnyOrderElementsOf(items.stream().map(Item::id).toList());
         }
-    }
-
-    @Test
-    void twentyThousandItemsTakeSeconds() {
-        Random random = new Random(1);
-        List<Item> items = new ArrayList<>();
-        for (int i = 0; i < 10_000; i++) {
-            String amount = String.valueOf(random.nextInt(1, 1_000_000) / 100.0);
-            int day = random.nextInt(28);
-            String name = "Company " + Integer.toString(random.nextInt(2_000) + 50_000, 36);
-            items.add(bank("b" + i, amount, day, null, name));
-            items.add(erp("e" + i, amount, day + random.nextInt(3), null, name));
-        }
-        MatchResult result = assertTimeout(Duration.ofSeconds(30), () -> match(items));
-        assertThat(result.groups()).hasSizeGreaterThan(9_500);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────

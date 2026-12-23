@@ -35,8 +35,8 @@ const version = {
     systemFrom: '2026-04-02T08:00:00Z', systemTo: null,
 }
 const rules = {
-    amountTolerancePercent: 0.5, amountToleranceAbsolute: 5, dateWindowDays: 3, referenceWindowDays: 90, nameSimilarity: 0.88,
-    maxGroupSize: 5, groupWindowDays: 45, fxTolerancePercent: 1,
+    amountTolerancePercent: '0.5', amountToleranceAbsolute: '5', dateWindowDays: 3, referenceWindowDays: 90, nameSimilarity: 0.88,
+    maxGroupSize: 5, groupWindowDays: 45, fxTolerancePercent: '1',
 }
 const summary = { matched: 10, discrepancies: 0, open: 4, largestResidual: '1.0000' }
 const audit = {

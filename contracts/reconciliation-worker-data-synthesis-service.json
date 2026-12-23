@@ -1,0 +1,117 @@
+{
+  "consumer": {
+    "name": "reconciliation-worker"
+  },
+  "messages": [
+    {
+      "contents": {
+        "accountName": "Demo CSV 42",
+        "currency": "EUR",
+        "files": [
+          {
+            "batchId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "fileName": "bank.csv",
+            "objectKey": "synthetic/acme/1/bank.csv",
+            "side": "BANK",
+            "sizeBytes": 1024
+          }
+        ],
+        "tenantId": "acme"
+      },
+      "description": "generated files",
+      "matchingRules": {
+        "body": {
+          "$.accountName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[A-Z]{3}"
+              }
+            ]
+          },
+          "$.files": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.files[*].batchId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
+          "$.files[*].fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.files[*].objectKey": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.files[*].side": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "BANK|ERP"
+              }
+            ]
+          },
+          "$.files[*].sizeBytes": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.tenantId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "data-synthesis-service"
+  }
+}

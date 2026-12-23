@@ -9,6 +9,7 @@ import com.finops.worker.pdf.StatementDraft;
 import com.finops.worker.service.NotFoundException;
 import com.finops.worker.service.StatementDraftService;
 import com.finops.worker.service.StatementDraftService.Reviewed;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -110,6 +111,7 @@ class BatchController {
 
     record ReviewedStatement(@NotNull BigDecimal openingBalance, @NotNull BigDecimal closingBalance,
                              @NotEmpty @Size(max = 20_000) List<@Valid Row> rows) {
+        @Schema(name = "ReviewedRow")
         record Row(@NotNull LocalDate date, @NotNull @Size(max = 2000) String text, @NotNull BigDecimal amount) {
         }
     }

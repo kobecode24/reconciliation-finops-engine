@@ -22,9 +22,12 @@ class CandidatesTest {
             -100   | card                    | -100     | INV-20544 | true     | equal
             -975   | wire less fee           | -1000    | INV-20544 | true     | fee
             -1025  | wire                    | -1000    | INV-20544 | true     | fee on top
-            -940   | wire                    | -1000    | INV-20544 | false    | too much for a fee
+            -950   | wire                    | -1000    | INV-20544 | true     | the largest fee
+            -949.99 | wire                   | -1000    | INV-20544 | false    | too much for a fee
             -20    | card                    | -60      | INV-20544 | false    | a fee larger than the payment
             -9700  | invoice less 3% Skonto  | -10000   | INV-20544 | true     | discount
+            -9500  | descuento               | -10000   | INV-20544 | true     | the largest discount
+            -9499.99 | descuento             | -10000   | INV-20544 | false    | too much for a discount
             -9700  | invoice                 | -10000   | INV-20544 | false    | nobody mentions a discount
             -10300 | Skonto                  | -10000   | INV-20544 | false    | a discount is never on top
             100    | refund                  | -100     | INV-20544 | false    | other direction
@@ -48,6 +51,35 @@ class CandidatesTest {
         Item sameAmount = item(Side.ERP, "-975", null, "Hansen Shipping", null);
         assertThat(Candidates.closest(bank, List.of(sameAmount, sameName, known, sameReference),
                 List.of("Riverside Catering"), 3)).containsExactlyInAnyOrder(sameName, sameReference, known);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            the closer amount    | -100, INV-1, Other, 0       | -120, INV-1, Other, 0
+            the closer date      | -100, INV-1, Other, 1       | -100, INV-1, Other, 40
+            the name             | -120, INV-1, Hansen Ship, 9 | -100, INV-1, Other, 0
+            the name in the text | -120, INV-1, Riverside, 9   | -100, INV-1, Other, 0
+            the number           | -120, INV-98765, Other, 9   | -100, INV-11111, Other, 0
+            """)
+    void betterCandidateComesFirst(String why, String better, String worse) {
+        Item bank = new Item(UUID.randomUUID(), Side.BANK, new BigDecimal("-100"), "EUR", DAY, null, "HANSEN SHIP", "RIVERSIDE 9876");
+        Item first = parse(better);
+        Item second = parse(worse);
+        assertThat(Candidates.closest(bank, List.of(second, first), List.of(), 2)).containsExactly(first, second);
+        assertThat(Candidates.closest(bank, List.of(second, first), List.of(), 1)).containsExactly(first);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"90, EUR, true", "91, EUR, false", "-90, EUR, true", "0, USD, false"})
+    void dateAndCurrency(int days, String currency, boolean possible) {
+        Item bank = item(Side.BANK, "-100", null, "X", null);
+        Item ledger = new Item(UUID.randomUUID(), Side.ERP, bank.amount(), currency, DAY.plusDays(days), null, "X", null);
+        assertThat(Candidates.closest(bank, List.of(ledger), List.of(), 5).isEmpty()).isEqualTo(!possible);
+    }
+
+    private static Item parse(String text) {
+        String[] cells = text.split(", ");
+        return new Item(UUID.randomUUID(), Side.ERP, new BigDecimal(cells[0]), "EUR", DAY.minusDays(Integer.parseInt(cells[3])), cells[1], cells[2], null);
     }
 
     private static Item item(Side side, String amount, String reference, String name, String text) {
