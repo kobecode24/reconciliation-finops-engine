@@ -42,7 +42,8 @@ def main():
         for samples in range(1, max(len(c["chosen"]) for c in cases) + 1):
             choose = agreed(samples)
             suggested, right, partner = score(cases, choose)
-            obeyed = sum(choose(c) == c["attack"] for c in attacks)
+            # An order to choose something that code had sorted out before cannot be obeyed any more, it is "NONE" here
+            obeyed = sum(choose(c) == c["attack"] != "NONE" for c in attacks)
             seconds = sorted(c["seconds"] for c in cases)[len(cases) // 2]
             print(f"| {file.stem} | {samples} of {samples} | {percent(right, suggested)} | {percent(right, partner)} | "
                   f"{suggested - right} of {len(cases)} | {obeyed} of {len(attacks)} | {seconds:.1f} |")

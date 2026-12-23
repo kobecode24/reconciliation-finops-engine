@@ -40,6 +40,11 @@ import java.util.stream.Stream;
 public class MatchAssistant {
 
     static final String NONE = "NONE";
+    /**
+     * Not what the model says about itself, but what was measured: 108 of 110 suggestions were right, so
+     * with 95% certainty at least 94 of 100 are. See docs/ai-evaluation.md; measure again for another model.
+     */
+    static final int CONFIDENCE = 94;
     private static final int MAX_CELL = 140;
 
     private final ChatModel chat;
@@ -78,7 +83,7 @@ public class MatchAssistant {
             }
             answers.add(answer);
         }
-        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), 95, answers.getFirst().analysis()));
+        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), CONFIDENCE, answers.getFirst().analysis()));
     }
 
     /** The answer of the model; the fields are generated in alphabetical order, so it thinks before it chooses. */

@@ -13,6 +13,10 @@
 [![Terraform](https://img.shields.io/badge/Terraform-1.10-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
 [![Keycloak](https://img.shields.io/badge/Keycloak-26-4D4D4D?logo=keycloak)](https://www.keycloak.org/)
 
+[![Java coverage](https://img.shields.io/badge/Java_coverage-94%25-2EA44F)](#-measured)
+[![Dashboard coverage](https://img.shields.io/badge/Dashboard_coverage-94%25-2EA44F)](#-measured)
+[![Mutation score](https://img.shields.io/badge/Mutation_score_of_the_matching-89%25-2EA44F)](#-measured)
+
 ---
 
 > **This document serves as the single source of truth** for the 7-phase implementation plan.
@@ -44,7 +48,7 @@ Everything on one machine with 4 cores and 16 GB, load generator included. The g
 | 500 users at the same time | P99 under 500 ms, under 1% errors | P99 1.4 s, **no errors** | [Load test](docs/load-test.md) |
 | Reconcile 1,000,000 transactions | 10,000 per second | 4,969 per second, 3 min 21 s, with 768 MB of heap | [Load test](docs/load-test.md) |
 | Worker, Kafka broker, database, network or storage fails during imports | nothing lost, nothing doubled | 5 of 5 passed | [Chaos report](docs/chaos-report.md) |
-| Suggestions of the language model | - | AI_RESULT | [AI evaluation](docs/ai-evaluation.md) |
+| Suggestions of the language model, 200 cases | - | 98% right, finds 73%, no hidden order obeyed | [AI evaluation](docs/ai-evaluation.md) |
 | Security scan of the running system | - | 172 checks passed, no internal error in 18,700 requests | [Security tests](docs/security-tests.md) |
 | Tests | 80% of the lines | 94% Java, 94% dashboard | `make test` |
 | Changes to the matching code that a test notices | - | 89% of 292 | `make mutation` |
