@@ -6,10 +6,7 @@ namespace: finops
 resources:
   - namespace.yaml
   - resource-quotas.yaml
-  - ../services/api-gateway.yaml
-  - ../services/reconciliation-worker.yaml
-  - ../services/audit-service.yaml
-  - ../services/notification-service.yaml
+  - ../services
 
 commonLabels:
   app.kubernetes.io/part-of: finops-engine

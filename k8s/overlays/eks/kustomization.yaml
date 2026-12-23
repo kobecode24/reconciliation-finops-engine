@@ -39,10 +39,11 @@ images:
 patches:
   - patch: |-
       - op: add
-        path: /spec/template/spec/containers/0/envFrom
+        # "/-" appends: replacing the list would drop global-config
+        path: /spec/template/spec/containers/0/envFrom/-
         value:
-          - configMapRef:
-              name: hikaricp-config
+          configMapRef:
+            name: hikaricp-config
     target:
       kind: Deployment
       namespace: finops

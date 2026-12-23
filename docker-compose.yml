@@ -16,6 +16,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-finops}
       POSTGRES_USER: ${POSTGRES_USER:-finops}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finops_secret}
+      # Read-only role for the AI tools, created by 00-init-roles.sh. The script only runs on
+      # an empty volume: with an existing one, set the password with ALTER ROLE.
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:-finops_ai_secret}
     # ── T7-1: PostgreSQL Memory Tuning ────────────────────────────
     # Formulas (for 2GB container RAM):
     #   shared_buffers     = 25% of RAM = 512MB
@@ -89,7 +92,9 @@ services:
       retries: 5
 
   minio:
-    image: minio/minio:latest
+    # MinIO publishes source only; the first start builds it (a few minutes)
+    build: ./docker/minio
+    image: finops/minio:local
     container_name: finops-minio
     ports:
       - "9000:9000"
@@ -116,7 +121,7 @@ services:
   # ── MinIO Init — Auto-create buckets ────────────────────────
 
   minio-init:
-    image: minio/mc:latest
+    image: finops/minio:local  # includes the mc client
     container_name: finops-minio-init
     depends_on:
       minio:

@@ -13,6 +13,7 @@ patches:
       kind: Deployment
       metadata:
         name: api-gateway
+        namespace: finops
       spec:
         replicas: 1
         template:
@@ -31,6 +32,7 @@ patches:
       kind: Deployment
       metadata:
         name: reconciliation-worker
+        namespace: finops
       spec:
         replicas: 1
         template:
@@ -49,6 +51,7 @@ patches:
       kind: Deployment
       metadata:
         name: audit-service
+        namespace: finops
       spec:
         replicas: 1
   - patch: |-
@@ -56,6 +59,7 @@ patches:
       kind: Deployment
       metadata:
         name: notification-service
+        namespace: finops
       spec:
         replicas: 1
 

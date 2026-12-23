@@ -23,6 +23,7 @@ import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.utility.DockerImageName;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -32,6 +33,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +64,11 @@ class ClaimCheckIntegrationTest {
 
     @Container
     static MinIOContainer minio = new MinIOContainer(
-            DockerImageName.parse("minio/minio:latest"))
+            // Built from source (cached after the first run): MinIO publishes no images any more
+            DockerImageName.parse(new ImageFromDockerfile("finops/minio:test", false)
+                            .withFileFromPath(".", Path.of("../docker/minio"))
+                            .get())
+                    .asCompatibleSubstituteFor("minio/minio"))
             .withUserName(MINIO_USER)
             .withPassword(MINIO_PASS);
 
