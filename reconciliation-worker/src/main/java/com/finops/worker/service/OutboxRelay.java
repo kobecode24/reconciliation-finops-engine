@@ -31,12 +31,14 @@ public class OutboxRelay {
     private final JdbcClient jdbc;
     private final KafkaTemplate<String, String> kafka;
     private final TransactionTemplate transaction;
+    private final TraceContext trace;
 
     public OutboxRelay(JdbcClient jdbc, KafkaTemplate<String, String> kafka, TransactionTemplate transaction,
-                       MeterRegistry metrics) {
+                       TraceContext trace, MeterRegistry metrics) {
         this.jdbc = jdbc;
         this.kafka = kafka;
         this.transaction = transaction;
+        this.trace = trace;
         Gauge.builder("finops.outbox.pending", this::countPending)
                 .description("Events that are not sent yet")
                 .register(metrics);
@@ -52,14 +54,15 @@ public class OutboxRelay {
     /** @return true if there may be more events */
     private boolean sendBatch() {
         List<Event> events = jdbc.sql("""
-                        SELECT id, topic, message_key, payload::text AS payload, retry_count FROM outbox_events
+                        SELECT id, topic, message_key, payload::text AS payload, retry_count, trace_parent FROM outbox_events
                         WHERE next_attempt_at <= now() ORDER BY created_at LIMIT :limit
                         FOR UPDATE SKIP LOCKED""")
                 .param("limit", BATCH_SIZE)
                 .query(Event.class).list();
         List<CompletableFuture<?>> sent = events.stream()
                 .<CompletableFuture<?>>map(event ->
-                        kafka.send(event.topic(), event.messageKey().toString(), event.payload())
+                        trace.resume(event.traceParent(), "outbox send", () ->
+                                kafka.send(event.topic(), event.messageKey().toString(), event.payload()))
                                 .orTimeout(30, TimeUnit.SECONDS))
                 .toList();
         boolean failed = false;
@@ -94,6 +97,6 @@ public class OutboxRelay {
         return jdbc.sql("SELECT count(*) FROM outbox_events").query(Long.class).single();
     }
 
-    record Event(UUID id, String topic, UUID messageKey, String payload, int retryCount) {
+    record Event(UUID id, String topic, UUID messageKey, String payload, int retryCount, String traceParent) {
     }
 }

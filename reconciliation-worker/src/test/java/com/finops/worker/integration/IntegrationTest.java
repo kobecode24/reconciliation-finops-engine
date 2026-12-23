@@ -3,9 +3,13 @@ package com.finops.worker.integration;
 import com.finops.common.tenant.TenantContext;
 import com.finops.worker.ai.MatchAssistant;
 import com.finops.worker.storage.ObjectStorage;
+import io.opentelemetry.api.OpenTelemetry;
 import io.temporal.client.WorkflowClient;
+import io.temporal.client.WorkflowClientOptions;
+import io.temporal.opentelemetry.OpenTelemetryWorker;
 import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
+import io.temporal.worker.WorkerFactoryOptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -99,9 +103,11 @@ abstract class IntegrationTest {
     @TestConfiguration
     static class Temporal {
         @Bean(destroyMethod = "close")
-        TestWorkflowEnvironment temporalServer() {
-            return TestWorkflowEnvironment.newInstance(
-                    TestEnvironmentOptions.newBuilder().setUseTimeskipping(false).build());
+        TestWorkflowEnvironment temporalServer(OpenTelemetry openTelemetry) {
+            WorkflowClientOptions.Builder client = WorkflowClientOptions.newBuilder();
+            OpenTelemetryWorker.configureTracing(client, WorkerFactoryOptions.newBuilder(), openTelemetry);
+            return TestWorkflowEnvironment.newInstance(TestEnvironmentOptions.newBuilder()
+                    .setUseTimeskipping(false).setWorkflowClientOptions(client.build()).build());
         }
 
         @Bean

@@ -60,11 +60,12 @@ public class StatementImportService {
     private final EventPublisher events;
     private final Map<String, StatementParser> parsers;
     private final StatementDraftService drafts;
+    private final BusinessMetrics metrics;
 
     public StatementImportService(BatchRepository batches, AccountRepository accounts, ObjectStorage storage,
                                   JdbcTemplate jdbc, JdbcClient jdbcClient, JsonMapper jsonMapper,
                                   EventPublisher events, List<StatementParser> parsers,
-                                  StatementDraftService drafts) {
+                                  StatementDraftService drafts, BusinessMetrics metrics) {
         this.batches = batches;
         this.accounts = accounts;
         this.storage = storage;
@@ -73,6 +74,7 @@ public class StatementImportService {
         this.jsonMapper = jsonMapper;
         this.events = events;
         this.drafts = drafts;
+        this.metrics = metrics;
         this.parsers = parsers.stream().collect(Collectors.toMap(StatementParser::format, Function.identity()));
     }
 
@@ -142,6 +144,7 @@ public class StatementImportService {
         if (batch.isSynthetic()) {
             events.synthesisFeedback(batchId, state);
         }
+        metrics.imported(batch.getSide(), writer.count);
         log.info("Imported batch {}: {} rows, {}", batchId, writer.count, batch.getFileType());
         return batch.getStatus();
     }
@@ -182,6 +185,7 @@ public class StatementImportService {
     @Transactional
     public void markFailed(UUID batchId, String message) {
         ReconciliationBatch batch = batch(batchId);
+        metrics.failed();
         batch.setStatus(BatchStatus.FAILED);
         batch.setErrorMessage(message);
         batch.setCompletedAt(Instant.now());

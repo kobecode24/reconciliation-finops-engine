@@ -6,6 +6,8 @@ server:
   port: 8080
 
 spring:
+  reactor:
+    context-propagation: auto    # otherwise the trace gets lost when the thread changes
   application:
     name: api-gateway
 
@@ -123,6 +125,10 @@ app:
 
 # ── Actuator ──────────────────────────────────────────────────
 management:
+  observations:
+    enable:                      # they would fill the traces with noise
+      spring.security: false
+      tasks.scheduled.execution: false
   otlp:
     metrics:
       export:

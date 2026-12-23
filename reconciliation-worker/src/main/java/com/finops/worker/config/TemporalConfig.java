@@ -4,12 +4,18 @@ import com.finops.worker.workflow.ImportActivitiesImpl;
 import com.finops.worker.workflow.ImportWorkflowImpl;
 import com.finops.worker.workflow.RunActivitiesImpl;
 import com.finops.worker.workflow.RunWorkflowImpl;
+import com.uber.m3.tally.RootScopeBuilder;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.OpenTelemetry;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
+import io.temporal.common.reporter.MicrometerClientStatsReporter;
+import io.temporal.opentelemetry.OpenTelemetryWorker;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactory;
+import io.temporal.worker.WorkerFactoryOptions;
 import io.temporal.worker.WorkerOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -21,26 +27,33 @@ import org.springframework.context.annotation.Configuration;
 public class TemporalConfig {
 
     @Bean(destroyMethod = "shutdown")
-    public WorkflowServiceStubs workflowServiceStubs(@Value("${temporal.target}") String target) {
-        return WorkflowServiceStubs.newServiceStubs(
-                WorkflowServiceStubsOptions.newBuilder().setTarget(target).build());
+    public WorkflowServiceStubs workflowServiceStubs(@Value("${temporal.target}") String target, MeterRegistry metrics) {
+        return WorkflowServiceStubs.newServiceStubs(WorkflowServiceStubsOptions.newBuilder()
+                .setTarget(target)
+                .setMetricsScope(new RootScopeBuilder().reporter(new MicrometerClientStatsReporter(metrics))
+                        .reportEvery(com.uber.m3.util.Duration.ofSeconds(10)))
+                .build());
     }
 
+    /** Workflows continue the trace of the request that started them. */
     @Bean
-    public WorkflowClient workflowClient(WorkflowServiceStubs stubs,
+    public WorkflowClient workflowClient(WorkflowServiceStubs stubs, OpenTelemetry openTelemetry,
                                          @Value("${temporal.namespace}") String namespace) {
-        return WorkflowClient.newInstance(stubs,
-                WorkflowClientOptions.newBuilder().setNamespace(namespace).build());
+        WorkflowClientOptions.Builder options = WorkflowClientOptions.newBuilder().setNamespace(namespace);
+        OpenTelemetryWorker.configureTracing(options, WorkerFactoryOptions.newBuilder(), openTelemetry);
+        return WorkflowClient.newInstance(stubs, options.build());
     }
 
     @Bean(initMethod = "start", destroyMethod = "shutdown")
     @ConditionalOnBooleanProperty("reconciliation.worker.enabled")
-    public WorkerFactory workerFactory(WorkflowClient client, ImportActivitiesImpl importActivities,
-                                       RunActivitiesImpl runActivities,
+    public WorkerFactory workerFactory(WorkflowClient client, OpenTelemetry openTelemetry,
+                                       ImportActivitiesImpl importActivities, RunActivitiesImpl runActivities,
                                        @Value("${temporal.task-queue}") String taskQueue,
                                        @Value("${temporal.worker.max-concurrent-activities}") int activities,
                                        @Value("${temporal.worker.max-concurrent-workflows}") int workflows) {
-        WorkerFactory factory = WorkerFactory.newInstance(client);
+        WorkerFactoryOptions.Builder options = WorkerFactoryOptions.newBuilder();
+        OpenTelemetryWorker.configureTracing(WorkflowClientOptions.newBuilder(), options, openTelemetry);
+        WorkerFactory factory = WorkerFactory.newInstance(client, options.build());
         Worker worker = factory.newWorker(taskQueue, WorkerOptions.newBuilder()
                 .setMaxConcurrentActivityExecutionSize(activities)
                 .setMaxConcurrentWorkflowTaskExecutionSize(workflows)

@@ -7,6 +7,10 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    template:
+      observation-enabled: true   # the trace goes on in the messages
+    listener:
+      observation-enabled: true
     consumer:
       # Nobody wants notifications from before the service existed. The offsets of each channel
       # are kept, so nothing is missed during a restart.
@@ -45,6 +49,10 @@ notification:
     webhook-url: ${SLACK_WEBHOOK_URL:}
 
 management:
+  observations:
+    enable:                      # they would fill the traces with noise
+      spring.security: false
+      tasks.scheduled.execution: false
   otlp:
     metrics:
       export:

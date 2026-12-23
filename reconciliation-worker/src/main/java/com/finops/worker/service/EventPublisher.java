@@ -1,9 +1,7 @@
 package com.finops.worker.service;
 
 import com.finops.common.tenant.TenantContext;
-import io.micrometer.tracing.Tracer;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -39,7 +37,7 @@ public class EventPublisher {
     private final JdbcClient jdbc;
     private final JsonMapper jsonMapper;
     private final UserDirectory users;
-    private final ObjectProvider<Tracer> tracer;
+    private final TraceContext trace;
 
     /** Values of {@code AuditAction} in the audit service. */
     public enum Action {
@@ -54,10 +52,7 @@ public class EventPublisher {
         event.put("actor", actor);
         event.put("previousState", before);
         event.put("newState", after);
-        var span = tracer.getIfAvailable() == null ? null : tracer.getObject().currentSpan();
-        if (span != null) {
-            event.put("traceId", span.context().traceId());
-        }
+        event.put("traceId", trace.traceId());
         store(AUDIT_TOPIC, entityId, event);
     }
 
@@ -96,10 +91,13 @@ public class EventPublisher {
     }
 
     private void store(String topic, UUID key, Map<String, Object> event) {
-        jdbc.sql("INSERT INTO outbox_events (topic, message_key, payload) VALUES (:topic, :key, :payload::jsonb)")
+        jdbc.sql("""
+                        INSERT INTO outbox_events (topic, message_key, payload, trace_parent)
+                        VALUES (:topic, :key, :payload::jsonb, :trace)""")
                 .param("topic", topic)
                 .param("key", key)
                 .param("payload", jsonMapper.writeValueAsString(event))
+                .param("trace", trace.current())
                 .update();
     }
 }

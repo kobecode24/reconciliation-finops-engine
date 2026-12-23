@@ -47,6 +47,7 @@ public class MatchingService {
     private final FxRateService rates;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
+    private final BusinessMetrics metrics;
 
     public void match(UUID runId) {
         ReconciliationRun run = runs.findById(runId).orElseThrow(() -> new NotFoundException("Run"));
@@ -55,7 +56,10 @@ public class MatchingService {
         }
         List<Item> items = openItems(run);
         MatchResult result = Matcher.match(items, run.getRules(), rates);
-        transaction.executeWithoutResult(status -> save(runId, result));
+        Map<MatchGroup, List<UUID>> groups = groups(runId, result);
+        transaction.executeWithoutResult(status -> save(runId, groups, result));
+        metrics.matched(groups);
+        metrics.unmatched(result.open().values());
         log.info("Run {}: {} items, {} matches, {} open", runId, items.size(), result.groups().size(),
                 result.open().size());
     }
@@ -104,7 +108,7 @@ public class MatchingService {
                 .param("run", runId).query(Boolean.class).single();
     }
 
-    private void save(UUID runId, MatchResult result) {
+    private static Map<MatchGroup, List<UUID>> groups(UUID runId, MatchResult result) {
         Map<MatchGroup, List<UUID>> groups = new LinkedHashMap<>();
         for (MatchResult.Group group : result.groups()) {
             groups.put(MatchGroup.builder()
@@ -119,6 +123,10 @@ public class MatchingService {
                     .reason(group.discrepancy() ? "Same reference, but the amounts differ" : null)
                     .build(), Stream.concat(group.bank().stream(), group.erp().stream()).map(Item::id).toList());
         }
+        return groups;
+    }
+
+    private void save(UUID runId, Map<MatchGroup, List<UUID>> groups, MatchResult result) {
         store.insert(groups);
         store.closeBreaksAsMatched(groups.entrySet().stream()
                 .filter(group -> group.getKey().getStatus() == GroupStatus.CONFIRMED)

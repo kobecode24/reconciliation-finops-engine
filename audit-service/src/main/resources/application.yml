@@ -32,6 +32,10 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    template:
+      observation-enabled: true   # the trace goes on in the messages
+    listener:
+      observation-enabled: true
     consumer:
       group-id: audit-group
       auto-offset-reset: earliest
@@ -71,6 +75,10 @@ minio:
   secret-key: ${MINIO_ROOT_PASSWORD:minio_secret_key}
 
 management:
+  observations:
+    enable:                      # they would fill the traces with noise
+      spring.security: false
+      tasks.scheduled.execution: false
   otlp:
     metrics:
       export:

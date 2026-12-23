@@ -90,6 +90,8 @@ public class KafkaProducerConfig {
     @Bean
     public KafkaTemplate<String, ClaimCheckEvent> kafkaTemplate(
             ProducerFactory<String, ClaimCheckEvent> producerFactory) {
-        return new KafkaTemplate<>(producerFactory);
+        KafkaTemplate<String, ClaimCheckEvent> template = new KafkaTemplate<>(producerFactory);
+        template.setObservationEnabled(true); // the trace goes on in the messages
+        return template;
     }
 }

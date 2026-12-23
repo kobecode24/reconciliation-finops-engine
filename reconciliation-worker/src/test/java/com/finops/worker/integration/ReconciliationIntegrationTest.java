@@ -449,7 +449,7 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         UUID second = startRun(account, "2026-03-01", "2026-03-31");
         waitForRun(second, "AWAITING_REVIEW");
         assertThat(matches(second).get(0).get("members").toString()).contains("Riverside Catering");
-        verify(assistant).suggest(argThat(question -> question.contains("rejected: \"Wrong Company\", 1 times")), any());
+        verify(assistant).suggest(argThat(question -> question.contains("it was not Wrong Company (1 times)")), any());
         decide(second, "approve");
 
         // Another number behind the same name
@@ -457,7 +457,7 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         importFile(account, "BANK", "3.csv", "date,amount,counterparty\n2026-04-01,70.00,SQ *BLB 9912\n");
         importFile(account, "ERP", "4.csv", "date,amount,counterparty\n2026-04-01,70.00,Riverside Catering\n");
         waitForRun(startRun(account, "2026-04-01", "2026-04-30"), "COMPLETED");
-        verify(assistant).suggest(argThat(question -> question.contains("confirmed: \"Riverside Catering\", 1 times")), any());
+        verify(assistant).suggest(argThat(question -> question.contains("it was Riverside Catering (1 times)")), any());
 
         // Nothing has changed, so the answer comes from the cache
         clearInvocations(assistant);

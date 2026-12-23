@@ -42,10 +42,13 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    template:
+      observation-enabled: true   # the trace goes on in the messages
     consumer:
       group-id: reconciliation-group
       auto-offset-reset: earliest
     listener:
+      observation-enabled: true
       auto-startup: ${reconciliation.worker.enabled}
 
   ai:
@@ -123,6 +126,10 @@ sftp:
   known-hosts: ${SFTP_KNOWN_HOSTS:/etc/finops/sftp/known_hosts}
 
 management:
+  observations:
+    enable:                      # they would fill the traces with noise
+      spring.security: false
+      tasks.scheduled.execution: false
   otlp:
     metrics:
       export:

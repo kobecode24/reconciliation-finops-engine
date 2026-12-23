@@ -47,6 +47,7 @@ public class MatchGroupService {
     private final SeparationOfDutiesValidator separationOfDuties;
     private final EventPublisher events;
     private final WorkflowStarter workflows;
+    private final BusinessMetrics metrics;
 
     /** Proposes that the transactions belong together. */
     public UUID propose(UUID runId, Set<UUID> transactionIds, String reason, String user) {
@@ -143,6 +144,7 @@ public class MatchGroupService {
         after.put("residual", group.getResidual());
         events.audit(unmatch ? "UNMATCH_DECIDED" : "MATCH_DECIDED", approve ? Action.MATCH : Action.REJECT,
                 "MatchGroup", groupId, user, Map.of("status", before), after);
+        metrics.decided(group);
         workflows.proposalDecided(run.getId());
     }
 
