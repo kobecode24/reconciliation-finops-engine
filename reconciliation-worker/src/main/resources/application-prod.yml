@@ -2,7 +2,15 @@
 spring:
   datasource:
     hikari:
-      maximum-pool-size: 25
+      # Enough for 4 activities, the outbox and the requests of one instance. There can be 16 of them during a
+      # release, and the database allows 250 connections, each of which costs it about 5 MB
+      maximum-pool-size: 8
+      minimum-idle: 2
+      idle-timeout: 60000
+  ai-datasource:
+    hikari:
+      minimum-idle: 0
+      idle-timeout: 60000
 
 temporal:
   worker:

@@ -208,7 +208,8 @@ async function proof(script, name, facts, onTick = async () => { /* nothing */ }
         await onTick()
         await sleep(1)
     }
-    if (code) throw new Error(`${script} ${name}: ${output}`)
+    console.log(output)
+    if (code) throw new Error(`${script} ${name} did not pass`)
     return JSON.parse(output.slice(output.indexOf('{')))
 }
 
@@ -223,10 +224,13 @@ const MONTH = [
     [25, '1884.30', 'SILVERLINE GLASS', 'INV-20119', ['1884.30', 'Silverline Glass', 'INV-20119']],
     [21, '912.60', 'OSPREY AVIATION', 'INV-20122', ['912.60', 'Osprey Aviation', 'INV-20122']],
     [18, '8450.00', 'KINGSWAY MOTORS', '', ['3100.00', 'Kingsway Motors', 'INV-20123'], ['2850.00', 'Kingsway Motors', 'INV-20124'], ['2500.00', 'Kingsway Motors', 'INV-20125']],
-    [13, '-486.20', 'VW LEASING', '', ['-486.20', 'Volkswagen Financial Services', 'RE-7740']],
     [6, '2040.00', 'VOSS PUMPEN', '', ['2400.00', 'Voss Pumpen', 'INV-20131']],
 ]
-let reconciliation
+// Only the model can tell who they are. After a decision the system remembers them, so every tour needs a new one
+const RIDDLES = [['VW LEASING', 'Volkswagen Financial Services'], ['MTRPLTN OFC SPLY', 'Metropolitan Office Supply'], ['BKR MCHNBAU', 'Becker Maschinenbau'],
+    ['STDTWRKE MUC', 'Stadtwerke München'], ['NTL GRID GAS', 'National Grid'], ['AIR FRNCE KLM', 'Air France-KLM'], ['PST LOGISTK', 'Post Logistik'],
+    ['BRTSH TELCM', 'British Telecom'], ['GNRL ELCTRC', 'General Electric'], ['SCHNDR ELEC', 'Schneider Electric']]
+let reconciliation, riddle
 
 const scenes = {
     async start() {
@@ -244,8 +248,12 @@ const scenes = {
         await click('Create')
         const inputs = page.locator('input[type=file]')
         await expect(inputs).toHaveCount(2)
-        const bank = MONTH.map(([ago, amount, name, reference]) => `${day(ago)},${amount},${name},${reference}`)
-        const books = MONTH.flatMap(([ago, , , , ...items]) => items.map(([amount, name, reference]) => `${day(ago + 1)},${amount},${name},${reference}`))
+        const known = (await sql("SELECT DISTINCT counterparty FROM transactions")).split('\n')
+        riddle = RIDDLES.find(([name]) => !known.includes(name))
+        if (!riddle) throw new Error('Add another name to RIDDLES: the system knows all of them by now')
+        const month = [...MONTH, [13, '-486.20', riddle[0], '', ['-486.20', riddle[1], 'RE-7740']]]
+        const bank = month.map(([ago, amount, name, reference]) => `${day(ago)},${amount},${name},${reference}`)
+        const books = month.flatMap(([ago, , , , ...items]) => items.map(([amount, name, reference]) => `${day(ago + 1)},${amount},${name},${reference}`))
         await inputs.nth(0).setInputFiles(file('bank.csv', ['date,amount,counterparty,reference', ...bank]))
         await inputs.nth(1).setInputFiles(file('ledger.csv', ['date,amount,counterparty,reference', ...books]))
         await say('Two files, one question', 'SWIFT MT940, camt.053, BAI2, NACHA, ABA, CFONB, CNAB, Excel, CSV and scanned PDF are read.')
@@ -270,7 +278,8 @@ const scenes = {
         await expect(checker.getByRole('article').first()).toBeVisible()
         await show(checker)
         const ai = page.getByRole('article', { name: 'AI' })
-        await say('The AI suggests, a second person decides', 'It found that VW LEASING is Volkswagen Financial Services. Its words are checked before they get here.')
+        if (!(await ai.first().innerText()).includes('gemma')) throw new Error('This suggestion is not from the model')
+        await say('The AI suggests, a second person decides', `The model found that ${riddle[0]} is ${riddle[1]}. Its answer is checked before it gets here.`)
         await look(ai.first(), 5)
         await click(ai.first().getByRole('button', { name: 'Approve' }), 1.5)
         for (let left = await page.getByRole('article').count(); left > 0; left--) {
@@ -279,7 +288,7 @@ const scenes = {
         await expect(page.getByText('Nothing is waiting.')).toBeVisible()
         await page.goto(reconciliation)
         await expect(page.getByRole('button', { name: 'Sign off' })).toBeVisible({ timeout: 60_000 })
-        await say('Signed off', 'From now on nobody can change this reconciliation, not even an administrator. The report is stored with its check sum.', 1)
+        await say('Signed off', 'From now on this reconciliation cannot be changed. The report is stored with its check sum.', 1)
         await click('Sign off')
         await click(page.getByRole('dialog').getByRole('button', { name: 'Sign off' }))
         await expect(page.getByText(/Nothing in this run can be changed/)).toBeVisible()
@@ -297,7 +306,7 @@ const scenes = {
 
     async real() {
         if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
-        await say('Now with real data', 'All payments of the City of Chicago to its suppliers since 2002, against a bank statement that we derived from them.')
+        await say('Now with real data', 'Payments of the City of Chicago to its suppliers since 2002, against a bank statement that a script derived from them.')
         // samples/reconcile.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
             + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
@@ -328,12 +337,12 @@ const scenes = {
     },
 
     async load() {
-        await say('More work brings more workers', '40 files with 1.2 million rows at once. Kubernetes starts workers on all three machines, and removes them later.')
+        await say('More work brings more workers', '24 files with 240,000 rows at once. Kubernetes starts workers on all three machines, and removes them later.')
         let account, first = true
         const result = await proof('k8s/prove.py', 'scale', async () => {
             account ||= await sql("SELECT id FROM accounts WHERE name LIKE 'Scale %' AND created_at > now() - interval '30 seconds'")
             const files = account ? await sql(`SELECT count(*) FILTER (WHERE status = 'IMPORTED') FROM reconciliation_batches WHERE account_id = '${account}'`) : 0
-            return [['Files finished', `${files} of 40`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
+            return [['Files finished', `${files} of 24`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
         }, async () => { if (first) { first = false; await sleep(3); await at(12) } })
         await at(1)
         await say(`${number(result.rows)} rows in ${result.seconds} seconds`, `From ${result['workers before']} to ${result['most workers']} workers on ${result['on machines']} machines. `
@@ -378,7 +387,6 @@ const scenes = {
         await guest.leave()
         await say('Nothing lost, nothing doubled', `${number(result.rows)} of ${number(result['rows expected'])} rows, ${result['files imported']} of ${result.files} files, `
             + `database moved ${result['database moved'].replace('->', 'to')}. Longest interruption for a visitor: ${Math.round(longest)} s.`, 6)
-        results.failure = { ...result, longest: Math.round(longest) }
     },
 
     async end() {
@@ -387,7 +395,6 @@ const scenes = {
     },
 }
 
-const results = {}
 const chosen = wanted.length ? wanted : Object.keys(scenes)
 if (chosen.includes('review') && !chosen.includes('books')) throw new Error('The scene "review" needs "books"')
 const began = Date.now()

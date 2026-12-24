@@ -28,8 +28,8 @@ spec:
   affinity: { topologyKey: topology.kubernetes.io/zone, podAntiAffinityType: required }
   storage: { size: 5Gi }
   resources:
-    requests: { cpu: 200m, memory: 384Mi }
-    limits: { cpu: "2", memory: 1Gi }
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { cpu: "2", memory: 1536Mi }
   # Every change goes to the file storage within seconds or minutes, and once a day a full copy
   plugins:
     - name: barman-cloud.cloudnative-pg.io

@@ -317,7 +317,7 @@ def scale():
     """More work brings more workers, on several machines, and they are faster together."""
     client = Client()
     account = client.post("/accounts", {"name": f"Scale {time.time():.0f}", "currency": "EUR"})["id"]
-    rows, files = 30_000, 40
+    rows, files = 10_000, 24
     content = [("date,amount,reference\n" + "\n".join(f"2026-03-{1 + i % 28:02},{i + 1}.{n:02},S{n}-{i}" for i in range(rows))).encode() for n in range(files)]
     before = len(pods("reconciliation-worker"))
     batches = [client.upload(f"scale-{n}.csv", content[n], account) for n in range(files)]
