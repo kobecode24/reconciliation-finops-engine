@@ -1,8 +1,10 @@
 package com.finops.worker.workflow;
 
 import io.temporal.activity.ActivityOptions;
+import io.temporal.common.VersioningBehavior;
 import io.temporal.failure.ActivityFailure;
 import io.temporal.workflow.Workflow;
+import io.temporal.workflow.WorkflowVersioningBehavior;
 
 import java.time.Duration;
 
@@ -27,12 +29,14 @@ public class ImportWorkflowImpl implements ImportWorkflow {
     private boolean reviewed;
 
     @Override
+    @WorkflowVersioningBehavior(VersioningBehavior.PINNED)
     public void importBatch(WorkItem batch) {
         try {
             // Imports that were started before this could happen have no result
             while (Boolean.FALSE.equals(longActivities.importFile(batch))) {
                 Workflow.await(CHECK_INTERVAL, () -> reviewed);
                 reviewed = false;
+                Versions.moveToNewest(batch);
             }
             activities.startRun(batch);
         } catch (ActivityFailure e) {

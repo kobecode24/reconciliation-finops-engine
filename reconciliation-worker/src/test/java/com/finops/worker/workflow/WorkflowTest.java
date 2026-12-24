@@ -10,6 +10,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 
 import java.time.Duration;
@@ -19,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -96,7 +99,7 @@ class WorkflowTest {
 
     @Test
     void runWithoutProposals() {
-        workflow(RunWorkflow.class).reconcile(ITEM);
+        workflow(RunWorkflow.class).reconcile(ITEM, null);
         InOrder order = inOrder(runs);
         order.verify(runs).match(ITEM);
         order.verify(runs).suggest(ITEM);
@@ -107,7 +110,7 @@ class WorkflowTest {
     @Test
     void runThatIsTooLargeFailsAtOnceWithTheReason() {
         doThrow(Failures.userError("There are 5,000 open transactions")).when(runs).match(any());
-        assertThatThrownBy(() -> workflow(RunWorkflow.class).reconcile(ITEM)).isInstanceOf(WorkflowFailedException.class);
+        assertThatThrownBy(() -> workflow(RunWorkflow.class).reconcile(ITEM, null)).isInstanceOf(WorkflowFailedException.class);
         verify(runs, times(1)).match(any());
         verify(runs).markFailed(ITEM, "There are 5,000 open transactions");
     }
@@ -115,7 +118,7 @@ class WorkflowTest {
     @Test
     void runGoesOnWithoutTheModel() {
         doThrow(new IllegalStateException("model is down")).when(runs).suggest(any());
-        workflow(RunWorkflow.class).reconcile(ITEM);
+        workflow(RunWorkflow.class).reconcile(ITEM, null);
         verify(runs).complete(ITEM);
         verify(runs, never()).markFailed(any(), any());
     }
@@ -124,7 +127,7 @@ class WorkflowTest {
     void runWaitsForEveryDecision() {
         when(runs.countPendingProposals(any())).thenReturn(2, 1, 0);
         RunWorkflow workflow = workflow(RunWorkflow.class);
-        WorkflowClient.start(workflow::reconcile, ITEM);
+        WorkflowClient.start(workflow::reconcile, ITEM, null);
         workflow.proposalDecided();
         workflow.proposalDecided();
         finish(workflow);
@@ -136,7 +139,7 @@ class WorkflowTest {
     @DisplayName("a lost signal does not block the run: the database is checked every few hours")
     void lostSignal() {
         when(runs.countPendingProposals(any())).thenReturn(1, 1, 0);
-        workflow(RunWorkflow.class).reconcile(ITEM); // no signal at all
+        workflow(RunWorkflow.class).reconcile(ITEM, null); // no signal at all
         verify(runs, atLeast(3)).countPendingProposals(ITEM);
         verify(runs).complete(ITEM);
     }
@@ -148,7 +151,7 @@ class WorkflowTest {
         LocalDate due = start.plusDays(7);
         when(runs.remind(any(), any())).thenReturn(due, due, null);
 
-        workflow(RunWorkflow.class).reconcile(ITEM);
+        workflow(RunWorkflow.class).reconcile(ITEM, null);
 
         verify(runs).remind(ITEM, start);
         verify(runs).remind(ITEM, due);
@@ -161,10 +164,35 @@ class WorkflowTest {
         when(runs.countPendingProposals(any())).thenReturn(1, 0);
         when(runs.remind(any(), any())).thenReturn(LocalDate.now(ZoneOffset.UTC).plusDays(3), (LocalDate) null);
         String id = UUID.randomUUID().toString();
-        server.getWorkflowClient().newWorkflowStub(RunWorkflow.class, options(id)).reconcile(ITEM);
+        server.getWorkflowClient().newWorkflowStub(RunWorkflow.class, options(id)).reconcile(ITEM, null);
         WorkflowReplayer.replayWorkflowExecution(
                 server.getWorkflowClient().fetchHistory(id), RunWorkflowImpl.class);
         assertThat(server.getWorkflowClient().fetchHistory(id).getEvents()).isNotEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"review", "reminders", "import"})
+    @DisplayName("histories that were open before there were versions of the worker stay valid")
+    void openBeforeVersions(String history) {
+        assertThatCode(() -> WorkflowReplayer.replayWorkflowExecutionFromResource(
+                "workflow/" + history + "-before-versions.json", RunWorkflowImpl.class, ImportWorkflowImpl.class))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("a decision during the reminders, for example to undo a match, does not remind earlier")
+    void decisionBetweenReminders() {
+        LocalDate start = LocalDate.ofInstant(Instant.ofEpochMilli(server.currentTimeMillis()), ZoneOffset.UTC);
+        LocalDate due = start.plusDays(7);
+        when(runs.remind(any(), any())).thenReturn(due, (LocalDate) null);
+        RunWorkflow workflow = workflow(RunWorkflow.class);
+        WorkflowClient.start(workflow::reconcile, ITEM, null);
+        server.sleep(Duration.ofDays(2));
+        workflow.proposalDecided();
+        finish(workflow);
+        verify(runs).remind(ITEM, start);
+        verify(runs).remind(ITEM, due);
+        verify(runs, times(2)).remind(any(), any());
     }
 
     private static void finish(RunWorkflow workflow) {

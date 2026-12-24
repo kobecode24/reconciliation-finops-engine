@@ -36,7 +36,7 @@ public class WorkflowStarter {
     public void startRun(UUID runId) {
         WorkItem run = new WorkItem(TenantContext.require(), runId);
         start(() -> WorkflowClient.start(
-                client.newWorkflowStub(RunWorkflow.class, options("run-" + runId))::reconcile, run));
+                client.newWorkflowStub(RunWorkflow.class, options("run-" + runId))::reconcile, run, null));
     }
 
     public void statementReviewed(UUID batchId) {
