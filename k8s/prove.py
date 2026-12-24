@@ -198,7 +198,7 @@ def answers(source, address, text, namespace="finops"):
     host, port = address.split(":")
     script = (f"printf '{text}' > /tmp/ask; if command -v nc >/dev/null; then (cat /tmp/ask; sleep 2) | nc -w 3 {host} {port};"
               f" else exec 3<>/dev/tcp/{host}/{port} && cat /tmp/ask >&3 && timeout 3 cat <&3; fi 2>/dev/null | head -c 1 | wc -c")
-    shell = "bash" if "reconciliation" in source else "sh"
+    shell = "bash" if source.startswith("reconcilia") else "sh"  # their image has no nc
     return kubectl("exec", source, "--", shell, "-c", script, namespace=namespace, check=False).stdout.strip() == "1"
 
 

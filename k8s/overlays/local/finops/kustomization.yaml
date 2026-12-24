@@ -55,6 +55,12 @@ images:
   - { name: finops/minio, newName: finops-registry:5000/finops/minio, newTag: local }
 
 patches:
+  # The tools have addresses of their own, and their own /api. Everything else is still asked about
+  - patch: |-
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      metadata: { name: ask-opa, namespace: gateway }
+      spec: { rules: [{ to: [{ operation: { paths: ["/api/*"], notHosts: ["*.finops.localhost:8443"] } }] }] }
   # A new copy of the database starts with a checkpoint, and nothing is confirmed before there are two copies
   - patch: |-
       apiVersion: postgresql.cnpg.io/v1
