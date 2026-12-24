@@ -16,11 +16,23 @@ import java.util.function.Supplier;
 @Component
 public class ItemBudget {
 
-    /** Measured with a million transactions: 600 MB are in use while they are being matched. */
-    private static final int BYTES_PER_ITEM = 630;
+    /**
+     * What a transaction needs besides its texts, with some room for the rest of the worker. Measured
+     * with 915,066 real payments, see MatcherMemoryTest.
+     */
+    static final int BYTES_PER_ITEM = 550;
+    /** Permits are kilobytes, because their number is an int. */
+    private static final int UNIT = 1024;
+
+    /** @param characters length of all texts of the items together */
+    public record Size(long items, long characters) {
+        long bytes() {
+            return items * BYTES_PER_ITEM + characters;
+        }
+    }
 
     /** What fits if a run has the memory for itself. */
-    private final int most;
+    private final long most;
     /** What several runs may use together. The rest is for everything else the worker does. */
     private final int limit;
     private final Semaphore free;
@@ -31,8 +43,8 @@ public class ItemBudget {
     }
 
     ItemBudget(long heap) {
-        this.most = (int) Math.min(Integer.MAX_VALUE, heap / BYTES_PER_ITEM);
-        this.limit = most / 2;
+        this.most = heap;
+        this.limit = (int) Math.min(Integer.MAX_VALUE, heap / 2 / UNIT);
         this.free = new Semaphore(limit, true); // in order, or a large run would wait for ever
     }
 
@@ -40,11 +52,11 @@ public class ItemBudget {
      * @throws BusyException     if there is no room within the given time
      * @throws TooLargeException if there will never be
      */
-    public <T> T with(long items, Duration patience, Supplier<T> work) {
-        if (items > most) {
-            throw new TooLargeException(items, most);
+    public <T> T with(Size size, Duration patience, Supplier<T> work) {
+        if (size.bytes() > most) {
+            throw new TooLargeException(size.items(), most * size.items() / size.bytes());
         }
-        int share = (int) Math.min(limit, Math.max(1, items));
+        int share = (int) Math.min(limit, size.bytes() / UNIT + 1);
         try {
             if (!free.tryAcquire(share, patience.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw busy();

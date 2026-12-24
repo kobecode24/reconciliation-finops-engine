@@ -8,6 +8,7 @@ import com.finops.worker.domain.enums.RunStatus;
 import com.finops.worker.domain.repository.RunRepository;
 import com.finops.worker.matching.BreakReason;
 import com.finops.worker.matching.Item;
+import com.finops.worker.matching.ItemReader;
 import com.finops.worker.matching.MatchResult;
 import com.finops.worker.matching.MatchRule;
 import com.finops.worker.matching.Matcher;
@@ -15,13 +16,12 @@ import com.finops.worker.matching.RuleSet;
 import com.finops.worker.matching.Side;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -43,6 +43,11 @@ public class MatchingService {
                    t.counterparty, t.description
             FROM transactions t
             """;
+    /** Long texts need more memory than everything else in a transaction. */
+    private static final String SIZE = """
+            SELECT count(*) AS items, coalesce(sum(length(concat(t.transaction_ref, t.counterparty, t.description))), 0) AS characters
+            FROM transactions t
+            """;
 
     private final RunRepository runs;
     private final MatchStore store;
@@ -57,7 +62,7 @@ public class MatchingService {
         if (run.getStatus() != RunStatus.MATCHING || hasResults(runId)) {
             return; // the attempt before was committed but not reported
         }
-        long size = openItems(run, "SELECT count(*) FROM transactions t ").query(Long.class).single();
+        ItemBudget.Size size = openItems(run, SIZE).query(ItemBudget.Size.class).single();
         budget.with(size, Duration.ofMinutes(30), () -> {
             match(run);
             return null;
@@ -82,7 +87,7 @@ public class MatchingService {
     }
 
     private Found find(ReconciliationRun run) {
-        List<Item> items = openItems(run, ITEM_COLUMNS).query(MatchingService::item).list();
+        List<Item> items = openItems(run, ITEM_COLUMNS).query(items()).list();
         MatchResult result = Matcher.match(items, run.getRules(), rates);
         return new Found(items.size(), groups(run.getId(), result), result.open());
     }
@@ -97,9 +102,9 @@ public class MatchingService {
                             WHERE g.run_id = :run
                             UNION SELECT b.transaction_id FROM breaks b WHERE b.run_id = :run)
                           AND t.system_to = '9999-12-31T23:59:59Z'""";
-        long size = jdbc.sql("SELECT count(*) FROM transactions t " + all).param("run", runId).query(Long.class).single();
+        ItemBudget.Size size = jdbc.sql(SIZE + all).param("run", runId).query(ItemBudget.Size.class).single();
         return budget.with(size, Duration.ofSeconds(10), () -> {
-            List<Item> items = jdbc.sql(ITEM_COLUMNS + all).param("run", runId).query(MatchingService::item).list();
+            List<Item> items = jdbc.sql(ITEM_COLUMNS + all).param("run", runId).query(items()).list();
             return new Preview(items.size(),
                     Summary.of(Matcher.match(items, run.getRules(), rates)),
                     Summary.of(Matcher.match(items, rules, rates)));
@@ -158,8 +163,9 @@ public class MatchingService {
         store.openBreaks(runId, found.open());
     }
 
-    private static Item item(ResultSet rs, int row) throws SQLException {
-        return new Item(rs.getObject("row_id", UUID.class), Side.valueOf(rs.getString("side")),
+    private static RowMapper<Item> items() {
+        ItemReader reader = new ItemReader();
+        return (rs, row) -> reader.item(rs.getObject("row_id", UUID.class), Side.valueOf(rs.getString("side")),
                 rs.getBigDecimal("amount"), rs.getString("currency"), rs.getObject("transaction_date", LocalDate.class),
                 rs.getString("transaction_ref"), rs.getString("counterparty"), rs.getString("description"));
     }

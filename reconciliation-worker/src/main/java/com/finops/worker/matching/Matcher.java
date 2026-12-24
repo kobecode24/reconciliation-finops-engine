@@ -23,6 +23,8 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Matches bank items with ERP items in five passes, from the strictest to the most tolerant. What
@@ -100,45 +102,64 @@ public final class Matcher {
         }
     }
 
+    /**
+     * Items that are connected by references, directly or through others. This is where the matching
+     * needs the most memory, so the connections are numbers in arrays instead of a set for each item.
+     */
     private List<List<Item>> referenceClusters() {
-        Map<String, List<Item>> byReference = new HashMap<>();
-        for (Side side : Side.values()) {
-            for (Item item : items(side)) {
-                String key = referenceKey(item.reference());
-                if (key != null) {
-                    byReference.computeIfAbsent(side + key, k -> new ArrayList<>()).add(item);
-                }
+        List<Item> items = Stream.concat(items(Side.BANK).stream(), items(Side.ERP).stream()).toList();
+        int banks = open.get(Side.BANK).size();
+        int[] parent = IntStream.range(0, items.size()).toArray();
+        link(items, 0, banks, parent);
+        link(items, banks, items.size(), parent);
+
+        int[] size = new int[items.size()];
+        for (int i = 0; i < parent.length; i++) {
+            size[root(parent, i)]++;
+        }
+        Map<Integer, List<Item>> clusters = new LinkedHashMap<>();
+        for (int i = 0; i < parent.length; i++) {
+            int root = root(parent, i);
+            if (size[root] > 1) {
+                clusters.computeIfAbsent(root, k -> new ArrayList<>(size[root])).add(items.get(i));
             }
         }
-        Map<Item, Set<Item>> links = new LinkedHashMap<>();
-        for (Side side : Side.values()) {
-            for (Item item : items(side)) {
-                for (String key : mentionedReferences(item)) {
-                    for (Item other : byReference.getOrDefault(item.side().other() + key, List.of())) {
-                        if (daysBetween(item, other) <= rules.referenceWindowDays()) {
-                            links.computeIfAbsent(item, k -> new HashSet<>()).add(other);
-                            links.computeIfAbsent(other, k -> new HashSet<>()).add(item);
-                        }
+        clusters.values().forEach(cluster -> cluster.sort(Comparator.comparing(Item::id)));
+        return List.copyOf(clusters.values());
+    }
+
+    /** Connects the items between {@code from} and {@code to} with those of the other side that mention them. */
+    private void link(List<Item> items, int from, int to, int[] parent) {
+        Map<String, Integer> last = new HashMap<>();
+        int[] previous = new int[to - from]; // the item before with the same reference
+        for (int i = from; i < to; i++) {
+            String key = referenceKey(items.get(i).reference());
+            if (key != null) {
+                Integer before = last.put(key, i);
+                previous[i - from] = before == null ? -1 : before;
+            }
+        }
+        for (int i = 0; i < items.size(); i++) {
+            if (i >= from && i < to) {
+                continue; // the same side
+            }
+            Item item = items.get(i);
+            for (String key : mentionedReferences(item)) {
+                for (int other = last.getOrDefault(key, -1); other >= 0; other = previous[other - from]) {
+                    if (daysBetween(item, items.get(other)) <= rules.referenceWindowDays()) {
+                        parent[root(parent, i)] = root(parent, other);
                     }
                 }
             }
         }
-        List<List<Item>> clusters = new ArrayList<>();
-        Set<Item> visited = new HashSet<>();
-        for (Item start : links.keySet()) {
-            if (visited.add(start)) {
-                List<Item> cluster = new ArrayList<>();
-                Deque<Item> queue = new ArrayDeque<>(List.of(start));
-                while (!queue.isEmpty()) {
-                    Item item = queue.remove();
-                    cluster.add(item);
-                    links.get(item).stream().filter(visited::add).forEach(queue::add);
-                }
-                cluster.sort(Comparator.comparing(Item::id));
-                clusters.add(cluster);
-            }
+    }
+
+    private static int root(int[] parent, int item) {
+        while (parent[item] != item) {
+            parent[item] = parent[parent[item]];
+            item = parent[item];
         }
-        return clusters;
+        return item;
     }
 
     private static Set<String> mentionedReferences(Item item) {

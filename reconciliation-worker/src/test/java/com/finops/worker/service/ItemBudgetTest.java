@@ -15,8 +15,8 @@ class ItemBudgetTest {
 
     private static final Duration LONG = Duration.ofSeconds(10);
 
-    /** Room for 200 items, 100 of them for several runs at the same time. */
-    private final ItemBudget budget = new ItemBudget(200 * 630);
+    /** Room for 200 kilobytes, 100 of them for several runs at the same time. */
+    private final ItemBudget budget = new ItemBudget(200 * 1024);
 
     @Test
     @DisplayName("all work together stays below the limit, and nothing is left out")
@@ -24,7 +24,7 @@ class ItemBudgetTest {
         AtomicInteger now = new AtomicInteger();
         AtomicInteger most = new AtomicInteger();
         var work = java.util.stream.IntStream.range(0, 12).mapToObj(i -> CompletableFuture.supplyAsync(() ->
-                budget.with(40, LONG, () -> {
+                budget.with(kilobytes(40), LONG, () -> {
                     most.accumulateAndGet(now.addAndGet(40), Math::max);
                     sleep();
                     now.addAndGet(-40);
@@ -37,34 +37,39 @@ class ItemBudgetTest {
     @Test
     @DisplayName("a run above the limit still runs, alone")
     void largerThanTheLimit() {
-        assertThat(budget.<String>with(180, LONG, () -> {
-            assertThatThrownBy(() -> budget.with(1, Duration.ofMillis(20), () -> "too early")).isInstanceOf(BusyException.class);
+        assertThat(budget.<String>with(kilobytes(180), LONG, () -> {
+            assertThatThrownBy(() -> budget.with(kilobytes(1), Duration.ofMillis(20), () -> "too early")).isInstanceOf(BusyException.class);
             return "done";
         })).isEqualTo("done");
-        assertThat(budget.<String>with(100, Duration.ZERO, () -> "free again")).isEqualTo("free again");
+        assertThat(budget.<String>with(kilobytes(100), Duration.ZERO, () -> "free again")).isEqualTo("free again");
     }
 
     @Test
     @DisplayName("a run that can never fit is refused at once, instead of stopping the worker for everybody")
     void tooLarge() {
-        assertThatThrownBy(() -> budget.with(5_000, LONG, () -> "no")).isInstanceOf(TooLargeException.class)
-                .hasMessageContaining("5,000 open transactions").hasMessageContaining("memory for 200");
+        long fits = 200 * 1024 / ItemBudget.BYTES_PER_ITEM;
+        assertThatThrownBy(() -> budget.with(new ItemBudget.Size(5_000, 0), LONG, () -> "no")).isInstanceOf(TooLargeException.class)
+                .hasMessageContaining("5,000 open transactions").hasMessageContaining("memory for " + fits);
+        // The same transactions with long texts
+        assertThat(budget.<String>with(new ItemBudget.Size(300, 0), LONG, () -> "yes")).isEqualTo("yes");
+        assertThatThrownBy(() -> budget.with(new ItemBudget.Size(300, 300 * 550), LONG, () -> "no"))
+                .isInstanceOf(TooLargeException.class).hasMessageContaining("memory for 186");
     }
 
     @Test
     @DisplayName("a failure gives its share back")
     void failure() {
-        assertThatThrownBy(() -> budget.with(100, LONG, () -> {
+        assertThatThrownBy(() -> budget.with(kilobytes(100), LONG, () -> {
             throw new IllegalStateException();
         })).isInstanceOf(IllegalStateException.class);
-        assertThat(budget.<Integer>with(100, Duration.ZERO, () -> 1)).isEqualTo(1);
+        assertThat(budget.<Integer>with(kilobytes(100), Duration.ZERO, () -> 1)).isEqualTo(1);
     }
 
     @Test
     @DisplayName("whoever is interrupted while waiting stops waiting")
     void interrupted() throws InterruptedException {
         CountDownLatch end = new CountDownLatch(1);
-        Thread holder = Thread.startVirtualThread(() -> budget.with(100, LONG, () -> {
+        Thread holder = Thread.startVirtualThread(() -> budget.with(kilobytes(100), LONG, () -> {
             await(end);
             return 1;
         }));
@@ -72,7 +77,7 @@ class ItemBudgetTest {
         CompletableFuture<Throwable> result = new CompletableFuture<>();
         Thread waiting = Thread.startVirtualThread(() -> {
             try {
-                budget.with(1, LONG, () -> 1);
+                budget.with(kilobytes(1), LONG, () -> 1);
             } catch (RuntimeException e) {
                 result.complete(e);
             }
@@ -82,6 +87,11 @@ class ItemBudgetTest {
         assertThat(result.orTimeout(2, java.util.concurrent.TimeUnit.SECONDS).join()).isInstanceOf(BusyException.class);
         end.countDown();
         holder.join();
+    }
+
+    /** One less, because a share is rounded up. */
+    private static ItemBudget.Size kilobytes(int number) {
+        return new ItemBudget.Size(0, number * 1024L - 1);
     }
 
     private static void sleep() {
