@@ -8,6 +8,7 @@ happens if a part or a whole machine dies: chaos/run.py. Results: k8s/README.md
 """
 import base64
 import json
+import signal
 import subprocess
 import sys
 import tempfile
@@ -416,6 +417,7 @@ PROOFS = {function.__name__: function for function in (merge, rights, canary, im
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))  # so that the changes are taken back
     failed = 0
     for name in sys.argv[1:] or PROOFS:
         print(f"{name}: {PROOFS[name].__doc__.splitlines()[0]}", flush=True)

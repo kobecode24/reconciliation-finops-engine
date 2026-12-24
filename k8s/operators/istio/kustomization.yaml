@@ -24,6 +24,7 @@ helmCharts:
       resources: { requests: { cpu: 50m, memory: 128Mi } }
       meshConfig:
         accessLogFile: ""
+        pathNormalization: { normalization: MERGE_SLASHES } # so that //api is asked about like /api
         extensionProviders:
           - name: opa # asks our rules about every call from outside, see k8s/platform/opa.yaml
             envoyExtAuthzGrpc:
