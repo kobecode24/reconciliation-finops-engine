@@ -9,7 +9,7 @@
  *     node tour/tour.mjs --watch              in a visible browser, without a video
  */
 import { execFile, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -141,32 +141,33 @@ function group(name) {
 }
 
 async function machines() {
-    const [nodes, pods, main] = await Promise.all([
+    const [on, nodes, pods, main] = await Promise.all([
+        run('docker', ['ps', '--format', '{{.Names}}']).then(result => result.stdout.split('\n')), // Kubernetes notices it 40 seconds later
         kubectl('get', 'nodes', '-l', 'topology.kubernetes.io/zone', '-o', 'json').then(JSON.parse), kubectl('get', 'pods', '-o', 'json').then(JSON.parse),
         kubectl('get', 'cluster', 'postgres', '-o', 'jsonpath={.status.currentPrimary}')])
-    const running = pods.items.filter(pod => !['Succeeded', 'Failed'].includes(pod.status.phase) && pod.spec.nodeName)
+    const alive = pods.items.filter(pod => !['Succeeded', 'Failed'].includes(pod.status.phase) && pod.spec.nodeName)
     // The newest version of a program that has two at the moment
     const hash = pod => pod.metadata.labels['rollouts-pod-template-hash']
     const old = await kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.stableRS}')
     return nodes.items.map((node, i) => {
-        const on = node.status.conditions.some(state => state.type === 'Ready' && state.status === 'True')
+        const running = on.includes(node.metadata.name)
         return {
-            name: `Machine ${'ABC'[i]}`, on,
-            pods: running.filter(pod => pod.spec.nodeName === node.metadata.name).map(pod => {
+            name: `Machine ${'ABC'[i]}`, on: running,
+            pods: alive.filter(pod => pod.spec.nodeName === node.metadata.name).map(pod => {
                 const name = pod.metadata.name, ready = pod.status.conditions?.some(state => state.type === 'Ready' && state.status === 'True')
                 const app = pod.metadata.labels.app
                 return {
                     name: name.startsWith('reconcilia-') ? 'worker' : /^(postgres|finops-broker|minio)-\d$/.test(name)
                         ? name.replace('finops-broker', 'kafka') + (name === main ? ' (main)' : '') : NAMES[app] ?? app ?? name.replace(/-[a-z0-9]+-[a-z0-9]+$/, ''),
                     group: group(name), main: name === main, fresh: hash(pod) && hash(pod) !== old,
-                    state: !on || pod.metadata.deletionTimestamp ? 'lost' : ready ? '' : 'starting',
+                    state: !running || pod.metadata.deletionTimestamp ? 'lost' : ready ? '' : 'starting',
                 }
             }).sort((a, b) => a.name.localeCompare(b.name)),
         }
     })
 }
 
-/** Somebody who opens a page five times a second, and counts what does not work. */
+/** Somebody of another organization who opens a page five times a second, and counts what does not work. */
 async function visitor() {
     const tab = await open(URL)
     await tab.evaluate(login => {
@@ -174,7 +175,7 @@ async function visitor() {
         let token, until = 0, broken
         const ask = async () => {
             if (Date.now() > until) {
-                const form = new URLSearchParams({ grant_type: 'password', client_id: 'finops-dashboard', username: 'auditor', password: 'auditor123', scope: 'openid' })
+                const form = new URLSearchParams({ grant_type: 'password', client_id: 'finops-dashboard', username: 'globex-maker', password: 'globex-maker123', scope: 'openid' })
                 token = (await (await fetch(`${login}/protocol/openid-connect/token`, { method: 'POST', body: form })).json()).access_token
                 until = Date.now() + 200_000
             }
@@ -311,7 +312,9 @@ const scenes = {
 
     async real() {
         if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
-        await say('Now with real data', 'Payments of the City of Chicago to its suppliers since 2002, against a bank statement that a script derived from them.')
+        const { files } = JSON.parse(readFileSync(join(ROOT, 'samples/out/expected.json')))
+        const [ledger, bank] = ['ERP', 'BANK'].map(side => files.filter(file => file.side === side).reduce((sum, file) => sum + file.rows, 0))
+        await say('Now with real data', `${number(ledger)} rows of payments that the City of Chicago publishes. A script made the bank statement for them, with ${number(bank)} rows, and hid errors in it.`)
         // samples/reconcile.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
             + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
@@ -324,10 +327,10 @@ const scenes = {
             const [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
                 + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE 'City of Chicago%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
             await screen.evaluate(all => window.showCluster(...all), [await machines(), [
-                ['Real rows in this case', number(915_066)], ['Imported', number(rows)],
+                ['Ledger, as published', `${number(ledger)} rows`], ['Bank statement, derived', `${number(bank)} rows`], ['Imported', `${number(rows)} rows`],
                 ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
                 ['Memory of a worker', '1.5 GB', 'at most']]])
-            if (first) { await show(screen); await sleep(4); await at(16); first = false }
+            if (first) { await show(screen); await sleep(5); await at(16); first = false }
             await sleep(1)
         }
         await work
@@ -335,8 +338,9 @@ const scenes = {
         await at(1)
         const counted = Object.fromEntries([...done.matchAll(/^ok\s+(.+): ([\d,]+)$/gm)].map(([, name, value]) => [name, value]))
         const [, upload, matching] = done.match(/import (\d+) s, matching (\d+) s/)
-        await say('Every number is as expected', 'The errors were hidden by a script that knows the right answer: swapped digits, missing and doubled payments, fees.')
-        await card(`${number(915_066)} rows in ${Math.floor((+upload + +matching) / 60)} min ${(+upload + +matching) % 60} s`, '', [
+        await say('Every number is as expected', 'The script knows the right answer: swapped digits, missing and doubled payments, fees.')
+        await card(`${number(ledger + bank)} rows in ${Math.floor((+upload + +matching) / 60)} min ${(+upload + +matching) % 60} s`,
+            'Uses data of the City of Chicago (data.cityofchicago.org) that was modified for this purpose. The city makes no claims about its content or accuracy.', [
             [counted.matches, 'matches found'], [counted['matches with a wrong amount'], 'of them with a wrong amount, all found'],
             [counted['open rows'], 'open rows, all of them rightly'], [`${upload} s + ${matching} s`, 'import and matching, while everything else was running']], 6)
     },
@@ -357,7 +361,7 @@ const scenes = {
     async release() {
         const guest = await visitor()
         const weight = () => kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.canary.weights.canary.weight}')
-        await say('Somebody merges a bad version', 'A merge is all it takes to release. The new version (orange) gets a fifth of the visitors, and is measured.')
+        await say('Somebody merges a bad version', 'A merge is all it takes to release. The new version (orange) first gets a fifth of the visitors, and is measured.')
         let before = '0', seen = false
         const result = await proof('k8s/prove.py', 'canary', async () => {
             const { good, bad } = await guest.count()
@@ -365,7 +369,7 @@ const scenes = {
             return [['Visitors on the new version', `${before} %`], ['Answers', number(good)], ['Errors', number(bad), '', bad ? 'bad' : '']]
         }, async () => {
             if (speed === 1 && before === '0' && !seen) await at(12)
-            if (before !== '0' && !seen) { seen = true; await at(4); await say('Every second answer of the new version is an error', 'Nobody has to look: the measurement stops the release and sends everybody back.') }
+            if (before !== '0' && !seen) { seen = true; await at(4); await say('The new version cannot reach the other services', 'Nobody has to look: the measurement notices the errors, stops the release and sends everybody back.') }
         })
         await at(1)
         await guest.leave()
@@ -396,7 +400,7 @@ const scenes = {
 
     async end() {
         await card('Everything you saw is in the repository', 'One command starts it on your own machine:  make demo  for the application,  make cluster  for the four machines,  make tour  for this film.',
-            [['Java, Python, React', 'services, workers and dashboard'], ['Temporal, Kafka, PostgreSQL', 'nothing gets lost'], ['Istio, OPA, Kyverno, Argo CD', 'encrypted, authorized, signed, from Git'], ['Terraform', 'the same in AWS']], 7)
+            [['Java, Python, React', 'services, workers and dashboard'], ['Temporal, Kafka, PostgreSQL', 'nothing gets lost'], ['Istio, OPA, Kyverno, Argo CD', 'encrypted, authorized, signed, from Git'], ['Terraform', 'prepared for AWS, not yet used in a real account']], 7)
     },
 }
 
