@@ -163,7 +163,9 @@ dashboard("finops-jvm", "FinOps: JVM", [
 dashboard("finops-kafka", "FinOps: Kafka", [
     stat("Messages behind", "sum(kafka_consumer_fetch_manager_records_lag)", width=8, thresholds=[(None, GREEN), (1000, RED)]),
     stat("Events waiting in the outbox", "max(finops_outbox_pending)", width=8, thresholds=[(None, GREEN), (1000, RED)]),
-    stat("Dead letters", "sum(increase(finops_dlq_received_total[$__range])) or vector(0)", width=8, thresholds=[(None, GREEN), (1, RED)], decimals=0),
+    # A counter that appears with its first message has no increase yet, so its value counts
+    stat("Dead letters", "sum((finops_dlq_received_total unless finops_dlq_received_total offset $__range)"
+         " or increase(finops_dlq_received_total[$__range])) or vector(0)", width=8, thresholds=[(None, GREEN), (1, RED)], decimals=0),
     line("Messages behind, by consumer and topic", [("sum by (service, topic) (kafka_consumer_fetch_manager_records_lag)", "{{service}} {{topic}}")], min=0),
     line("Messages read per second", [("sum by (service, topic) (rate(kafka_consumer_fetch_manager_records_consumed_total[5m]))", "{{service}} {{topic}}")], min=0),
     line("Messages sent per second", [("sum by (service, topic) (rate(kafka_producer_topic_record_send_total[5m]))", "{{service}} {{topic}}")], min=0),

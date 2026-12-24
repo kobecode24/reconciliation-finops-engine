@@ -246,7 +246,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(finops_dlq_received_total[$__range])) or vector(0)",
+     "expr": "sum((finops_dlq_received_total unless finops_dlq_received_total offset $__range) or increase(finops_dlq_received_total[$__range])) or vector(0)",
      "legendFormat": "",
      "instant": true,
      "range": false
