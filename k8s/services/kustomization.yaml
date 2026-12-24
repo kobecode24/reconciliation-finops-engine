@@ -7,7 +7,8 @@ resources:
   - dashboard.yaml
   - disruptions.yaml
 patches:
-  # In this order: data, rules and settings (0), programs that need them (1), workers (2). At the first start the
+  # In this order: data, rules and settings (0), programs that need them (1), workers and public
+  # addresses (2). At the first start the
   # operators come later than this application. Then the first step fails and is repeated, and nothing waits for ever
   - target: { kind: (Deployment|Rollout|HorizontalPodAutoscaler) }
     patch: |-

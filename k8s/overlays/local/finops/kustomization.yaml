@@ -55,6 +55,10 @@ images:
   - { name: finops/minio, newName: finops-registry:5000/finops/minio, newTag: local }
 
 patches:
+  # The public addresses come last, because the operator of Keycloak only makes its service when Keycloak starts
+  - target: { kind: HTTPRoute }
+    patch: |-
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "2" } }
   # The tools have addresses of their own, and their own /api. Everything else is still asked about
   - patch: |-
       apiVersion: security.istio.io/v1

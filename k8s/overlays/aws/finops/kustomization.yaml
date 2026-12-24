@@ -95,6 +95,10 @@ images:
   - { name: finops/dashboard, newName: ghcr.io/kobecode24/finops/dashboard, newTag: main }
 
 patches:
+  # The public addresses come last, because the operator of Keycloak only makes its service when Keycloak starts
+  - target: { kind: HTTPRoute }
+    patch: |-
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "2" } }
   - patch: |-
       apiVersion: k8s.keycloak.org/v2beta1
       kind: Keycloak
