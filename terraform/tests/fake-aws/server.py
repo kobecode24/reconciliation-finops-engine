@@ -11,6 +11,7 @@ import uuid
 from urllib.parse import unquote
 
 import moto.eks.models
+from moto.ec2.models import ec2_backends
 from moto.ec2.models.launch_templates import LaunchTemplate
 from moto.eks.responses import EKSResponse
 from moto.s3.models import S3Backend, s3_backends
@@ -137,7 +138,7 @@ def app(environ, start_response):
     if path == "/clusters" and method == "POST" or not re.fullmatch(r"/clusters/[^/]+", path):
         raw = read_body(environ)
         body = json.loads(raw) if raw else {}
-        if path == "/clusters":
+        if path == "/clusters" and method == "POST":
             extras[body["name"]] = {key: body[key] for key in ("upgradePolicy", "deletionProtection", "accessConfig") if key in body}
         answer = eks(method, path, environ.get("QUERY_STRING", ""), body)
         if answer is not None:
@@ -163,4 +164,5 @@ def app(environ, start_response):
     return [data]
 
 
+ec2_backends[ACCOUNT][REGION].snapshots.clear()  # moto brings some as samples
 run_simple("127.0.0.1", int(sys.argv[1]), app, threaded=True)
