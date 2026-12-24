@@ -1,0 +1,36 @@
+# 12. Argo CD applies what is in Git, nobody applies by hand
+
+**Status:** Accepted 2026-12-24
+
+## Context
+
+With `kubectl apply` from a laptop or from the CI, nobody can say afterwards what runs in the cluster and who changed it. And the CI needs the keys to the cluster.
+
+## Decision
+
+The cluster fetches its state from Git. Argo CD compares the two all the time, applies changes and reverts what was changed by hand. A release is a commit, and so is
+going back.
+
+## Consequences
+
+- Git shows who changed what, when and why. For a system about audits that fits well.
+- The CI needs no access to the cluster.
+- A cluster can be built again from the repository.
+- Secrets do not belong into Git, so they need a way of their own. Argo CD's documentation advises to let the cluster fetch them.
+- Fields that another controller changes, such as the number of pods, have to be excluded. Otherwise the two fight.
+
+## What speaks against it
+
+- A fix at three in the morning also needs a commit. Changes by hand disappear, which surprises whoever does not know it.
+- A wrong commit is applied just as reliably. A canary has to catch it, not Argo CD.
+- Going back in Git does not take back a database migration. Migrations must work with the version before.
+- For one cluster and one team it is one more system. Flux does the same and is smaller, but has no web page of its own to show.
+
+## What would change our mind
+
+If the cluster went away. Without Kubernetes there is no reason for Argo CD.
+
+Sources: [OpenGitOps principles](https://opengitops.dev/),
+[Argo CD: automated sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/),
+[Argo CD: secrets](https://argo-cd.readthedocs.io/en/stable/operator-manual/secret-management/),
+[CNCF: a skipped migration](https://www.cncf.io/blog/2026/11/20/when-a-sync-window-closes-how-argo-cd-self-heal-skipped-the-migration-hook/)

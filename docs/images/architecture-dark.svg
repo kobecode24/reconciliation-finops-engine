@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 560" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Architecture</title>
+<desc id="d">The browser asks the gateway for an address and sends the file straight to the object storage. The gateway tells the worker through Kafka. The worker reads the file, matches, and keeps its steps in Temporal and its data in PostgreSQL. A local AI model proposes matches. The audit log and the notifications read the events from Kafka.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a3adb8"/></marker></defs>
+<rect width="1080" height="560" rx="10" fill="#0d1117"/>
+<rect x="30" y="40" width="190" height="84" rx="8" fill="#0f2a1a" stroke="#4cc38a" stroke-width="1.5"/>
+<text x="125.0" y="70.0" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Two people</text>
+<text x="125.0" y="89.0" text-anchor="middle" font-size="13" fill="#a3adb8">one uploads and proposes,</text>
+<text x="125.0" y="106.0" text-anchor="middle" font-size="13" fill="#a3adb8">the other one approves</text>
+<rect x="30" y="220" width="190" height="70" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="125.0" y="251.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Dashboard</text>
+<text x="125.0" y="270.5" text-anchor="middle" font-size="13" fill="#a3adb8">React, in the browser</text>
+<rect x="350" y="220" width="190" height="70" rx="8" fill="#10233f" stroke="#5b9bff" stroke-width="1.5"/>
+<text x="445.0" y="251.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Gateway</text>
+<text x="445.0" y="270.5" text-anchor="middle" font-size="13" fill="#a3adb8">login, limits, signed uploads</text>
+<rect x="350" y="40" width="190" height="70" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="445.0" y="71.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Object storage</text>
+<text x="445.0" y="90.5" text-anchor="middle" font-size="13" fill="#a3adb8">the files, as uploaded</text>
+<rect x="350" y="400" width="190" height="70" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="445.0" y="431.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Keycloak</text>
+<text x="445.0" y="450.5" text-anchor="middle" font-size="13" fill="#a3adb8">users and organizations</text>
+<rect x="650" y="220" width="130" height="70" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="715.0" y="251.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Kafka</text>
+<text x="715.0" y="270.5" text-anchor="middle" font-size="13" fill="#a3adb8">events</text>
+<rect x="850" y="150" width="200" height="120" rx="8" fill="#10233f" stroke="#5b9bff" stroke-width="1.5"/>
+<text x="950.0" y="198.0" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Worker</text>
+<text x="950.0" y="217.0" text-anchor="middle" font-size="13" fill="#a3adb8">import, matching,</text>
+<text x="950.0" y="234.0" text-anchor="middle" font-size="13" fill="#a3adb8">proposals, reports</text>
+<rect x="850" y="40" width="200" height="60" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="950.0" y="66.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Temporal</text>
+<text x="950.0" y="85.5" text-anchor="middle" font-size="13" fill="#a3adb8">remembers every step</text>
+<rect x="850" y="340" width="200" height="76" rx="8" fill="#161b22" stroke="#4b5563" stroke-width="1.5"/>
+<text x="950.0" y="366.0" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">PostgreSQL</text>
+<text x="950.0" y="385.0" text-anchor="middle" font-size="13" fill="#a3adb8">every row belongs to</text>
+<text x="950.0" y="402.0" text-anchor="middle" font-size="13" fill="#a3adb8">one organization</text>
+<rect x="850" y="450" width="200" height="76" rx="8" fill="#33260c" stroke="#e0a83a" stroke-width="1.5"/>
+<text x="950.0" y="484.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Local AI model</text>
+<text x="950.0" y="503.5" text-anchor="middle" font-size="13" fill="#a3adb8">proposes, can only read</text>
+<rect x="600" y="340" width="180" height="66" rx="8" fill="#10233f" stroke="#5b9bff" stroke-width="1.5"/>
+<text x="690.0" y="369.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Audit log</text>
+<text x="690.0" y="388.5" text-anchor="middle" font-size="13" fill="#a3adb8">hash chain</text>
+<rect x="600" y="440" width="180" height="66" rx="8" fill="#10233f" stroke="#5b9bff" stroke-width="1.5"/>
+<text x="690.0" y="469.5" text-anchor="middle" font-size="16" font-weight="600" fill="#e6edf3">Notifications</text>
+<text x="690.0" y="488.5" text-anchor="middle" font-size="13" fill="#a3adb8">browser, mail, Slack</text>
+<path d="M125 124 V216" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M220 255 H346" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="283" y="245" text-anchor="middle" font-size="13" fill="#a3adb8">API</text>
+<path d="M200 220 V160 H300 V75 H346" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="252" y="152" text-anchor="middle" font-size="13" fill="#a3adb8">the file</text>
+<path d="M445 290 V396" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="453" y="348" text-anchor="start" font-size="13" fill="#a3adb8">who is it?</text>
+<path d="M540 255 H646" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="593" y="245" text-anchor="middle" font-size="13" fill="#a3adb8">“file is here”</text>
+<path d="M780 240 H846" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M540 75 H810 V180 H846" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="675" y="65" text-anchor="middle" font-size="13" fill="#a3adb8">reads the file</text>
+<path d="M950 100 V146" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M950 270 V336" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="958" y="308" text-anchor="start" font-size="13" fill="#a3adb8">change + event</text>
+<path d="M1050 225 H1066 V488 H1054" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M690 290 V336" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M730 290 V318 H808 V473 H784" fill="none" stroke="#a3adb8" stroke-width="1.6" marker-end="url(#a)"/>
+</svg>

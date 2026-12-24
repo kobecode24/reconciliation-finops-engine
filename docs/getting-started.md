@@ -1,13 +1,13 @@
 # Getting started
 
+Only want to look at it? `make demo` needs nothing but Docker and `make`, see [demo](../demo/README.md). This page is about running it from the source code.
+
 ## Run it
 
 You need Docker, Java 21, Maven, Node 22 and `make`. The first start takes a few minutes, because
 MinIO is built from source (it publishes no images any more). Scanned statements also need
 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) with its language files; the
 container image of the worker has it.
-
-On a laptop with 16 GB, read the [workstation guide](developer-setup.md) first.
 
 ```bash
 make up build services
@@ -37,6 +37,8 @@ Open <http://localhost:5173> and sign in. The password is the user name plus `12
 The quickest tour: sign in as `maker`, choose **Demo data**, then look at **Reconciliations**. Sign in
 as `checker` in a private window to decide on the proposals and sign off.
 
+![Two proposals wait for the decision of a second person](images/review.png)
+
 | Address | What |
 |---|---|
 | <http://localhost:8080/swagger-ui.html> | API of all services |
@@ -62,51 +64,15 @@ the business, the goals (SLO), the services, the JVM, Kafka, Temporal, PostgreSQ
 to its trace and from there to its log lines. For alerts in Slack put the address of an incoming webhook into
 `monitoring/alertmanager/slack-url`. Each alert links to [what to do](runbooks/alerts.md).
 
-**Kubernetes:** `make cluster` starts everything in a [kind](https://kind.sigs.k8s.io/) cluster on your machine, see
-[chaos report](chaos-report.md).
+**Kubernetes:** `make cluster` starts everything in a cluster on your machine, see [k8s](../k8s/README.md).
 
-## How it works
+**Memory:** the containers need about 2 GB and the four services up to 1 GB each. The language model needs 3 GB more, and `make cluster` about 10 GB.
+On Windows, WSL 2 only gets half of the memory. If that is not enough, raise it in `%UserProfile%\.wslconfig` and run `wsl --shutdown`:
 
+```ini
+[wsl2]
+memory=12GB
 ```
-Browser ── 1. ask for an address ──► Gateway ── 3. "file is there" ──► Kafka ──► Worker
-   └────── 2. the file itself ─────► MinIO  ◄──────── 4. reads it ────────────────┘
-```
-
-1. **Import.** The worker finds the format from the content, checks that opening balance plus
-   movements gives the closing balance, and stores all rows or none.
-2. **Matching.** A run takes everything that is open on an account until the end of the period.
-   Five passes, from strict to tolerant: same reference, same amount, similar amount and name, one
-   payment for several invoices, other currency. If two candidates fit equally well, a person decides.
-3. **Suggestions.** For what is left, code picks up to 8 candidates whose amount and date fit, and a
-   local language model says which company it is, if any. If people have decided before who is behind a name, that is
-   looked up instead. The result is only a proposal: a person decides.
-4. **Open items.** What has no match gets a reason, a due date and an assignee, and is offered to the
-   next run again.
-5. **Second person.** Nobody can approve their own proposal or a match in a file they uploaded.
-6. **Sign-off.** Freezes the run and stores its report.
-
-| Part | Where |
-|---|---|
-| Matching rules | `reconciliation-worker/.../matching/Matcher.java` |
-| Questions to the model | `reconciliation-worker/.../ai/` |
-| File formats | `reconciliation-worker/.../parser/` |
-| Workflows | `reconciliation-worker/.../workflow/` |
-| Tables | `*/src/main/resources/db/changelog/changes/` |
-| Tenants, tokens, dead-letter topics | `common/` |
-| What services expect from each other | [`contracts/`](../contracts/README.md) |
-| Metrics, alerts, dashboards | `monitoring/` |
-
-**Tenants.** The organization in the token decides what a user sees. PostgreSQL enforces it with
-row-level security: the services connect as `finops_app`, which owns no table, and every connection
-is told its tenant. Kafka messages and workflows carry the tenant with them.
-
-**Events.** A change and its events are stored in one transaction (outbox). The relay sends them
-inside a transaction that locks them, so a crash cannot lose one; it can only send one twice, and
-the audit log ignores the second.
-
-**Audit log.** Every entry contains the hash of the one before it, and the database refuses changes.
-Once a day the newest hash goes to a locked bucket, which finds even a log that was rewritten as a
-whole. Months older than 13 move to that bucket and stay for seven years.
 
 ## File formats
 

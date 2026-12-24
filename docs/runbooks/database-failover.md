@@ -1,63 +1,49 @@
-# Database Failover Runbook
+# The database is gone
 
-## PostgreSQL Health Check
+The commands are for Docker Compose; in Kubernetes put `kubectl -n finops exec` and the name of the PostgreSQL pod in front instead of `docker exec finops-postgres`.
 
-```bash
-# Check active connections
-kubectl exec -it postgres-0 -n finops -- \
-  psql -U finops -c "SELECT count(*) FROM pg_stat_activity;"
+## What happens by itself
 
-# Check replication status (Multi-AZ)
-kubectl exec -it postgres-0 -n finops -- \
-  psql -U finops -c "SELECT * FROM pg_stat_replication;"
+The services try again until it is back. Imports and runs go on where they were, for about ten minutes; after that they are marked as failed and have to be started again.
+A connection that gets no answer is given up after 60 seconds. In the [chaos test](../chaos-report.md) everything was finished 146 seconds after the database was killed, with nothing lost.
 
-# Check for long-running queries (> 30s)
-kubectl exec -it postgres-0 -n finops -- \
-  psql -U finops -c "SELECT pid, now() - pg_stat_activity.query_start AS duration, query
-    FROM pg_stat_activity WHERE state != 'idle' AND now() - pg_stat_activity.query_start > interval '30 seconds';"
-```
+Docker Compose has one database and no backup: if its volume is lost, the data is gone.
 
-## Liquibase Lock Recovery
-
-**Symptom:** Services stuck on startup with "Waiting for changelog lock"
-
-```sql
--- Emergency: Release stale Liquibase lock
-UPDATE DATABASECHANGELOGLOCK
-SET LOCKED = FALSE, LOCKGRANTED = NULL, LOCKEDBY = NULL
-WHERE ID = 1;
-```
-
-> ⚠️ Only run this if you've confirmed no other migration is actively running.
-
-## Connection Pool Exhaustion
-
-**Symptom:** `finops-worker-pool - Connection is not available, request timed out`, alert [DatabasePoolExhausted](alerts.md#databasepoolexhausted)
+## Is it running?
 
 ```bash
-# Check HikariCP metrics
-curl -s http://reconciliation-worker:8081/actuator/prometheus | grep hikaricp_connections
-
-# If max connections hit, check for leaked connections
-kubectl exec -it postgres-0 -n finops -- \
-  psql -U finops -c "SELECT * FROM pg_stat_activity WHERE state = 'idle in transaction';"
+docker exec finops-postgres pg_isready -U finops -d finops
 ```
 
-### Recovery:
-1. Kill idle-in-transaction sessions: `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = 'idle in transaction' AND query_start < now() - interval '5 minutes';`
-2. Restart affected service: `kubectl rollout restart deployment/reconciliation-worker -n finops`
-3. Review `spring.datasource.hikari.maximum-pool-size` in `application.yml`
+```bash
+docker logs --tail 50 finops-postgres
+```
 
-## AWS RDS Failover (Production)
+*No space left on device* is the usual reason why it does not start: make the volume larger, never delete files in it by hand.
 
-| Scenario | Action |
-|----------|--------|
-| Primary instance failure | RDS auto-promotes standby within ~60s. Application reconnects via DNS. |
-| AZ-level outage | Multi-AZ standby takes over. No data loss (synchronous replication). |
-| Manual failover | `aws rds reboot-db-instance --db-instance-identifier finops-db --force-failover` |
+## A service does not start: "Waiting for changelog lock"
 
-### Post-Failover Checklist:
-1. Verify Liquibase lock is released
-2. Confirm all service pods reconnected (check HikariCP active connections)
-3. Verify Outbox Relay resumed publishing
-4. Check for any stuck Temporal workflows
+A service was killed during its migration and left the lock behind. First make sure that no other one is migrating, then:
+
+```bash
+docker exec finops-postgres psql -U finops -c "UPDATE databasechangeloglock SET locked = false, lockgranted = NULL, lockedby = NULL WHERE id = 1"
+```
+
+The worker and the audit service share this lock. The row 1000 belongs to Keycloak, which keeps its data in the same database.
+
+## After it is back
+
+1. Are the services connected again? There should be connections of the user `finops_app`:
+
+   ```bash
+   docker exec finops-postgres psql -U finops -c "SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'finops' GROUP BY usename"
+   ```
+2. Do the events go out again? This number has to fall to 0:
+
+   ```bash
+   docker exec finops-postgres psql -U finops -c "SELECT count(*) FROM outbox_events"
+   ```
+3. Did something give up in the meantime? `SELECT file_name, error_message FROM reconciliation_batches WHERE status = 'FAILED'`. Upload these files again.
+4. Is the audit log complete? *Audit* in the dashboard, **Check integrity**.
+
+No free connections although the database is running: [DatabasePoolExhausted](alerts.md#databasepoolexhausted).

@@ -20,7 +20,7 @@ Prometheus could not reach the service for 2 minutes.
 More than 5% of the requests to one service fail with a 5xx.
 
 1. Which endpoint? *Services → Failed requests per second*.
-2. All of them: usually a database, Kafka or Keycloak that is gone. `curl localhost:8081/actuator/health` names it.
+2. All of them: usually the database, Kafka or Keycloak is gone. `docker ps -a` shows which one, and the log of the service names it.
 3. One endpoint, since a deployment: go back to the version before.
 
 ## HighLatencyP99
