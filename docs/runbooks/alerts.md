@@ -8,6 +8,8 @@ Every alert in Slack links to its section here. The commands are for Docker Comp
 | Restart | `kubectl -n finops delete pod -l app=<service>`, new ones start by themselves |
 | Change something | in Git. Argo CD reverts what is changed by hand |
 
+Grafana is at <https://grafana.finops.localhost:8443> and the workflows are at <https://temporal.finops.localhost:8443>. `k8s/cluster.sh passwords` shows the passwords.
+
 There the worker has two parts: `reconciliation-api` answers people and reads messages from Kafka, `reconciliation-worker` runs the imports and reconciliations.
 
 Start with the [overview](http://localhost:3000/d/finops-overview). From there: error in the
@@ -63,7 +65,7 @@ See [database failover](database-failover.md). The services connect again by the
 
 ## StorageAlmostFull
 
-New uploads are refused with *507* before long. Files that are being processed are not affected.
+New uploads are refused before long, with *507* if the disk is full or *400* if the bucket has reached its limit. Files that are being processed are not affected.
 
 1. How much is left? `docker exec finops-minio df -h /data`, in a local cluster `kubectl -n finops exec minio-0 -- df -h /data`, also for `minio-1` and
    `minio-2`. In AWS the files are in S3, which does not fill up.
@@ -72,7 +74,8 @@ New uploads are refused with *507* before long. Files that are being processed a
 
 ## DeadLetterEvents
 
-A message failed several times and was put aside, so that the ones behind it can go on.
+A message failed five times for a reason of its own and was put aside, so that the ones behind it can go on. A database or a Temporal that is away does not cause this:
+then the consumers wait.
 
 1. The reason is in the header `kafka_dlt-exception-message`:
 
@@ -88,6 +91,7 @@ Events are stored but do not reach Kafka. No data is lost, but audit log and not
 
 1. Is Kafka running? `docker ps`.
 2. `SELECT topic, count(*), max(retry_count), max(last_error) FROM outbox_events GROUP BY topic;`
+   Only one topic: it is missing or broken. The events of the others go on.
 
 ## KafkaConsumerLag
 

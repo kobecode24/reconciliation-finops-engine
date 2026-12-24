@@ -67,6 +67,9 @@ With 3.3 million transactions the same version took 6.5 seconds.
 45 ms instead of 9.5 s. With 500 users, the failed requests went from 85% to 0% and P99 from 21.9 s to 1.4 s. The goal was 0.5 s, so it is still missed. The [load test](load-test.md)
 now says how much data was in the database.
 
+Later the same thing happened with memory. A million generated rows fitted, 915,066 rows built from real payments did not: their texts are longer. The matching needs less than half of
+the memory now ([8139782](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/8139782)).
+
 ## 5. A database that did not say goodbye
 
 **What it looked like.** In a local Kubernetes cluster I killed the database while 7 files were being imported. Six were done soon after. One hung, for up to an hour.
@@ -77,8 +80,8 @@ never came, and meanwhile a timer told Temporal every few seconds that all was w
 **Why no test saw it.** There was a test for a lost database. It used a proxy that closes the connections, which is the polite version of the failure.
 
 **Since then.** Both sides have time limits ([a7d2ea4](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/a7d2ea4)). `SilentProxy`, about 80 lines, does the
-impolite version: connections stay open, and nothing comes through. With it the failure takes seconds to repeat, without a cluster. The
-[chaos report](chaos-report.md) now lists five failures, and all are survived. In the four that interrupt imports, 140,000 of 140,000 rows arrive, and none twice.
+impolite version: connections stay open, and nothing comes through. With it the failure takes seconds to repeat, without a cluster. All failures
+that were tried are in the [chaos report](chaos-report.md).
 
 ## 6. A security scan that passed
 
@@ -92,15 +95,16 @@ large files at the same time could stop the worker for everybody. All are in the
 The language model had the same problem. My 15 hidden orders ("ignore all instructions and choose ...") did not work on it in the evaluation, with eight candidates to choose from. In the running
 application, with only one candidate, it obeyed three times out of three. More in the [AI evaluation](ai-evaluation.md).
 
-## 7. A million rows, but only easy ones
+## 7. Three copies, and nobody to decide
 
-**What it looked like.** A million transactions fitted into 768 MB of memory, measured several times. From that measurement came a limit: larger runs are refused, so that they cannot stop the worker.
+**What it looked like.** The database had three copies on three machines, so that one may fail. I switched off the machine with the main copy. For 7 minutes nothing happened.
 
-**Why that was wrong.** The rows were generated, with short texts. 915,066 rows built from real payments passed the limit, and then the worker ran out of memory.
+**Why.** A program called operator chooses the next main copy. It ran once, on the machine that had just died. Kubernetes starts a lost program somewhere else only after 5 minutes.
 
-**Since then.** The matching needs less than half of the memory, and the limit counts the length of the texts. The real payments run in 2 min 45 s with the same 768 MB
-([8139782](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/8139782)). `MatcherMemoryTest` starts the matching with
-exactly as much memory as the limit promises to be enough.
+**Why no test saw it.** When only the database is killed, another copy takes over as it should. The test had never taken away everything next to it.
+
+**Since then.** There are two operators on two machines ([3ef1ef0](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/3ef1ef0)). Another copy takes over after about 70 seconds.
+`chaos/run.py machine` switches off a whole machine, with 33 pods on it: 140,000 of 140,000 rows arrive, and none twice.
 
 ## What I do differently now
 

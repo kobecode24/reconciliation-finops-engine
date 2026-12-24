@@ -22,6 +22,7 @@ The Temporal Worker Controller runs the old and the new version side by side, se
 - An old version is needed for about 6 hours more, in rare cases 12. During that time two versions run and need memory.
 - Tested against a real Temporal server (`WorkerVersionsTest`): an open review survives a release with other steps, a decision in the moment of the move is not lost, and
   nobody is reminded twice. As a counter-check, the same change without versions breaks the review.
+- Also tried in the cluster: a version with an incompatible workflow was released while a review was open. It had the new work 99 seconds after the merge, and both the old and a new run completed.
 - All versions share one database. A migration must leave everything in place that an older version still uses.
 - Not only the workflow: the steps (activities) of an old workflow also run on the old version.
 

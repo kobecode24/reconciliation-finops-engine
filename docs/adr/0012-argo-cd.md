@@ -15,14 +15,17 @@ going back.
 
 - Git shows who changed what, when and why. For a system about audits that fits well.
 - The CI needs no access to the cluster.
-- A cluster can be built again from the repository.
+- A cluster can be built again from the repository. The local one starts from nothing in 20 minutes.
+- Measured there: a merge is live after 50 seconds, and a change by hand is put back after 14 seconds.
+- It says "Healthy" about kinds of objects that it does not know. It needs a check for each of them, or a broken release looks fine.
 - Secrets do not belong into Git, so they need a way of their own. Argo CD's documentation advises to let the cluster fetch them.
 - Fields that another controller changes, such as the number of pods, have to be excluded. Otherwise the two fight.
 
 ## What speaks against it
 
 - A fix at three in the morning also needs a commit. Changes by hand disappear, which surprises whoever does not know it.
-- A wrong commit is applied just as reliably. A canary has to catch it, not Argo CD.
+- A wrong commit is applied just as reliably. A canary has to catch it, not Argo CD. Measured: a bad version of the gateway got 20% of the visitors and
+  was taken back after 45 seconds. 124 of 1,808 calls failed until then, none after.
 - Going back in Git does not take back a database migration. Migrations must work with the version before.
 - For one cluster and one team it is one more system. Flux does the same and is smaller, but has no web page of its own to show.
 

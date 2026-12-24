@@ -12,7 +12,7 @@ Two workflows in Temporal: `ImportWorkflow` for a file and `RunWorkflow` for a r
 
 ## Consequences
 
-- When a worker dies, another one goes on after 30 seconds without a heartbeat. Measured: with both workers killed, 7 files were complete after 47 seconds
+- When a worker dies, another one goes on after 30 seconds without a heartbeat. Measured: with all workers killed, 7 files were complete after 47 seconds on a quiet computer and after 197 on a full one
   ([chaos report](../chaos-report.md)).
 - Waiting for days is one line of code and costs no thread.
 - Workflow code is replayed, so it must not use the clock, random numbers or the database directly. A test checks that (`ArchitectureTest`).

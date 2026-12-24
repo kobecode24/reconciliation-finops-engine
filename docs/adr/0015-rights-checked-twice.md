@@ -17,7 +17,8 @@ Both check the signature of the token themselves.
 
 ## Consequences
 
-- A right can be taken away without a release and without a restart. The change counts within a minute.
+- A right can be taken away without a release and without a restart. Measured: it counted 81 seconds after the merge.
+- Attempts to get around the check with odd spellings of a path did not work. A double slash did at first.
 - All rights of the API are on one page that an auditor can read. `opa/authz_test.rego` tests them.
 - A forgotten check in a service is covered by the entry, and a call that gets around the entry by the services.
 - The entry can only take away. To give a role something new, the service has to allow it too, and that is a release.

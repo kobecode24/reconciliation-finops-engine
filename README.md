@@ -24,18 +24,19 @@ Java 21 and Spring Boot 4.2, React, Kafka, Temporal, PostgreSQL, Keycloak, Ollam
 
 ## What is proven
 
-Everything measured on one machine with 4 cores and 16 GB, load generator included.
+Everything measured on one machine with 4 cores and 16 GB, load generator included. For failures and releases it ran a Kubernetes cluster of four "machines".
 
 | | Result | How |
 |---|---|---|
 | Speed | 915,066 transactions, built from real payments, in 2 min 45 s. 1,000,000 generated ones in 3 min 21 s. Both with 768 MB of heap | [Load test](docs/load-test.md) |
 | Users | 500 at the same time: no errors, P99 1.4 s. Before the fixes: 85% errors, 21.9 s | [Load test](docs/load-test.md) |
-| Failures | Worker, Kafka broker, database, network or storage fails: 5 of 5 survived, nothing lost or doubled | [Chaos report](docs/chaos-report.md) |
+| Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled | [Chaos report](docs/chaos-report.md) |
+| Releases | A bad version gets at most 20% of the visitors and is taken back after 45 s. Open reviews survive a new version of their workflow | [Kubernetes](k8s/README.md) |
 | AI | 124 of 128 proposals right (97%), finds 84% of the matches that the rules cannot find | [AI evaluation](docs/ai-evaluation.md) |
 | Tests | 428 Java, 129 dashboard, 46 Python, 5 in the browser. 94% of the lines, and 89% of 292 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
 
 **Missed:** the goals were a P99 below 500 ms with 500 users, and 10,000 transactions per second. It reaches 1.4 s and about 5,000.
-**Not proven:** the AI cases are made up, and no company has used it with its own data yet.
+**Not proven:** it has never run in a real AWS account, the AI cases are made up, and no company has used it with its own data yet.
 
 What I learned most from: [the bugs that all tests missed](docs/case-study.md).
 
@@ -52,7 +53,7 @@ make demo
 | [Demo](demo/README.md) | the quick start, and the public demo |
 | [Getting started](docs/getting-started.md) | users, file formats, running it from the source code, tests |
 | [Kubernetes](k8s/README.md) | the full platform in a cluster on your machine, with `make cluster` |
-| [AWS](terraform/README.md) | the same with Terraform |
+| [AWS](terraform/README.md) | the same with Terraform. Not tried in a real account |
 | [Sample files](samples/README.md) | statements to upload |
 
 ## Read more

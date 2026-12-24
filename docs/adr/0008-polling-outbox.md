@@ -14,10 +14,11 @@ transaction. The alternative was Debezium, which reads the log of the database.
 
 ## Consequences
 
-- No further system. About 100 lines (`OutboxRelay`).
+- No further system. About 130 lines (`OutboxRelay`).
 - An event leaves up to half a second later. Nobody notices that here.
 - A crash can send an event twice, never lose one. All readers ignore what they already know. The chaos tests found nothing lost and nothing doubled.
 - The metric `finops_outbox_pending` shows a backlog, and an alert watches it.
+- A topic that is missing or broken holds back only its own events. At first it held back all of them, see the [chaos report](../chaos-report.md).
 - The order is kept only as long as nothing fails: after an error, later events overtake the failed one.
 
 ## What speaks against it

@@ -9,7 +9,20 @@
 | Data of another organization | nothing is visible | `ReconciliationIntegrationTest`, `AuditServiceIntegrationTest`, `NotificationServiceIntegrationTest`. The database enforces it (row-level security) | passed, as 404 and not 403: a 403 would tell that the data exists |
 | SQL in a field | no effect | `ReconciliationIntegrationTest.sqlInjection` and the scan below | passed |
 | File over 50 MB | 413 | `GatewayIntegrationTest`. The size is part of the signed upload address, so a larger file than announced is refused, too | passed |
-| Access without the service mesh | refused | **Open.** There is no mesh yet, see 6.6 in the [roadmap](ROADMAP.md) | not tested |
+| Access without the service mesh | refused | `k8s/prove.py mesh`, from a pod outside of the mesh, with the network rules switched off so that only the mesh is left | passed: 12 of 12 services refuse. Counter-check: with encryption the database answers |
+
+## In the cluster
+
+Measured on 2026-12-24 with [`k8s/prove.py`](../k8s/prove.py) in the local cluster.
+
+| Test | Result |
+|---|---|
+| Who reaches whom? 84 connections between services were tried | 16 are open, exactly those in [the table](../k8s/platform/access.py). 68 are refused, among them notification to the database |
+| A call without a login | 401, already at the entry |
+| Getting around the check at the entry: another host, upper case, encoded and double slashes, `..` in the path | none worked |
+| A right is taken away in Git | the call is refused 81 s after the merge, and no pod restarted |
+
+At first a call with a double slash was not checked at the entry, only in the service. The gateway now puts such paths in order before it asks.
 
 ## Scan of the running system
 

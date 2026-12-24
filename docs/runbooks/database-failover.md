@@ -5,7 +5,7 @@ The commands are for Docker Compose. For Kubernetes see [below](#in-kubernetes).
 ## What happens by itself
 
 The services try again until it is back. Imports and runs go on where they were, for about ten minutes; after that they are marked as failed and have to be started again.
-A connection that gets no answer is given up after 60 seconds. In the [chaos test](../chaos-report.md) everything was finished 146 seconds after the database was killed, with nothing lost.
+A connection that gets no answer is given up after 60 seconds. Messages in Kafka wait until it is back, without a limit and without ending up as dead letters.
 
 Docker Compose has one database and no backup: if its volume is lost, the data is gone.
 
@@ -52,7 +52,8 @@ No free connections although the database is running: [DatabasePoolExhausted](al
 
 CloudNativePG runs three copies, `postgres-1` to `postgres-3`, each in another zone. The services write to the address `postgres-rw`, which always leads to the current main copy.
 
-If the main copy is lost, the operator makes another one the main copy. A change counts once it is on two of the three, so nothing confirmed is lost. With only one copy left, nothing can be written until a
+If the main copy is lost, the operator makes another one the main copy. A change counts once it is on two of the three, so nothing confirmed is lost. Measured: about 70 seconds until another copy takes over
+when its machine dies, and everything finished after 95 seconds when only the database is killed ([chaos report](../chaos-report.md)). With only one copy left, nothing can be written until a
 second one is back.
 
 Which one is the main copy, and are all three healthy?
@@ -63,6 +64,12 @@ kubectl -n finops get cluster postgres
 
 ```bash
 kubectl -n finops get pods -l cnpg.io/cluster=postgres -L cnpg.io/instanceRole
+```
+
+Nobody takes over? The operator decides that, so look whether it runs:
+
+```bash
+kubectl -n cnpg-system get pods -o wide
 ```
 
 For the SQL above, use the pod with the role `primary`, for example:

@@ -13,7 +13,9 @@ AWS. Files stay in S3 there, because MinIO speaks the same language.
 
 ## Consequences
 
-- A failure can be tried at home: stop a machine of the local cluster and watch the replica take over.
+- A failure can be tried at home. Measured: when the machine with the main database is switched off, another copy takes over after about 70 seconds, and nothing is lost
+  ([chaos report](../chaos-report.md)).
+- It has to be tried. At first nobody took over for 7 minutes, because the only copy of the operator was on the machine that died. With RDS somebody else would have found that.
 - One way to describe everything, in Git, and no lock-in to AWS.
 - Three operators more, which need updates themselves.
 - We are responsible for what AWS would do: backups and proof that they can be restored, updates, disk space, monitoring.

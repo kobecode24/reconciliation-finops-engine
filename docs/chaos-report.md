@@ -1,26 +1,39 @@
 # Chaos report
 
-What happens to files that are being processed when a part of the system disappears? Measured on 2026-12-23 in a local
-[kind](https://kind.sigs.k8s.io/) cluster (Kubernetes 1.36, one machine with 4 cores) with `chaos/run.py`: 2 workers, 3 Kafka brokers,
-one each of everything else.
+What happens to files that are being processed when a part of the system disappears? Measured on 2026-12-24 with `chaos/run.py` in the local cluster of
+[`make cluster`](../k8s/README.md): Kubernetes 1.37 with four "machines", three copies of the database, three Kafka brokers and two or more of each service except the notifications. All of it runs on
+one computer with 4 cores and 16 GB, together with the mesh, Argo CD, the monitoring and the language model.
 
-Each scenario uploads 6 files with 20,000 rows each, breaks something while all of them are being imported, uploads a 7th file while it is
+Each scenario uploads 6 files with 20,000 rows each, breaks something while they are being imported, uploads a 7th file while it is
 broken, and then counts in the database.
 
 | What breaks | All files done after | Rows | Doubled | In the audit log | Result |
 |---|---|---|---|---|---|
-| Both workers are killed | 47 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
-| One of three Kafka brokers is gone and stays away | 9 s, as if nothing had happened | 140,000 of 140,000 | 0 | 7 of 7 | passed |
-| The database is killed | 146 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
-| The workers have no network for 40 s | 63 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
-| The file storage is full | - | - | - | - | passed: uploads are refused with 507, nothing half-finished is left, and it goes on when there is space |
+| All workers are killed | 197 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
+| One of three Kafka brokers is killed | 28 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
+| The main copy of the database is killed | 95 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
+| **A whole machine is switched off**, the one with the main database and 32 other pods, and stays off | 201 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
+| The workers have no network for 40 s | 48 s | 140,000 of 140,000 | 0 | 7 of 7 | passed |
+| The file storage is full | - | - | - | - | passed: uploads are refused, nothing half-finished is left, and it goes on when there is space |
 
-The 7th file was accepted in every case, sometimes after a few attempts, as a user would make them. The alerts `ServiceDown` and
-`HighErrorRate` fired. The database takes longest because the worker waits 60 seconds for an answer before it gives a connection up.
+No event was left over in any case. When the machine is lost, another copy of the database takes over after about 70 seconds. The workers take long because new ones start slowly
+on a computer that is already full: in the first round, a day earlier and with much less running next to them, it was 47 s.
 
 ## What it found
 
-The first runs did not pass. The unit and integration tests were green all the time; these only showed in a real cluster:
+The unit and integration tests were green all the time. These only showed in a real cluster.
+
+**Second round, with operators, three copies and a mesh:**
+
+| Found | Consequence | Fix |
+|---|---|---|
+| The notification service started before Kafka. Its topic was never created, and nobody said so. The outbox sends in batches, and one missing topic stopped the whole batch | No event of any service went out, and new runs did not start | A service does not start without its topics. A topic that does not work holds back only its own events (`outboxOnlyHoldsBackTheBrokenTopic`). The runs that hung then finished by themselves |
+| Three copies of the database, but the operator that chooses the next main copy ran only once, on the machine that died. Kubernetes moves a pod only after 5 minutes | Nobody took over for 7 minutes | Two copies of the operator, its backup plugin and other parts that everything needs. The remaining operators move after 30 s. Now it takes about 70 s |
+| Every worker kept 25 database connections, also when idle. With 8 workers and the rest it was 233, at about 5 MB each | Kubernetes killed the main database for its memory, and then the next copy too | At most 8 for each instance, 2 when idle |
+| While the database was away, consumers gave up after 5 attempts and put good messages aside | Nothing was lost, but somebody would have had to send them again | They wait as long as the database or Temporal is away. Only messages that fail for their own reason are put aside |
+| Argo CD showed "Healthy" although no worker and no login existed, because it does not know these kinds of objects | A broken release would have looked fine | Health checks for them |
+
+**First round, on 2026-12-23, with one copy of the database:**
 
 | Found | Consequence | Fix |
 |---|---|---|
@@ -38,12 +51,13 @@ The first runs did not pass. The unit and integration tests were green all the t
 
 - `kubectl` and the firewall of the node instead of Chaos Mesh, as the plan said. It needs no privileged pods, and unlike Chaos Mesh the script counts
   afterwards.
-- Everything is on one node. The loss of a machine is not tested.
-- The database is one instance with a volume. A failover to a replica (Multi-AZ in AWS) should look the same to the services, but is not tested.
+- The four machines share one computer. If it is busy, everything becomes slow together, so the times are not those of a real cluster. The loss of a whole
+  data center in AWS should look like the loss of a machine here, but is not tested.
+- The times are single measurements, not averages.
 
 ## Repeat it
 
-You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl` and about 10 GB of free memory.
+What you need for it is in [k8s](../k8s/README.md).
 
 ```bash
 make cluster
@@ -57,4 +71,4 @@ chaos/run.py
 make cluster-down
 ```
 
-Scenarios can be chosen: `chaos/run.py worker kafka`. Grafana is at <http://localhost:13000> (`admin` / `admin`).
+Scenarios can be chosen: `chaos/run.py worker machine`. To watch, open Grafana at <https://grafana.finops.localhost:8443>. `k8s/cluster.sh passwords` shows the password.

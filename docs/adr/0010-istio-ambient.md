@@ -20,6 +20,7 @@ The alternative is a proxy inside every pod (*sidecar*).
 - Rules can name a service ("only the gateway may call the worker") and not only an address.
 - Rules about paths only work where there is a waypoint.
 - To an ordinary network rule all traffic of the mesh looks the same, see [record 14](0014-two-layers-of-network-rules.md).
+- Measured in the local cluster: a pod outside of the mesh is refused by 12 of 12 services, also with the network rules switched off.
 
 ## What speaks against it
 
