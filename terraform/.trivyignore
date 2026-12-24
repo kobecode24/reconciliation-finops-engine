@@ -1,0 +1,2 @@
+# Machines may open any connection to the outside: images come from several registries, and NetworkPolicies limit the pods
+AWS-0104

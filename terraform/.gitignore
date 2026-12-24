@@ -1,0 +1,9 @@
+# The .gitignore above leaves these out, but here they belong into git: checksums of the providers,
+# and settings without anything private
+!.terraform.lock.hcl
+!environments/*.tfvars
+
+# Values of your own account, see README.md
+local.auto.tfvars
+backend.hcl
+*.tfplan
