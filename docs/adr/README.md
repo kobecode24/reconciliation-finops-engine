@@ -17,7 +17,7 @@ would change our mind.
 | [10](0010-istio-ambient.md) | Encrypted service traffic with Istio ambient, without sidecars | Accepted |
 | [11](0011-operators-instead-of-managed-services.md) | Databases by operators in the cluster, also on AWS | Accepted |
 | [12](0012-argo-cd.md) | Argo CD applies what is in Git, nobody applies by hand | Accepted |
-| [13](0013-pinned-workflow-versions.md) | A workflow stays on the version it started with | Accepted |
+| [13](0013-pinned-workflow-versions.md) | A workflow changes its version only when it pauses | Accepted |
 | [14](0014-two-layers-of-network-rules.md) | Two layers of network rules | Accepted |
 | [15](0015-rights-checked-twice.md) | Rights are checked twice, at the entry and in the services | Accepted |
 

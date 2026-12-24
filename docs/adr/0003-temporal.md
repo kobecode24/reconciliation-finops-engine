@@ -20,7 +20,7 @@ Two workflows in Temporal: `ImportWorkflow` for a file and `RunWorkflow` for a r
 - One more server with its own database.
 
 **Corrected:** the first version of this record promised that an import resumes at the last chunk, and that large files continue in a new workflow
-(`ContinueAsNew`). Neither is true today. An import stores all rows or none, and starts again from the beginning. That is simpler, and 500,000 rows per file take 40 seconds.
+(`ContinueAsNew`). Neither is true today; continuing as new is only used to [change the version](0013-pinned-workflow-versions.md). An import stores all rows or none, and starts again from the beginning. That is simpler, and 500,000 rows per file take 40 seconds.
 
 ## What speaks against it
 
