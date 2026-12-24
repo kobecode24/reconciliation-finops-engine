@@ -1,0 +1,33 @@
+# Sends a new version a part of the traffic first, and takes it back if the measurements are bad
+namespace: argo-rollouts
+resources:
+  - namespace.yaml
+  - https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/install.yaml
+  - gateway-plugin.yaml
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: argo-rollouts }
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: gateway-plugin
+                image: ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi:v0.18.0
+                command: [cp, /bin/rollouts-plugin-trafficrouter-gatewayapi, /plugins/gateway-api]
+                volumeMounts: [{ name: plugins, mountPath: /plugins }]
+            containers:
+              - name: argo-rollouts
+                volumeMounts: [{ name: plugins, mountPath: /plugins }]
+                resources: { requests: { cpu: 20m, memory: 64Mi } }
+            volumes: [{ name: plugins, emptyDir: {} }]
+  - target: { kind: ConfigMap, name: argo-rollouts-config }
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: argo-rollouts-config }
+      data:
+        trafficRouterPlugins: |-
+          - name: argoproj-labs/gatewayAPI
+            location: file:///plugins/gateway-api

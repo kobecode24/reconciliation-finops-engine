@@ -1,0 +1,19 @@
+# Kafka
+namespace: strimzi
+resources: [namespace.yaml]
+helmCharts:
+  - name: strimzi-kafka-operator
+    repo: oci://quay.io/strimzi-helm
+    version: 1.4.0
+    releaseName: strimzi
+    namespace: strimzi
+    includeCRDs: true
+    valuesInline:
+      watchAnyNamespace: true
+      logLevel: WARN
+      extraEnvs:
+        # Its pods pass the strictest pod rules of Kubernetes
+        - { name: STRIMZI_POD_SECURITY_PROVIDER_CLASS, value: restricted }
+        # The rules are in k8s/platform/access.yaml
+        - { name: STRIMZI_NETWORK_POLICY_GENERATION, value: "false" }
+      resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { cpu: "1", memory: 512Mi } }

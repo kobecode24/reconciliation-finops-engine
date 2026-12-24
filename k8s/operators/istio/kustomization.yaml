@@ -1,0 +1,47 @@
+# Encrypts all traffic between the services, without a proxy in every pod ("ambient mode")
+namespace: istio-system
+resources: [namespace.yaml]
+helmCharts:
+  - &chart
+    name: base
+    repo: oci://ghcr.io/istio/release/charts
+    version: 1.32.2
+    releaseName: istio-base
+    namespace: istio-system
+    includeCRDs: true
+    valuesInline:
+      defaultRevision: default
+  - <<: *chart
+    name: istiod
+    releaseName: istiod
+    valuesInline:
+      profile: ambient
+      global: { hub: docker.io/istio, logging: { level: "default:warn" } }
+      # Istio sets it to Fail once it is running. Without this Argo CD would see a difference for ever
+      base: { validationFailurePolicy: Fail }
+      autoscaleEnabled: false
+      resources: { requests: { cpu: 50m, memory: 128Mi } }
+      meshConfig:
+        accessLogFile: ""
+        extensionProviders:
+          - name: opa # asks our rules about every call from outside, see k8s/platform/opa.yaml
+            envoyExtAuthzGrpc:
+              service: opa.finops.svc.cluster.local
+              port: 9191
+              timeout: 1s
+              failOpen: false
+  - <<: *chart
+    name: cni
+    releaseName: istio-cni
+    valuesInline:
+      profile: ambient
+      global: { hub: docker.io/istio, logging: { level: "default:warn" } }
+      ambient: { ipv6: false } # not every machine has it, and the cluster does not use it
+      resources: { requests: { cpu: 20m, memory: 64Mi } }
+  - <<: *chart
+    name: ztunnel
+    releaseName: ztunnel
+    valuesInline:
+      global: { hub: docker.io/istio, logging: { level: warn } }
+      env: { IPV6_ENABLED: "false" }
+      resources: { requests: { cpu: 50m, memory: 64Mi } }

@@ -1,0 +1,3 @@
+# The types Gateway and HTTPRoute. The version that Istio 1.32 is tested with
+resources:
+  - https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.1/standard-install.yaml

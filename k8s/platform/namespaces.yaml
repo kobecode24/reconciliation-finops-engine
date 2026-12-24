@@ -1,0 +1,16 @@
+# Traffic inside of these is encrypted by the mesh, and their pods pass the strictest pod rules of Kubernetes
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finops
+  labels:
+    istio.io/dataplane-mode: ambient
+    pod-security.kubernetes.io/enforce: restricted
+---
+# The only way in from outside. It has its own namespace, because outside nobody speaks the language of the mesh
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

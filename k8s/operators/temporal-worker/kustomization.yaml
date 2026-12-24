@@ -1,0 +1,20 @@
+# Runs the versions of the worker next to each other until the last workflow of an old one is finished
+namespace: temporal-worker
+resources: [namespace.yaml]
+helmCharts:
+  - &chart
+    name: temporal-worker-controller-crds
+    repo: oci://docker.io/temporalio
+    version: 0.35.0
+    releaseName: temporal-worker-controller-crds
+    namespace: temporal-worker
+    valuesFile: namespace.yaml # the chart has no values, but Kustomize wants to read some
+  - <<: *chart
+    name: temporal-worker-controller
+    releaseName: temporal-worker-controller
+    valuesFile: ""
+    valuesInline:
+      replicas: 1
+      authProxy: { enabled: false } # its metrics are only reachable inside of the cluster
+      metrics: { disableAuth: true }
+      webhook: { enabled: true }

@@ -1,0 +1,15 @@
+# The network of the local cluster. It enforces the network rules on every kernel, the default of kind does not
+resources:
+  - https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata: { name: calico-node, namespace: kube-system }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: calico-node
+                env: [{ name: CALICO_IPV4POOL_IPIP, value: Never }] # the nodes share one network, no tunnel needed
+                resources: { requests: { cpu: 50m } }

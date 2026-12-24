@@ -1,71 +1,98 @@
-apiVersion: v1
-kind: Service
+# Three copies of the database, each in another zone. A change counts once it is on two of them, so a
+# lost machine costs no data: another copy takes over by itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
 metadata: { name: postgres }
 spec:
-  selector: { app: postgres }
-  ports: [{ port: 5432 }]
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie # has pgvector
+  postgresql:
+    synchronous: { method: any, number: 1, dataDurability: required }
+    parameters:
+      max_connections: "250"
+      shared_buffers: 256MB
+      effective_cache_size: 768MB
+      max_wal_size: 2GB
+  bootstrap:
+    initdb:
+      database: finops
+      owner: finops
+      # The migrations run as the owner and grant these two what they need, table by table
+      postInitApplicationSQL:
+        - CREATE EXTENSION vector
+        - CREATE ROLE finops_app
+        - CREATE ROLE finops_ai_agent
+        - GRANT USAGE ON SCHEMA public TO finops_app, finops_ai_agent
+  affinity: { topologyKey: topology.kubernetes.io/zone, podAntiAffinityType: required }
+  storage: { size: 5Gi }
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { cpu: "2", memory: 1Gi }
+  # Every change goes to the file storage within seconds or minutes, and once a day a full copy
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: { barmanObjectName: backups }
 ---
-apiVersion: apps/v1
-kind: StatefulSet
-metadata: { name: postgres }
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata: { name: backups }
 spec:
-  serviceName: postgres
-  selector:
-    matchLabels: { app: postgres }
-  template:
-    metadata:
-      labels: { app: postgres }
-    spec:
-      containers:
-        - name: postgres
-          image: pgvector/pgvector:pg17-trixie
-          args: ["-c", "max_connections=200"]
-          env:
-            - { name: POSTGRES_DB, value: finops }
-            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
-            - name: POSTGRES_USER
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-user } }
-            - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-password } }
-          ports: [{ containerPort: 5432 }]
-          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
-          readinessProbe:
-            exec: { command: [pg_isready, -U, finops, -d, finops] }
-            periodSeconds: 3
-          resources:
-            requests: { memory: 256Mi, cpu: 200m }
-            limits: { memory: 1Gi, cpu: "2" }
-  volumeClaimTemplates:
-    - metadata: { name: data }
-      spec:
-        accessModes: [ReadWriteOnce]
-        resources: { requests: { storage: 2Gi } }
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://finops-backups/
+    wal: { compression: gzip }
+    data: { compression: gzip }
+  instanceSidecarConfiguration:
+    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { cpu: 500m, memory: 256Mi } }
 ---
-# The database users of the services, see docker/postgres/create-roles.sh
-apiVersion: batch/v1
-kind: Job
-metadata: { name: postgres-roles }
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata: { name: daily }
 spec:
-  backoffLimit: 20
-  template:
-    spec:
-      restartPolicy: OnFailure
-      containers:
-        - name: roles
-          image: pgvector/pgvector:pg17-trixie
-          command: [bash, /scripts/create-roles.sh]
-          env:
-            - { name: PGHOST, value: postgres }
-            - { name: PGDATABASE, value: finops }
-            - name: PGUSER
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-user } }
-            - name: PGPASSWORD
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: db-owner-password } }
-            - name: APP_DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: app-db-password } }
-            - name: AI_DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: finops-secrets, key: ai-db-password } }
-          volumeMounts: [{ name: scripts, mountPath: /scripts }]
-      volumes:
-        - name: scripts
-          configMap: { name: postgres-scripts }
+  schedule: "0 0 2 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster: { name: postgres }
+  method: plugin
+  pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
+---
+# The users of the services. The operator invents their passwords and stores them in postgres-<user>-password
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata: { name: postgres-app-user }
+spec: { name: finops_app, login: true, cluster: { name: postgres }, password: { mode: generate } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata: { name: postgres-ai-user }
+spec: { name: finops_ai_agent, login: true, cluster: { name: postgres }, password: { mode: generate } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata: { name: postgres-temporal }
+spec: { name: temporal, login: true, cluster: { name: postgres }, password: { mode: generate } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata: { name: postgres-keycloak }
+spec: { name: keycloak, login: true, cluster: { name: postgres }, password: { mode: generate } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata: { name: temporal }
+spec: { name: temporal, owner: temporal, cluster: { name: postgres } }
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata: { name: temporal-visibility }
+spec:
+  name: temporal_visibility
+  owner: temporal
+  cluster: { name: postgres }
+  extensions: [{ name: btree_gin }]
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata: { name: keycloak }
+spec: { name: keycloak, owner: keycloak, cluster: { name: postgres } }

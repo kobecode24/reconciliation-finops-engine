@@ -1,0 +1,3 @@
+# Certificates for the public entry and for the webhooks of the other operators
+resources:
+  - https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml

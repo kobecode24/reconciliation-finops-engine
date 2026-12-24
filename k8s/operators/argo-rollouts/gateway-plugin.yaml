@@ -1,0 +1,14 @@
+# The plugin moves the traffic by changing the weights in our HTTPRoute
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: argo-rollouts-gateway-plugin }
+rules:
+  - { apiGroups: [""], resources: [services], verbs: [get] }
+  - { apiGroups: [""], resources: [configmaps], verbs: [get, list, create, update, patch] }
+  - { apiGroups: [gateway.networking.k8s.io], resources: [httproutes], verbs: [get, list, watch, update, patch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: argo-rollouts-gateway-plugin }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: argo-rollouts-gateway-plugin }
+subjects: [{ kind: ServiceAccount, name: argo-rollouts, namespace: argo-rollouts }]

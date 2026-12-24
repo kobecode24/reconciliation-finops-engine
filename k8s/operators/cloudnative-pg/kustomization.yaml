@@ -1,0 +1,10 @@
+# PostgreSQL with failover, and backups to the file storage
+resources:
+  - https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.31.0/cnpg-1.31.0.yaml
+  - https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml
+patches:
+  # Its calls to our databases are encrypted too
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata: { name: cnpg-system, labels: { istio.io/dataplane-mode: ambient } }
