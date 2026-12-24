@@ -76,22 +76,27 @@ memory=12GB
 
 ## File formats
 
-| Format | Extensions | Balance check |
+| Format | Extensions | How a missing row is noticed |
 |---|---|---|
-| SWIFT MT940 | `.sta` `.mt940` `.940` | yes |
-| ISO 20022 camt.053, camt.052, camt.054 (all versions) | `.xml` `.camt053` … | camt.053 |
-| BAI2 | `.bai` `.bai2` | yes |
-| CFONB 120 | `.cfonb` `.afb` | yes |
-| CNAB 240 | `.ret` `.rem` | yes |
-| NACHA | `.ach` `.nacha` | the format has none |
-| ABA | `.aba` `.cemtext` | the format has none |
-| CSV, Excel | `.csv` `.xlsx` | if you enter the balances |
-| PDF, also scanned | `.pdf` | yes, and a person confirms the rows |
+| SWIFT MT940 | `.sta` `.mt940` `.940` | balances |
+| ISO 20022 camt.053, camt.052, camt.054 (all versions) | `.xml` `.camt053` … | camt.053: balances. All: the number of entries, if the file has it |
+| BAI2 | `.bai` `.bai2` | balances, and the number of lines |
+| CFONB 120 | `.cfonb` `.afb` | balances |
+| CNAB 240 | `.ret` `.rem` | statements: balances. All: the number of lines |
+| NACHA | `.ach` `.nacha` | totals of each batch and of the file |
+| ABA | `.aba` `.cemtext` | totals of the file |
+| CSV, Excel | `.csv` `.xlsx` | balances, if you enter them |
+| PDF, also scanned | `.pdf` | balances, and a person confirms the rows |
 
-CSV and Excel need a header line with `date` and `amount` (or `debit` and `credit`). `reference`,
-`currency`, `counterparty` and `description` are used if they are there. A column `source_type` with
-`BANK` or `ERP` makes one file hold both sides. Dates like 03/04/2026 are refused, because they mean
-March 4th in one country and April 3rd in another.
+A file that ends too early or whose totals do not fit is refused. A camt booking for several payments becomes one row for each payment, if the file has all their amounts.
+
+CSV and Excel need a header line with `date` and `amount` (or `debit` and `credit`). `reference`, `currency`, `counterparty` and `description` are used if they are there. The
+usual names in German, Dutch, French, Spanish, Italian, Portuguese and Polish work too, and up to 20 lines may stand above the header. A column `source_type` with
+`BANK` or `ERP` makes one file hold both sides.
+
+A date like 03/04/2026 means March 4th in one country and April 3rd in another. Another date in the same column, such as 25/04/2026, settles it. Without one the file is refused.
+
+Files to try, many of them from banks and anonymized, and a large case built from real payments: [samples](../samples/README.md).
 
 **PDF** statements need a table with a date, a text and an amount in each row, and the opening and closing balance. The
 page and what was read from it are shown side by side; whatever is hard to read or does not add up is marked. Nothing is

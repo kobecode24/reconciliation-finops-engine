@@ -18,7 +18,7 @@ It is plain Java: items in, matches out, no database and no Spring.
 - The result does not depend on the order of the rows. Tests check that with random data.
 - `make mutation` changes this code in 292 ways, and the tests notice 89% of them.
 - The rules (tolerance, days, group size) are data with a version, and each run stores which version it used.
-- All open items of a run have to fit into memory. With a heap of 768 MB that is about 1.2 million. A larger run is refused with a message
+- All open items of a run have to fit into memory. With a heap of 768 MB that worked for a million simple rows, but not for 915,000 built from real payments
   ([load test](../load-test.md)).
 
 ## What speaks against it

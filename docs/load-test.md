@@ -79,6 +79,9 @@ Now they are saved in portions. While a million transactions are being matched, 
 - A run that can never fit is refused with the number that would fit, instead of stopping the worker for everybody. With 768 MB that
   is about 1.2 million open transactions.
 
+**That limit is too high for real data.** It counts 630 bytes for each transaction, measured with the simple rows of this test. A case built from
+[real payments](../samples/README.md) with 915,066 rows passes the check, but does not fit into 768 MB: the matching fails for lack of memory. With a heap of 4 GB it works, uses 1.5 GB and takes 159 seconds.
+
 ## Repeat it
 
 ```bash
