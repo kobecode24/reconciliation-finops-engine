@@ -1,8 +1,9 @@
 # Waits until every living pod of Temporal has a fresh sign of life in the database. Why: see temporal.yaml
-# Alive are those that Kubernetes would send calls to. After five minutes it starts anyway: better slow than nobody
+# Alive are those that Kubernetes would send calls to. Linux gives up a connection to a dead machine after about 15
+# minutes, so whoever shows no sign after 20 is broken. Then this one starts without it
 addresses() { getent ahostsv4 "$1" | awk '{ print $1 }' | sort -u; }
 
-until [ "$SECONDS" -gt 300 ]; do
+until [ "$SECONDS" -gt 1200 ]; do
     others=$(addresses temporal-members | grep -vxF "$MY_ADDRESS")
     if [ -z "$(addresses temporal)" ]; then # this one always has an address
         echo "the name service does not answer"

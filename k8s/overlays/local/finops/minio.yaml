@@ -119,11 +119,11 @@ spec:
           containers:
             - name: repair
               image: finops/minio
-              command: [sh, -ec]
+              command: [sh, -c]
               args:
                 - |
-                  mc alias set storage http://minio:9000 "$USER" "$PASSWORD"
-                  mc admin heal --recursive --quiet storage
+                  mc alias set storage http://minio:9000 "$USER" "$PASSWORD" && mc admin heal --recursive --quiet storage ||
+                    echo "Not everything can be repaired while a server is away. The next run tries again"
               env:
                 - { name: USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
                 - { name: PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
