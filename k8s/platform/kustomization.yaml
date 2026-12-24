@@ -14,7 +14,7 @@ configMapGenerator:
   - name: temporal-scripts
     files: [../../docker/temporal/setup.sh, wait-for-others.sh]
   - name: temporal-settings
-    literals: ["docker.yaml={}"] # what can change while it runs. All default values
+    files: [docker.yaml=temporal-settings.yaml]
   - name: opa-policies
     files: [../../opa/authz.rego, ../../opa/rights.yaml]
     options: { disableNameSuffixHash: true } # so that a change does not restart anything

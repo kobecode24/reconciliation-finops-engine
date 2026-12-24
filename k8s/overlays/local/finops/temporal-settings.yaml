@@ -1,2 +1,3 @@
 matching.wv.VersionDrainageStatusRefreshInterval: [{ value: 5s }]
 matching.wv.VersionDrainageStatusVisibilityGracePeriod: [{ value: 5s }]
+history.MaxBufferedQueryCount: [{ value: 20 }] # as in ../../../platform/temporal-settings.yaml

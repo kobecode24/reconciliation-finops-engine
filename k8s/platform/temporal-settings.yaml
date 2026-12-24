@@ -1,0 +1,4 @@
+# Settings that can change while Temporal runs. Everything else has its default value.
+# The scaler and the controller of the workers ask the same workflow of Temporal how a release is going. With the
+# default of 1 every second question is refused while the first one waits, and releases stand still on a busy cluster
+history.MaxBufferedQueryCount: [{ value: 20 }]
