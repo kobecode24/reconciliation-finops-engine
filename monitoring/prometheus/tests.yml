@@ -19,6 +19,22 @@ tests:
               summary: "audit-service does not answer"
               runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
 
+  - name: a single event cannot be sent
+    interval: 1m
+    input_series:
+      - { series: 'finops_outbox_pending{pod="a"}', values: "1x30" }
+      - { series: 'finops_outbox_oldest_seconds{pod="a"}', values: "0+60x30" }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: OutboxStuck, exp_alerts: [] }
+      - { eval_time: 25m, alertname: OutboxBacklog, exp_alerts: [] }
+      - eval_time: 25m
+        alertname: OutboxStuck
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "An event has been waiting for 25m 0s to be sent to Kafka"
+              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxstuck
+
   - name: the file storage fills up
     interval: 1m
     input_series:

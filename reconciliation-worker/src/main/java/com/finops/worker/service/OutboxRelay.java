@@ -47,6 +47,9 @@ public class OutboxRelay {
         Gauge.builder("finops.outbox.pending", this::countPending)
                 .description("Events that are not sent yet")
                 .register(metrics);
+        Gauge.builder("finops.outbox.oldest", this::ageOfOldest).baseUnit("seconds")
+                .description("How long the oldest event has been waiting. A single one that cannot be sent is no backlog")
+                .register(metrics);
     }
 
     @Scheduled(fixedDelayString = "${outbox.relay.interval:500}")
@@ -118,6 +121,11 @@ public class OutboxRelay {
 
     private long countPending() {
         return jdbc.sql("SELECT count(*) FROM outbox_events").query(Long.class).single();
+    }
+
+    private long ageOfOldest() {
+        return jdbc.sql("SELECT coalesce(extract(epoch FROM now() - min(created_at)), 0)::bigint FROM outbox_events")
+                .query(Long.class).single();
     }
 
     record Event(UUID id, String topic, UUID messageKey, String payload, int retryCount, String traceParent) {

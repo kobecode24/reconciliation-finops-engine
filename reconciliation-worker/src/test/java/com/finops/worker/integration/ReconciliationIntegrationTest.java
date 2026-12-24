@@ -5,6 +5,7 @@ import com.finops.worker.ai.Suggestion;
 import com.finops.worker.matching.Item;
 import com.finops.worker.pdf.SampleStatement;
 import com.finops.worker.service.RunService;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -82,6 +83,8 @@ class ReconciliationIntegrationTest extends IntegrationTest {
             ERP,E1,2026-01-01,480.00,EUR,Omega
             """;
 
+    @Autowired
+    private MeterRegistry metrics;
     @Autowired
     private RunService runService;
     @Autowired
@@ -797,10 +800,11 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         String event = "{\"tenantId\": \"%s\", \"eventType\": \"%s\", \"actor\": \"%s\"}";
         jdbc.update("""
                         INSERT INTO outbox_events (topic, message_key, payload, created_at)
-                        SELECT 'finops.audit.events', gen_random_uuid(), e.payload::jsonb, now() + e.place * interval '1 ms'
+                        SELECT 'finops.audit.events', gen_random_uuid(), e.payload::jsonb, now() - interval '1 hour' + e.place * interval '1 ms'
                         FROM unnest(?::text[]) WITH ORDINALITY AS e (payload, place)""",
                 (Object) new String[]{event.formatted(tenant, "LARGE", "x".repeat(1_100_000)), event.formatted(tenant, "FINE", "x")});
         assertThat(auditEvents(1)).containsExactly("FINE by x");
+        assertThat(metrics.get("finops.outbox.oldest").gauge().value()).as("seconds, for the alert OutboxStuck").isBetween(3600.0, 3900.0);
         jdbc.update("DELETE FROM outbox_events WHERE payload ->> 'tenantId' = ?", tenant);
     }
 

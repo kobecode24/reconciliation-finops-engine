@@ -83,6 +83,14 @@ groups:
           summary: "{{ $value }} events wait to be sent to Kafka"
           runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxbacklog
 
+      - alert: OutboxStuck
+        expr: max(finops_outbox_oldest_seconds) > 900
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "An event has been waiting for {{ $value | humanizeDuration }} to be sent to Kafka"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxstuck
+
       - alert: KafkaConsumerLag
         expr: sum by (service, topic) (kafka_consumer_fetch_manager_records_lag) > 1000
         for: 5m

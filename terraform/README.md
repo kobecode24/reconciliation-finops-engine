@@ -157,6 +157,22 @@ terraform output -json | jq -r --arg domain finops.your-domain.com --arg reposit
 The names of the buckets contain your account number. That is no password, but it stays in the history of git, also when
 the repository becomes public later.
 
+Then the images. Every merge into `main` lets CI build, check and publish them. When it is done, write their check sums
+into the overlay and push that to `main` as well. The cluster only starts images with a check sum that CI has vouched for.
+
+```bash
+commit=$(git rev-parse origin/main)
+for service in api-gateway reconciliation-worker audit-service notification-service dashboard; do
+  image=ghcr.io/kobecode24/finops/$service
+  digest=$(docker buildx imagetools inspect "$image:$commit" --format '{{.Manifest.Digest}}')
+  IMAGE=$image DIGEST=$digest perl -pi -e 's/newName: \Q$ENV{IMAGE}\E, .*? \}/newName: $ENV{IMAGE}, digest: "$ENV{DIGEST}" }/' ../k8s/overlays/aws/finops/kustomization.yaml
+done
+git diff ../k8s/overlays/aws/finops/kustomization.yaml         # five check sums
+```
+
+**This needs a public repository.** The images of a private one are private too, and the cluster has no login for them. GitHub
+also signs them with certificates that the rule in `k8s/overlays/aws/policies/images.yaml` does not know.
+
 While the repository is private, Argo CD needs a token that may only read: *GitHub > Settings > Developer settings >
 Fine-grained tokens*, only this repository, *Contents: Read-only*, valid for one day. `read` keeps it out of the history of your
 terminal.
