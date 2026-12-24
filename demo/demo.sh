@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 IMAGES="minio synthetic-api api-gateway reconciliation-worker audit-service notification-service dashboard"
 # Not the certificates of Caddy and not the language model
 DATA="finops-demo_postgres_data finops-demo_kafka_data finops-demo_minio_data finops-demo_realm"
-PARTS=14
+PARTS=13
 LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
 
@@ -79,6 +79,7 @@ remove_containers() {
 up() {
     [ ! -f .env ] || fail "This machine runs the public demo. Use: demo/demo.sh server"
     check_docker
+    export ORIGIN="http://localhost:${DEMO_PORT:-8090}"
     if [ "${AI:-recorded}" = real ]; then
         export OLLAMA_BASE_URL=http://ollama:11434 AI_MODEL=gemma4:e2b-it-qat
         say "Downloading the language model, 4.3 GB the first time"
@@ -90,7 +91,7 @@ up() {
     load
     cat <<END
 
-The demo is ready: ${ORIGIN:-http://localhost:8090}
+The demo is ready: $ORIGIN
 
   maker    maker123     uploads files, starts reconciliations, proposes matches
   checker  checker123   approves and signs off. Open a private window to be both at once

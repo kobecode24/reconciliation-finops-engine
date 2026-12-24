@@ -12,6 +12,8 @@ location ~ ^/auth/(realms/finops/(protocol|login-actions|\.well-known)|resources
     proxy_set_header X-Forwarded-Proto $scheme_outside;
     # Keycloak writes the address of the visitor into the audit log, where every guest could read it
     proxy_set_header X-Forwarded-For "";
+    # Keycloak sends its own rules for its pages. A header here switches off those of the dashboard
+    add_header Cross-Origin-Resource-Policy same-origin always;
     proxy_buffer_size 32k;
     proxy_buffers 8 32k;
 }
