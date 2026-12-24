@@ -135,7 +135,47 @@ kubectl get nodes -L topology.kubernetes.io/zone               # three, each in 
 
 `plan.txt` contains your account number. Replace it before you publish the file.
 
-**5. Install the system** with Argo CD from `k8s/overlays/aws`, with the values from `terraform output`.
+**5. Install the system** with Argo CD. It reads everything from git, also the names that Terraform has just created.
+Write them into a file, look at it, commit it and push it to `main`. `DOMAIN` is the part after `https://` in
+`dashboard_origins`.
+
+```bash
+terraform output -json | jq -r --arg domain finops.your-domain.com --arg repository https://github.com/OWNER/REPOSITORY.git '
+  "DOMAIN=\($domain)",
+  "REPOSITORY=\($repository)",
+  "AWS_REGION=\(.region.value)",
+  "CLUSTER_NAME=\(.cluster_name.value)",
+  "VPC_ID=\(.vpc_id.value)",
+  "FILES_BUCKET=\(.files_bucket.value)",
+  "ARCHIVE_BUCKET=\(.archive_bucket.value)",
+  "ARCHIVE_LOCK_MODE=\(.archive_lock_mode.value)",
+  "BACKUPS_BUCKET=\(.backups_bucket.value)",
+  "APP_SECRET=\(.app_secret_name.value)",
+  "EXTERNAL_SECRET=\(.external_secret_name.value)"' > ../k8s/overlays/aws/settings.env
+```
+
+The names of the buckets contain your account number. That is no password, but it stays in the history of git, also when
+the repository becomes public later.
+
+While the repository is private, Argo CD needs a token that may only read: *GitHub > Settings > Developer settings >
+Fine-grained tokens*, only this repository, *Contents: Read-only*, valid for one day. `read` keeps it out of the history of your
+terminal.
+
+```bash
+kubectl apply --server-side -k ../k8s/argocd
+
+read -rs token
+printf %s "$token" | kubectl create secret generic repository -n argocd --from-literal=type=git \
+  --from-literal=url=https://github.com/OWNER/REPOSITORY.git --from-literal=username=git --from-file=password=/dev/stdin
+kubectl label secret repository -n argocd argocd.argoproj.io/secret-type=repository
+
+kubectl apply -f ../k8s/overlays/aws/apps.yaml
+kubectl get applications -n argocd -w                          # until all are Healthy, then Ctrl+C
+kubectl get gateway -n gateway public -o jsonpath='{.status.addresses[0].value}'
+```
+
+The last line is the address of the load balancer. Create two CNAME records to it at your DNS provider, for `DOMAIN` and
+`*.DOMAIN`. Delete both after the demonstration.
 
 **6. Screenshots.**
 

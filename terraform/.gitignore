@@ -7,3 +7,4 @@
 local.auto.tfvars
 backend.hcl
 *.tfplan
+plan.txt
