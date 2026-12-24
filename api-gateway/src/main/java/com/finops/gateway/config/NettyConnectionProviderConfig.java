@@ -14,7 +14,7 @@ import java.time.Duration;
  * <p>Replaces the default unconfigured ConnectionProvider that caused
  * 45-second {@code PoolAcquireTimeoutException} cascades during load testing.
  *
- * <p>Tuned for Ryzen 7 4800H (8c/16t) local development:
+ * <p>The values:
  * <ul>
  *   <li>{@code maxConnections=200}: Sufficient for local load testing with 20 VUs</li>
  *   <li>{@code pendingAcquireTimeout=10s}: Fail-fast instead of 45s default silent hang</li>
@@ -23,7 +23,7 @@ import java.time.Duration;
  *   <li>{@code metrics(true)}: Exposes pool metrics to Micrometer → Prometheus → Grafana</li>
  * </ul>
  *
- * <p><strong>Forensic reference:</strong> Logs showed {@code PoolAcquireTimeoutException}
+ * <p>In a load test the logs showed {@code PoolAcquireTimeoutException}
  * at 45s blocking JWT/JWKS validation → complete authentication lockout under load.
  * LIFO leasing + 10s fail-fast + background eviction prevents this cascade.
  *

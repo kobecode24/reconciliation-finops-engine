@@ -1,0 +1,10 @@
+# Copies passwords from the AWS Secrets Manager into the cluster
+namespace: external-secrets
+resources: [namespace.yaml]
+helmCharts:
+  - name: external-secrets
+    repo: oci://ghcr.io/external-secrets/charts
+    version: 3.0.0
+    releaseName: external-secrets
+    namespace: external-secrets
+    includeCRDs: true

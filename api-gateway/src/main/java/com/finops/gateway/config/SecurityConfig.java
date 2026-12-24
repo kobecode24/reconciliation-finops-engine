@@ -143,8 +143,7 @@ public class SecurityConfig {
     /**
      * Pre-warms the JWKS key cache on application startup.
      *
-     * <p><strong>Remediation:</strong> Prevents lazy-fetch timeout under load.
-     * Forensic evidence: The first JWKS fetch competed with user requests for
+     * <p>In a load test the first JWKS fetch competed with user requests for
      * the same Reactor Netty connection pool → {@code PoolAcquireTimeoutException}
      * at 45s → complete authentication lockout for all subsequent requests.
      *

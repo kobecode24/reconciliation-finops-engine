@@ -33,7 +33,7 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
-        <!-- Spring Security OAuth2 Resource Server (JWT/RBAC — Phase 1: Maker/Checker) -->
+        <!-- Spring Security OAuth2 Resource Server -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
@@ -79,7 +79,7 @@
             <artifactId>temporal-sdk</artifactId>
         </dependency>
 
-        <!-- fastexcel-reader — streaming XLSX parsing (Change 26, T7-3) -->
+        <!-- fastexcel-reader — streaming XLSX parsing -->
         <!-- Replaces Apache POI: 2x faster streaming, ~30MB less in dependency tree -->
         <dependency>
             <groupId>org.dhatim</groupId>
@@ -87,7 +87,7 @@
             <version>0.20.0</version>
         </dependency>
 
-        <!-- uniVocity Parsers — high-performance CSV streaming (Change 5) -->
+        <!-- uniVocity Parsers — high-performance CSV streaming -->
         <dependency>
             <groupId>com.univocity</groupId>
             <artifactId>univocity-parsers</artifactId>
@@ -139,7 +139,7 @@
             <version>1.15.0</version>
         </dependency>
 
-        <!-- juniversalchardet — encoding detection (Phase 3) -->
+        <!-- juniversalchardet — encoding detection -->
         <!-- Mozilla-based, 200KB, detects Shift-JIS, GBK, Windows-1252, ISO-8859-*, etc. -->
         <dependency>
             <groupId>com.github.albfernandez</groupId>
@@ -235,14 +235,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <!-- ── Change 42: JVM Heap Leash (3 WSL2/JVM Crash Reports) ──────
-                         spring-boot-maven-plugin FORKS a child JVM. MAVEN_OPTS does NOT
-                         propagate across the fork boundary. Without this config, the child
-                         JVM defaults to 25% of physical RAM (4-8GB), which combined with
-                         WSL2's 50% allocation triggers a GC thrashing death spiral.
-
-                         Also applies ZGC flags (Change 20) to ensure ZGC is active during
-                         local development, not just in Docker containers. -->
+                    <!-- "mvn spring-boot:run" starts a second JVM, which would take a quarter of the memory by default -->
                     <jvmArguments>-Xmx2g -Xms512m -XX:+UseZGC -XX:+ZGenerational</jvmArguments>
                 </configuration>
             </plugin>

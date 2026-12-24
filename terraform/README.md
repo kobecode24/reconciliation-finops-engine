@@ -174,8 +174,8 @@ kubectl get applications -n argocd -w                          # until all are H
 kubectl get gateway -n gateway public -o jsonpath='{.status.addresses[0].value}'
 ```
 
-The last line is the address of the load balancer. Create two CNAME records to it at your DNS provider, for `DOMAIN` and
-`*.DOMAIN`. Delete both after the demonstration.
+The last line is the address of the load balancer. Create a CNAME record to it at your DNS provider for `DOMAIN`, one address serves everything.
+Delete it after the demonstration.
 
 **6. Screenshots.**
 

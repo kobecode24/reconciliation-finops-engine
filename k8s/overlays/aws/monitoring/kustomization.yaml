@@ -1,0 +1,10 @@
+# Not open to the internet: kubectl port-forward -n finops-monitoring service/grafana 3000
+resources: [../../../monitoring, secrets.yaml]
+configMapGenerator: [{ name: settings, namespace: finops-monitoring, envs: [../settings.env] }]
+replacements:
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.AWS_REGION }
+    targets: [{ select: { kind: SecretStore }, fieldPaths: [spec.provider.aws.region] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.APP_SECRET }
+    targets: [{ select: { kind: ExternalSecret }, fieldPaths: [spec.data.0.remoteRef.key] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.EXTERNAL_SECRET }
+    targets: [{ select: { kind: ExternalSecret }, fieldPaths: [spec.data.1.remoteRef.key] }]

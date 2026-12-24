@@ -1,0 +1,26 @@
+# Every folder is one application, as on your own machine, see k8s/overlays/local/apps.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: { name: finops, namespace: argocd }
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: &repository https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine.git
+        revision: main
+        directories:
+          - path: k8s/operators/*
+          - path: k8s/overlays/aws/operators/*
+          - path: k8s/overlays/aws/*
+          - { path: k8s/overlays/aws/operators, exclude: true }
+  template:
+    metadata: { name: "{{ .path.basename }}" }
+    spec:
+      project: default
+      source: { repoURL: *repository, targetRevision: main, path: "{{ .path.path }}" }
+      destination: { server: https://kubernetes.default.svc, namespace: finops }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [ServerSideApply=true, RespectIgnoreDifferences=true, SkipDryRunOnMissingResource=true]
+        retry: { limit: 30, backoff: { duration: 10s, factor: 2, maxDuration: 1m } }

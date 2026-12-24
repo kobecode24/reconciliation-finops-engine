@@ -1,7 +1,7 @@
 # Roadmap
 
 What to build, upgrade and add so that every planned feature works and can be shown.
-Written 2026-12-23. It replaces the phase statuses in `README.md` and the roadmap in `project_assessment.md`.
+Written 2026-12-23. It replaces the older plans, which are in the git history.
 
 **Rules for this roadmap**
 

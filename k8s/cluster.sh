@@ -168,7 +168,9 @@ case "${1:-}" in
         publish "First release"
         say "5/6 Argo CD, which installs everything else from there"
         kubectl apply --server-side --force-conflicts -k k8s/argocd >/dev/null
-        kubectl rollout status -n argocd deployment/argocd-applicationset-controller --timeout=10m >/dev/null
+        for part in statefulset/argocd-application-controller deployment/argocd-{redis,repo-server,applicationset-controller}; do
+            kubectl rollout status -n argocd "$part" --timeout=15m >/dev/null
+        done
         kubectl apply --server-side -f k8s/overlays/local/apps.yaml >/dev/null
         say "6/6 Waiting until everything is healthy"
         wait_until_healthy

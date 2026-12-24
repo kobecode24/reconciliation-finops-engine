@@ -1,0 +1,26 @@
+# Only images that the CI of this repository has built from the main branch: it attests where each one
+# comes from (.github/workflows/ci.yml). Not tested yet, because no image has been published. While the
+# repository is private GitHub signs with its own certificates, and this needs their trusted root as well.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata: { name: signed-images }
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration: { timeoutSeconds: 15 }
+  matchConstraints:
+    namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }
+    resourceRules: [{ apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods] }]
+  matchImageReferences: [{ glob: "ghcr.io/kobecode24/finops/**" }]
+  validationConfigurations: { mutateDigest: false, verifyDigest: true, required: true }
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/.github/workflows/ci.yml@refs/heads/main
+  attestations: [{ name: origin, intoto: { type: https://slsa.dev/provenance/v1 } }]
+  validations:
+    - expression: images.containers.map(image, verifyAttestationSignatures(image, attestations.origin, [attestors.ci])).all(count, count > 0)
+      message: This image was not built by the CI of this repository

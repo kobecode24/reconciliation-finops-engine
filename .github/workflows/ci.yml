@@ -105,17 +105,26 @@ jobs:
   manifests:
     name: Check manifests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: docker compose config --quiet
-      - name: Build every overlay
+      - name: Every application that Argo CD installs can be built
         run: |
-          for overlay in k8s/overlays/*/ k8s/monitoring; do
-            kubectl kustomize --load-restrictor LoadRestrictionsNone "$overlay" > /dev/null
+          for folder in k8s/argocd k8s/cluster/calico k8s/operators/*/ k8s/overlays/*/operators/*/ \
+            k8s/overlays/*/{finops,monitoring,policies}/ k8s/overlays/local/gitea; do
+            echo "$folder"
+            kustomize build --enable-helm --load-restrictor LoadRestrictionsNone "$folder" > /dev/null
           done
+      - name: Generated files are up to date
+        run: |
+          python3 k8s/platform/access.py
+          python3 keycloak/realm.py
+          git diff --exit-code k8s
+      - name: The rights at the public entry
+        run: docker run --rm -v "$PWD/opa:/opa:ro" openpolicyagent/opa:1.23.3 test /opa
       - name: Alerts fire when they should
         run: >
           docker run --rm -v "$PWD/monitoring/prometheus:/rules:ro" -w /rules --entrypoint promtool

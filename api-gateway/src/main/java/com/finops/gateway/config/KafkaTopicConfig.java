@@ -5,10 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 
-/**
- * Kafka topic auto-creation for development.
- * Production topics are managed via Strimzi operator on EKS.
- */
+/** The topics that the gateway writes to. Created at the start if they are missing. */
 @Configuration
 public class KafkaTopicConfig {
 

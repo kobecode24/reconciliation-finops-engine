@@ -1,0 +1,17 @@
+# Gives the public gateway an address on the internet
+resources:
+  - https://github.com/kubernetes-sigs/aws-load-balancer-controller/releases/download/v3.8.0/v3_8_0_full.yaml
+configMapGenerator: [{ name: settings, namespace: kube-system, envs: [../../settings.env] }]
+patches:
+  - target: { kind: Deployment, name: aws-load-balancer-controller }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: [--cluster-name=CLUSTER_NAME, --aws-region=AWS_REGION, --aws-vpc-id=VPC_ID]
+replacements:
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.CLUSTER_NAME }
+    targets: [{ select: { kind: Deployment }, fieldPaths: [spec.template.spec.containers.0.args.0], options: { delimiter: "=", index: 1 } }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.AWS_REGION }
+    targets: [{ select: { kind: Deployment }, fieldPaths: [spec.template.spec.containers.0.args.1], options: { delimiter: "=", index: 1 } }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.VPC_ID }
+    targets: [{ select: { kind: Deployment }, fieldPaths: [spec.template.spec.containers.0.args.2], options: { delimiter: "=", index: 1 } }]

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * <ol>
  *   <li>Same person → BLOCKED</li>
  *   <li>Different persons → ALLOWED</li>
- *   <li>Null uploaderId → BLOCKED (fail-closed, SOX 404)</li>
+ *   <li>Null uploaderId → BLOCKED</li>
  * </ol>
  */
 class SeparationOfDutiesValidatorTest {
