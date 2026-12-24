@@ -57,7 +57,7 @@ chaos/run.py
 
 RESULTS
 
-Failures: [chaos report](../docs/chaos-report.md). Why it is built this way: [decision records](../docs/adr/README.md), 10 to 15.
+Failures: [chaos report](../docs/chaos-report.md). Why it is built this way: [decision records](../docs/adr/README.md), 10 to 16.
 
 ## In AWS
 

@@ -1,4 +1,4 @@
-.PHONY: demo demo-down up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down
+.PHONY: demo demo-down up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down tour
 
 # The whole system with sample data, only Docker is needed: http://localhost:8090, see demo/README.md
 # With the real language model instead of recorded answers: make demo AI=real
@@ -67,3 +67,9 @@ cluster:
 
 cluster-down:
 	k8s/cluster.sh down
+
+# Uses the cluster like its users, breaks parts of it, and records all of it as a video: tour/finops-tour.mp4
+# Needs the cluster of "make cluster" with the language model (k8s/README.md), Node.js and ffmpeg
+tour:
+	cd dashboard && npm ci && npx playwright install chromium
+	node tour/tour.mjs

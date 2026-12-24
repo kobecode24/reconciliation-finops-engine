@@ -4,18 +4,19 @@
  * everything as a video. Nothing is staged: the numbers come from the cluster, and the scenes about load, releases
  * and failures are the proofs of k8s/prove.py and chaos/run.py.
  *
- *     make tour                               everything, about 25 minutes
- *     node tour/tour.mjs books failure        only some scenes
+ *     make tour                               everything, about 45 minutes
+ *     node tour/tour.mjs books review         only some scenes. Each one is a video of its own in tour/scenes, and in the
+ *                                             end all of them are joined, so one that failed can be repeated alone
  *     node tour/tour.mjs --watch              in a visible browser, without a video
  */
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { Film, HEIGHT, WIDTH } from './film.mjs'
+import * as film from './film.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
 const playwright = createRequire(join(ROOT, 'dashboard/package.json'))('@playwright/test')
@@ -27,9 +28,8 @@ const watch = process.argv.includes('--watch'), wanted = process.argv.slice(2).f
 const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const number = value => Number(value).toLocaleString('en-US')
 
-const film = new Film(join(tmpdir(), 'finops-tour'))
 const browser = await playwright.chromium.launch({ headless: !watch, executablePath: process.env.CHROMIUM_PATH })
-let page, words = ['', ''], step = '', posterAt
+let page, take, words, step, picture
 
 // ── What one sees ────────────────────────────────────────────────────
 
@@ -67,15 +67,15 @@ async function say(title, text = '', seconds = 0) {
 async function at(newSpeed) {
     speed = newSpeed
     await draw()
-    film.speed(newSpeed)
+    take.speed(newSpeed)
 }
 
 async function show(other) {
-    film.speed(Infinity)
+    take.speed(Infinity)
     page = other
     await page.bringToFront()
     await draw()
-    if (!watch) await film.follow(page)
+    if (!watch) await take.follow(page)
     await sleep(0.4)
     await at(1)
 }
@@ -95,7 +95,7 @@ const menu = name => click(page.getByRole('navigation').getByRole('link', { name
 const look = async (target, seconds) => { await target.scrollIntoViewIfNeeded(); await target.hover(); await sleep(seconds) }
 
 async function open(address, state) {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, bypassCSP: true, viewport: { width: WIDTH, height: HEIGHT }, storageState: state })
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, bypassCSP: true, viewport: { width: film.WIDTH, height: film.HEIGHT }, storageState: state })
     context.setDefaultTimeout(PATIENCE)
     const opened = await context.newPage()
     opened.on('load', () => { if (opened === page) void draw() })
@@ -241,7 +241,7 @@ const scenes = {
     async start() {
         await card('Does the bank agree with the books?', 'A tour through a system that compares bank statements with the ledger, explains every difference, '
             + 'and keeps working when parts of it break. Everything runs live, on one machine that plays four.', [], 6)
-        posterAt = Date.now() / 1000 - 1
+        picture = Date.now() / 1000 - 1
     },
 
     async books() {
@@ -398,7 +398,7 @@ const scenes = {
                 step = 'off'
                 await at(1)
                 await say('A third of everything is gone', 'Another copy of the database takes over, Kafka goes on with two of three, and the programs start again elsewhere.', 4)
-                posterAt = Date.now() / 1000 - 1
+                picture = Date.now() / 1000 - 1
                 await at(10)
             }
             // How the machine is switched on again is another story
@@ -418,25 +418,42 @@ const scenes = {
     },
 }
 
-const chosen = wanted.length ? wanted : Object.keys(scenes)
+// These use the whole computer or break something. What is still recovering from the scene before would spoil them
+const HEAVY = ['real', 'load', 'release', 'failure']
+const recover = () => run('python3', ['-c', 'import sys; sys.path.insert(0, "chaos"); import cluster; cluster.wait_until_healed()'], { cwd: ROOT })
+
+const all = Object.keys(scenes), chosen = wanted.length ? all.filter(name => wanted.includes(name)) : all
 if (chosen.includes('review') && !chosen.includes('books')) throw new Error('The scene "review" needs "books"')
-const began = Date.now()
-page = undefined
-for (const [i, name] of chosen.entries()) {
-    step = `${i + 1} / ${chosen.length}`
+const folder = join(HERE, 'scenes'), video = name => join(folder, `${name}.mp4`), still = name => join(folder, `${name}.png`)
+mkdirSync(folder, { recursive: true })
+const began = Date.now(), failed = []
+for (const name of chosen) {
+    if (HEAVY.includes(name)) await recover()
     console.log(`${Math.round((Date.now() - began) / 1000)} s: ${name}`)
+    page = undefined
+    words = ['', '']
+    speed = 1
+    step = `${all.indexOf(name) + 1} / ${all.length}`
+    picture = Date.now() / 1000 + 3
+    take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
     try {
         await scenes[name]()
+        if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture))} s of video`)
     } catch (error) {
-        await page?.screenshot({ path: join(tmpdir(), 'finops-tour-error.png') })
-        console.error(`The scene "${name}" failed, see ${join(tmpdir(), 'finops-tour-error.png')}\n${error.message}`)
-        process.exit(1)
+        failed.push(name)
+        rmSync(video(name), { force: true })
+        await page?.screenshot({ path: join(tmpdir(), `finops-tour-${name}.png`) }).catch(() => { /* it is gone */ })
+        console.error(`   failed, see ${join(tmpdir(), `finops-tour-${name}.png`)}: ${error.message}`)
+        if (name === 'books') chosen.splice(chosen.indexOf('review'), chosen.includes('review') ? 1 : 0)
     }
 }
-film.speed(Infinity)
-if (!watch) {
-    const [video, poster] = wanted.length ? ['part.mp4', 'part.png'] : ['finops-tour.mp4', 'poster.png']
-    const length = await film.save(join(HERE, video), join(HERE, poster), posterAt ?? began / 1000 + 5)
-    console.log(`tour/${video}: ${Math.floor(length / 60)} min ${Math.round(length % 60)} s`)
-}
 await browser.close()
+
+const missing = all.filter(name => !existsSync(video(name)))
+if (missing.length && !watch) console.log(`Not joined yet, these scenes are missing: node tour/tour.mjs ${missing.join(' ')}`)
+else if (!watch) {
+    const length = film.join(all.map(video), join(HERE, 'finops-tour.mp4'))
+    copyFileSync(still('failure'), join(HERE, 'poster.png'))
+    console.log(`tour/finops-tour.mp4: ${Math.floor(length / 60)} min ${Math.round(length % 60)} s`)
+}
+process.exit(failed.length)

@@ -4,6 +4,17 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 
 export const WIDTH = 1440, HEIGHT = 810
 
+const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' })
+
+/** One video out of several, without changing them. */
+export function join(videos, result) {
+    const list = `${result}.txt`
+    writeFileSync(list, `ffconcat version 1.0\n${videos.map(video => `file '${video}'`).join('\n')}\n`)
+    ffmpeg('-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', result)
+    rmSync(list)
+    return Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', result]))
+}
+
 export class Film {
     frames = []
     speeds = [{ at: 0, speed: Infinity }]
@@ -39,7 +50,8 @@ export class Film {
         }, 0)
     }
 
-    async save(video, poster, posterAt) {
+    /** Writes the video, and a picture of one moment. Returns its length in seconds. */
+    async save(video, picture, moment) {
         await this.stop?.()
         const end = this.place(Date.now() / 1000)
         const shown = []
@@ -51,10 +63,10 @@ export class Film {
         }
         const list = shown.map(({ file, place }, i) => `file '${file}'\nduration ${((shown[i + 1]?.place ?? end) - place).toFixed(3)}`)
         writeFileSync(`${this.folder}/list.txt`, `ffconcat version 1.0\n${list.join('\n')}\nfile '${shown.at(-1).file}'\n`)
-        const ffmpeg = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' })
         ffmpeg('-f', 'concat', '-safe', '0', '-i', `${this.folder}/list.txt`, '-vf', `fps=30,scale=${WIDTH}:${HEIGHT}`,
-            '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-tune', 'animation', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', video)
-        ffmpeg('-ss', String(this.place(posterAt)), '-i', video, '-frames:v', '1', poster)
+            '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-tune', 'animation', '-pix_fmt', 'yuv420p', video)
+        ffmpeg('-ss', String(Math.min(this.place(moment), end - 0.1)), '-i', video, '-frames:v', '1', picture)
+        rmSync(this.folder, { recursive: true })
         return end
     }
 }
