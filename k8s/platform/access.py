@@ -60,7 +60,7 @@ CALLS = {
         9187: ["prometheus"],
     },
     "kafka": {
-        9092: [*SERVICES, "synthetic-api"],
+        9092: [*SERVICES, "synthetic-api", "kafka"], # itself for the command-line tools
         9090: ["kafka", "kafka-operator"],
         9091: ["kafka", "kafka-operator"],
         8443: ["kafka-operator"],

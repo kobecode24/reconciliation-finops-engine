@@ -92,7 +92,7 @@ git_server() {
 
 # Puts your working copy, with the check sums of the images, into the Git server of the cluster
 publish() {
-    local password port=13000 url
+    local password port=$((20000 + RANDOM % 10000)) url
     password=$(secret gitea admin password)
     url="http://finops:$password@localhost:$port"
     command kubectl --context kind-finops port-forward -n gitea service/gitea "$port:3000" >/dev/null &
@@ -107,7 +107,8 @@ publish() {
             "config": {"url": "http://argocd-server.argocd/api/webhook", "content_type": "json"}}' >/dev/null
     fi
     rm -rf "$mine/repository"
-    git clone -q "$url/finops/finops.git" "$mine/repository" 2>/dev/null
+    timeout 120 git clone -q "$url/finops/finops.git" "$mine/repository" 2>/dev/null ||
+        { echo "The Git server of the cluster does not answer, try again" >&2; exit 1; }
     # All of it, also what you have not committed yet
     find "$mine/repository" -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
     git ls-files -co --exclude-standard k8s opa monitoring docker/temporal | while read -r file; do
