@@ -1,4 +1,5 @@
 # Sends a new version a part of the traffic first, and takes it back if the measurements are bad
+components: [../../components/quick-move]
 namespace: argo-rollouts
 resources:
   - namespace.yaml

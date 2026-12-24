@@ -1,4 +1,5 @@
 # Kafka
+components: [../../components/quick-move]
 namespace: strimzi
 resources: [namespace.yaml]
 helmCharts:

@@ -1,4 +1,5 @@
 # Runs the versions of the worker next to each other until the last workflow of an old one is finished
+components: [../../components/quick-move]
 namespace: temporal-worker
 resources: [namespace.yaml]
 helmCharts:

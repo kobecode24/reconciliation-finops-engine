@@ -1,8 +1,22 @@
 # PostgreSQL with failover, and backups to the file storage
+components: [../../components/quick-move]
 resources:
   - https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.31.0/cnpg-1.31.0.yaml
   - https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml
 patches:
+  # Two on different machines: without them nobody makes another copy of the database the main one if a machine dies
+  - target: { kind: Deployment, name: cnpg-controller-manager }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 2 }
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value: [{ topologyKey: kubernetes.io/hostname, maxSkew: 1, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: cloudnative-pg } } }]
+  - target: { kind: Deployment, name: barman-cloud }
+    patch: |-
+      - { op: replace, path: /spec/replicas, value: 2 }
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value: [{ topologyKey: kubernetes.io/hostname, maxSkew: 1, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: barman-cloud } } }]
   # Its calls to our databases are encrypted too
   - patch: |-
       apiVersion: v1

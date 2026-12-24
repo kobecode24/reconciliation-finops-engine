@@ -1,4 +1,5 @@
 # Checks everything that enters the cluster against k8s/policies
+components: [../../components/quick-move]
 namespace: kyverno
 resources: [namespace.yaml]
 helmCharts:
@@ -11,6 +12,7 @@ helmCharts:
     skipHooks: true
     valuesInline:
       admissionController:
+        replicas: 2 # nothing can start in our namespace while nobody checks
         container: { resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } } }
       # We only check. Nothing is generated or cleaned up, and nobody reads the reports
       backgroundController: { enabled: false }

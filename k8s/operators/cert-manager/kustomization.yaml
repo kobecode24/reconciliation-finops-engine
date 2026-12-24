@@ -1,3 +1,4 @@
 # Certificates for the public entry and for the webhooks of the other operators
+components: [../../components/quick-move]
 resources:
   - https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml

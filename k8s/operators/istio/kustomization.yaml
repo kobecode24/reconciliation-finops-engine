@@ -21,6 +21,7 @@ helmCharts:
       global: { hub: docker.io/istio, logging: { level: "default:warn" } }
       base: { validationFailurePolicy: Fail }
       autoscaleEnabled: false
+      replicaCount: 2 # without a certificate from here no program can start
       resources: { requests: { cpu: 50m, memory: 128Mi } }
       meshConfig:
         accessLogFile: ""
