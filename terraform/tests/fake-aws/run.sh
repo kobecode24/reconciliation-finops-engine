@@ -27,7 +27,7 @@ printf 'terraform {\n  backend "local" {}\n}\n' >>fake_override.tf
 run() {
   local log=$work/$1.log
   shift
-  AWS_ENDPOINT_URL="http://localhost:$port" HTTP_PROXY="http://127.0.0.1:$port" terraform "$@" -no-color >"$log" 2>&1 || { tail -n 60 "$log"; return 1; }
+  AWS_ENDPOINT_URL="http://localhost:$port" HTTP_PROXY="http://127.0.0.1:$port" terraform "$@" -no-color >"$log" 2>&1 || { tail -n 200 "$log"; return 1; }
   grep -E "^(Apply|Destroy) complete|^No changes" "$log" || true
 }
 
@@ -59,12 +59,10 @@ vpc='cluster.resourcesVpcConfig'
 check "API open to" "203.0.113.7/32" eks describe-cluster --name "$name" --query "$vpc.publicAccessCidrs[]"
 check "secrets in the cluster encrypted" "secrets" eks describe-cluster --name "$name" --query 'cluster.encryptionConfig[0].resources[]'
 check "node groups" "3" eks list-nodegroups --cluster-name "$name" --query 'length(nodegroups)'
-check "launch templates without IMDSv2 or with more than one hop" "0" ec2 describe-launch-template-versions --versions '$Latest' \
-  --query "length(LaunchTemplateVersions[?LaunchTemplateData.MetadataOptions.HttpTokens!='required' || LaunchTemplateData.MetadataOptions.HttpPutResponseHopLimit!=\`1\`])"
-check "launch templates with a disk that is not encrypted" "0" ec2 describe-launch-template-versions --versions '$Latest' \
-  --query "length(LaunchTemplateVersions[?LaunchTemplateData.BlockDeviceMappings[0].Ebs.Encrypted!=\`true\`])"
-check "ports open to the internet" "0" ec2 describe-security-groups --filters "Name=tag:Environment,Values=$environment" \
-  --query "length(SecurityGroups[].IpPermissions[] | [?contains(IpRanges[].CidrIp, '0.0.0.0/0') || contains(Ipv6Ranges[].CidrIpv6, '::/0')])"
+check "machine templates with IMDSv2, one hop and an encrypted disk" "3" ec2 describe-launch-template-versions --versions '$Latest' \
+  --query "length(LaunchTemplateVersions[].LaunchTemplateData | [?MetadataOptions.HttpTokens=='required' && MetadataOptions.HttpPutResponseHopLimit==\`1\` && BlockDeviceMappings[0].Ebs.Encrypted==\`true\`])"
+check "security groups, all without a port that is open to the internet" "True 0" ec2 describe-security-groups --filters "Name=tag:Environment,Values=$environment" \
+  --query "[length(SecurityGroups)>=\`2\`, length(SecurityGroups[].IpPermissions[] | [?contains(IpRanges[].CidrIp, '0.0.0.0/0') || contains(Ipv6Ranges[].CidrIpv6, '::/0')])]"
 check "retention of the archive" "7" s3api get-object-lock-configuration --bucket "$name-archive-123456789012" \
   --query 'ObjectLockConfiguration.Rule.DefaultRetention.Years'
 passwords=$(aws secretsmanager get-secret-value --secret-id "finops/$environment/app" --query SecretString --output text)

@@ -39,6 +39,7 @@ module "eks" {
     kube-proxy = {}
     vpc-cni = {
       before_compute = true
+      # Addresses in blocks: without them a machine of this size takes only 29 pods
       configuration_values = jsonencode({
         enableNetworkPolicy = "true"
         env                 = { ENABLE_PREFIX_DELEGATION = "true", WARM_PREFIX_TARGET = "1" }
@@ -74,16 +75,6 @@ module "eks" {
 
     # Otherwise each plan would replace the machines as soon as AWS publishes a new image
     use_latest_ami_release_version = false
-
-    # Without this a machine takes only 29 pods, although the network has room for more
-    cloudinit_pre_nodeadm = [{
-      content_type = "application/node.eks.aws"
-      content = yamlencode({
-        apiVersion = "node.eks.aws/v1alpha1"
-        kind       = "NodeConfig"
-        spec       = { kubelet = { config = { maxPods = 110 } } }
-      })
-    }]
 
     block_device_mappings = {
       root = {
