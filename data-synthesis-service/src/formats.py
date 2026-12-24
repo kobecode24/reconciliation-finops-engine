@@ -103,6 +103,7 @@ def write_bai2(s: Scenario) -> bytes:
     """One group per day, because the date belongs to the group."""
     lines = [f"01,SYNTHETIC,TEST,{s.bank[-1].day:%y%m%d},1800,1,,,2/"]
     balance = s.opening
+    total = groups = 0  # all amounts of the file, also the balances
     for day in sorted({e.day for e in s.bank}):
         entries = [e for e in s.bank if e.day == day]
         closing = balance + sum((e.amount for e in entries), Decimal(0))
@@ -111,9 +112,10 @@ def write_bai2(s: Scenario) -> bytes:
         for number, e in enumerate(entries, start=1):
             code = "475" if e.amount < 0 else "142"
             lines.append(f"16,{code},{_cents(e.amount)},,{day:%y%m%d}{number:04d},{e.reference or ''},{e.name}")
-        lines += [f"49,0,{len(entries) + 2}/", f"98,0,1,{len(entries) + 4}/"]
-        balance = closing
-    lines.append(f"99,0,1,{len(lines) + 1}/")
+        account = int(balance * 100) + int(closing * 100) + sum(_cents(e.amount) for e in entries)
+        lines += [f"49,{account},{len(entries) + 2}/", f"98,{account},1,{len(entries) + 4}/"]
+        total, groups, balance = total + account, groups + 1, closing
+    lines.append(f"99,{total},{groups},{len(lines) + 1}/")
     return "\n".join(lines).encode("ascii")
 
 
@@ -121,18 +123,25 @@ def write_nacha(s: Scenario) -> bytes:
     lines = [_fields(94, (1, "101 000000000 0000000000"), (24, f"{s.bank[-1].day:%y%m%d}1800A094101SYNTHETIC BANK"),
                      (64, "SYNTHETIC ORIGIN"))]
     entries = 0
+
+    def totals(payments) -> str:
+        debit, credit = (sum(_cents(e.amount) for e in payments if (e.amount < 0) == out) for out in (True, False))
+        return f"{0:010d}{debit:012d}{credit:012d}"
+
     for batch, day in enumerate(sorted({e.day for e in s.bank}), start=1):
         lines.append(_fields(94, (1, "5200SYNTHETIC"), (41, "0000000000PPDPAYMENT"), (70, f"{day:%y%m%d}"),
                              (79, "1"), (88, f"{batch:07d}")))
-        for e in (e for e in s.bank if e.day == day):
+        payments = [e for e in s.bank if e.day == day]
+        for e in payments:
             entries += 1
             trace = f"{entries:015d}"
             lines.append(_fields(94, (1, "627" if e.amount < 0 else "622"), (4, "000000000"), (13, "SYNTHETIC"),
                                  (30, f"{_cents(e.amount):010d}"), (55, e.name[:22]), (79, "1"), (80, trace)))
             # The invoice number has no field of its own in a PPD entry, only the addenda
             lines.append(_fields(94, (1, "705"), (4, e.reference or "NO REFERENCE"), (84, "0001"), (88, trace[-7:])))
-        lines.append(_fields(94, (1, "8200"), (88, f"{batch:07d}")))
-    lines.append(_fields(94, (1, "9")))
+        lines.append(_fields(94, (1, f"8200{2 * len(payments):06d}{totals(payments)}"), (88, f"{batch:07d}")))
+    blocks = (len(lines) + 1 + 9) // 10
+    lines.append(_fields(94, (1, f"9{batch:06d}{blocks:06d}{2 * entries:08d}{totals(s.bank)}")))
     lines += ["9" * 94] * (-len(lines) % 10)  # full blocks of ten lines
     return "\n".join(lines).encode("ascii")
 
