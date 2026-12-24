@@ -36,13 +36,14 @@ read on 2026-12-24, in USD without tax and without free allowances.
 | Machines | 0.26 (3 × m6a.large) | 378 (3 × m6a.xlarge) |
 | NAT gateways with address | 0.05 (1) | 110 (3) |
 | Load balancer with 3 addresses | 0.04 | 32 |
-| Disks | 0.02 (200 GB) | 48 (600 GB) |
+| Disks | 0.03 (315 GB) | 37 (465 GB) |
 | Keys, secrets | 0.004 | 3 |
 | Files, traffic, logs | | 19 (100 GB files, 100 GB through NAT, 200 GB between zones, 20 GB logs) |
-| **Sum** | **0.47** | **about 660** |
+| **Sum** | **0.49** | **about 650** |
 
-Three hours cost **about 2 USD**: 1.42 for the time and 0.68 for some 15 GB of images through the NAT gateway. The
-amounts of data are assumptions, everything else follows from the configuration. Spot machines cost about 0.15 less
+Three hours cost **about 2 USD**: 1.47 for the time and 0.68 for some 15 GB of images through the NAT gateway. The
+amounts of data are assumptions, everything else follows from the configuration. The disks are those of the machines, 50 GB
+for each copy of PostgreSQL and 5 GB for each broker of Kafka. Spot machines cost about 0.15 less
 per hour, which is not worth a machine that disappears during the demonstration.
 
 After about 14 months AWS stops standard support of a Kubernetes version and charges 0.50 more per hour. The cluster is set
