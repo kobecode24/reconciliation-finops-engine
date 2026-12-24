@@ -3,6 +3,7 @@ package com.finops.worker.service;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -82,7 +83,8 @@ public class OutboxRelay {
 
     /**
      * A topic that does not exist, or has no broker, makes Kafka wait and then throw at once. Only its own
-     * events have to wait for it, and only the first one of a batch asks.
+     * events have to wait for it, and only the first one of a batch asks. An event that is too large is no
+     * reason to hold back the others: they would come back together with it, every time.
      */
     private CompletableFuture<?> send(Event event, Set<String> unreachable) {
         if (unreachable.contains(event.topic())) {
@@ -93,7 +95,9 @@ public class OutboxRelay {
                             kafka.send(event.topic(), event.messageKey().toString(), event.payload()))
                     .orTimeout(20, TimeUnit.SECONDS);
         } catch (KafkaException e) {
-            unreachable.add(event.topic());
+            if (!(e.getCause() instanceof RecordTooLargeException)) {
+                unreachable.add(event.topic());
+            }
             return CompletableFuture.failedFuture(e);
         }
     }

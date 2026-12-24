@@ -791,6 +791,19 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         jdbc.update("DELETE FROM outbox_events WHERE payload ->> 'tenantId' = ?", tenant);
     }
 
+    @Test
+    @DisplayName("an event that is too large for Kafka holds up no other one of its topic")
+    void outboxOnlyHoldsBackTheEventThatIsTooLarge() {
+        String event = "{\"tenantId\": \"%s\", \"eventType\": \"%s\", \"actor\": \"%s\"}";
+        jdbc.update("""
+                        INSERT INTO outbox_events (topic, message_key, payload, created_at)
+                        SELECT 'finops.audit.events', gen_random_uuid(), e.payload::jsonb, now() + e.place * interval '1 ms'
+                        FROM unnest(?::text[]) WITH ORDINALITY AS e (payload, place)""",
+                (Object) new String[]{event.formatted(tenant, "LARGE", "x".repeat(1_100_000)), event.formatted(tenant, "FINE", "x")});
+        assertThat(auditEvents(1)).containsExactly("FINE by x");
+        jdbc.update("DELETE FROM outbox_events WHERE payload ->> 'tenantId' = ?", tenant);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────
 
     private List<String> auditEvents(int count) {
