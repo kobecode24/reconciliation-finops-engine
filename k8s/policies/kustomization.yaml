@@ -1,2 +1,2 @@
 # Rules for the whole cluster. How our images are signed differs, see the overlays
-resources: [pods.yaml, argocd.yaml]
+resources: [pods.yaml]

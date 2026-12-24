@@ -2,71 +2,19 @@
 """Breaks one part of the cluster after the other while files are being processed, and checks that nothing is
 lost or doubled. Results: docs/chaos-report.md
 
-    chaos/run.py [worker kafka postgres network storage]
+    chaos/run.py [worker kafka postgres machine network storage]
 
-Needs the cluster of chaos/kind.yaml with "make cluster". Kills pods in the namespace finops only.
+Needs the cluster of "make cluster". Changes nothing outside of it.
 """
 import json
 import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
-import urllib.request
 
-GATEWAY, KEYCLOAK, STORAGE = "http://localhost:18080/api/v1", "http://localhost:18081", "http://localhost:19000"
-CONTEXT, NODE = "kind-finops", "finops-control-plane"
+from cluster import CONTEXT, Client, kubectl, node_of, primary, sql
+
 FILES, ROWS = 6, 20_000
-
-
-def kubectl(*args, stdin=None):
-    result = subprocess.run(["kubectl", "--context", CONTEXT, "-n", "finops", *args], input=stdin, capture_output=True, text=True)
-    if result.returncode:
-        raise RuntimeError(result.stderr)
-    return result.stdout.strip()
-
-
-def sql(query):
-    return kubectl("exec", "postgres-0", "--", "psql", "-U", "finops", "-tAc", query)
-
-
-def call(method, url, body=None, headers=None, retry=300):
-    """Repeats what fails, as a user would. A changed Host header reaches the services under their name in the cluster."""
-    for attempt in range(retry):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, body, headers or {}, method=method), timeout=10) as response:
-                data = response.read()
-                return json.loads(data) if data[:1] in (b"{", b"[") else data
-        except urllib.error.HTTPError as error:
-            if error.code < 500 and error.code != 404 or attempt == retry - 1:
-                raise
-        except (urllib.error.URLError, ConnectionError, TimeoutError):
-            if attempt == retry - 1:
-                raise
-        time.sleep(1)
-
-
-def token(user="maker"):
-    form = urllib.parse.urlencode({"grant_type": "password", "client_id": "finops-dashboard", "username": user, "password": user + "123", "scope": "openid"})
-    return call("POST", f"{KEYCLOAK}/realms/finops/protocol/openid-connect/token", form.encode(), {"Host": "keycloak:8080"})["access_token"]
-
-
-class Client:
-    def __init__(self):
-        self.headers = {"Authorization": f"Bearer {token()}", "Content-Type": "application/json"}
-
-    def post(self, path, body=None):
-        return call("POST", GATEWAY + path, json.dumps(body or {}).encode(), self.headers)
-
-    def get(self, path):
-        return call("GET", GATEWAY + path, headers=self.headers)
-
-    def upload(self, name, content, account):
-        ticket = self.post("/batches/initiate", {"filename": name, "sizeBytes": len(content), "accountId": account, "side": "BANK"})
-        address = urllib.parse.urlsplit(ticket["presignedUrl"])
-        call("PUT", f"{STORAGE}{address.path}?{address.query}", content, {"Host": address.netloc}, retry=5)
-        self.post(f"/batches/{ticket['batchId']}/confirm")
-        return ticket["batchId"]
 
 
 def statement(number):
@@ -110,79 +58,95 @@ def process_files_while(break_it):
     return result
 
 
-def wait_ready(kind, name):
-    kubectl("rollout", "status", f"{kind}/{name}", "--timeout=300s")
+def docker(*args):
+    return subprocess.run(["docker", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def kill(*selector):
+    kubectl("delete", "pod", *selector, "--force", "--grace-period=0")
 
 
 def worker():
     """All workers die in the middle of the imports."""
-    return process_files_while(lambda: kubectl("delete", "pod", "-l", "app=reconciliation-worker", "--force", "--grace-period=0"))
+    return process_files_while(lambda: kill("-l", "app=reconciliation-worker"))
 
 
 def kafka():
-    """One of three brokers disappears and stays away until the work is done."""
-    try:
-        return process_files_while(lambda: (kubectl("scale", "statefulset/kafka", "--replicas=2"),
-                                            kubectl("delete", "pod", "kafka-2", "--force", "--grace-period=0")))
-    finally:
-        kubectl("scale", "statefulset/kafka", "--replicas=3")
-        wait_ready("statefulset", "kafka")
+    """One of three Kafka brokers is killed."""
+    return process_files_while(lambda: kill("finops-broker-2"))
 
 
 def postgres():
-    """The database is killed. Its data is on a volume, as after a failover."""
-    return process_files_while(lambda: kubectl("delete", "pod", "postgres-0", "--force", "--grace-period=0"))
+    """The main copy of the database is killed, and another one takes over."""
+    old = primary()
+    result = process_files_while(lambda: kill(old))
+    result["database moved"] = f"{old} -> {primary()}"
+    return result
+
+
+def machine():
+    """A whole machine is switched off, the one with the main copy of the database, and stays off until the work is done."""
+    old = primary()
+    node = node_of(old)
+    lost = kubectl("get", "pods", "-A", "--field-selector", f"spec.nodeName={node}", "-o", "name").splitlines()
+    try:
+        result = process_files_while(lambda: docker("stop", "-t", "0", node))
+        result["machine"], result["pods that were on it"] = node, len(lost)
+        result["database moved"] = f"{old} -> {primary()}"
+        return result
+    finally:
+        docker("start", node)
+        kubectl("wait", "--for=condition=Ready", f"node/{node}", "--timeout=300s")
+        kubectl("wait", "--for=condition=Ready", "cluster/postgres", "--timeout=600s")
 
 
 def network():
     """The workers are cut off from everything for 40 seconds, but keep running."""
     def cut():
-        # In the firewall of the node: a network policy would let open connections live
-        addresses = kubectl("get", "pods", "-l", "app=reconciliation-worker", "-o", "jsonpath={.items[*].status.podIP}").split()
-        rules = [[flag, address, "-j", "DROP"] for address in addresses for flag in ("-s", "-d")]
-        firewall = lambda action, rule: subprocess.run(["docker", "exec", NODE, "iptables", action, "FORWARD", *rule], check=True)
-        for rule in rules:
-            firewall("-I", rule)
+        # In the firewall of the nodes: a network policy would let open connections live
+        pods = kubectl("get", "pods", "-l", "app=reconciliation-worker", "-o",
+                       'jsonpath={range .items[*]}{.spec.nodeName} {.status.podIP}{"\\n"}{end}').splitlines()
+        rules = [(node, [flag, address, "-j", "DROP"]) for node, address in (pod.split() for pod in pods) for flag in ("-s", "-d")]
+        for node, rule in rules:
+            docker("exec", node, "iptables", "-I", "FORWARD", *rule)
         try:
             time.sleep(35)
-            probe = subprocess.run(["kubectl", "--context", CONTEXT, "-n", "finops", "exec", "deploy/reconciliation-worker", "--",
-                                    "timeout", "5", "bash", "-c", "</dev/tcp/postgres/5432"], capture_output=True)
-            assert probe.returncode != 0, "the workers still reach the database"
+            hits = sum(int(line.split()[0]) for node in {node for node, _ in rules}
+                       for line in docker("exec", node, "iptables", "-nvxL", "FORWARD").splitlines()[2:] if "DROP" in line)
+            assert hits, "nothing was held back, so the workers were not cut off"
         finally:
-            for rule in rules:
-                firewall("-D", rule)
+            for node, rule in rules:
+                docker("exec", node, "iptables", "-D", "FORWARD", *rule)
     return process_files_while(cut)
 
 
 def storage():
     """The storage is full: uploads are refused, nothing half-finished is left, and it goes on when there is space."""
+    def limit(*command):
+        kubectl("exec", "minio-0", "--", "sh", "-ec", 'mc alias set here http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc '
+                + " ".join(command))
     client = Client()
     account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "EUR"})["id"]
     before = client.upload("before.csv", statement(1), account)
-    kubectl("exec", "minio-0", "--", "sh", "-c", "head -c 2000000000 /dev/zero > /data/filler 2>/dev/null; true")
-    time.sleep(5)
+    client.wait_for(f"/batches/{before}", ("IMPORTED", "FAILED"))
+    limit("quota set here/finops-batches --size 1KiB")
+    time.sleep(2)
     try:
         client.upload("refused.csv", statement(2), account)
         refused = None
     except urllib.error.HTTPError as error:
         refused = f"{error.code} {error.read().decode(errors='replace').split('<Code>')[-1].split('<')[0]}"
-    kubectl("exec", "minio-0", "--", "rm", "/data/filler")
-    time.sleep(5)
+    finally:
+        limit("quota clear here/finops-batches")
+    time.sleep(2)
     after = client.upload("after.csv", statement(3), account)
-    states = []
-    for batch in (before, after):
-        for _ in range(120):
-            state = client.get(f"/batches/{batch}")["status"]
-            if state in ("IMPORTED", "FAILED"):
-                break
-            time.sleep(1)
-        states.append(state)
+    states = [client.wait_for(f"/batches/{batch}", ("IMPORTED", "FAILED")) for batch in (before, after)]
     count = int(sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}'"))
     return {"upload to the full storage": refused, "files before and after": states, "files known": count,
             "passed": bool(refused) and states == ["IMPORTED"] * 2 and count == 2}
 
 
-SCENARIOS = {function.__name__: function for function in (worker, kafka, postgres, network, storage)}
+SCENARIOS = {function.__name__: function for function in (worker, kafka, postgres, machine, network, storage)}
 
 
 def main():

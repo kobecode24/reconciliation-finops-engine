@@ -1,3 +1,5 @@
+# Not in the mesh: Argo CD installs the mesh, and has to work when the mesh is broken. Its own network rules
+# say which of its parts may talk to each other
 apiVersion: v1
 kind: Namespace
-metadata: { name: argocd, labels: { istio.io/dataplane-mode: ambient } }
+metadata: { name: argocd }

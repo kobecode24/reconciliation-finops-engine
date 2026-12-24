@@ -3,6 +3,7 @@
 #
 #   k8s/cluster.sh up               everything. The first start takes about half an hour, most of it downloads
 #   k8s/cluster.sh release [name]   builds one image or all of them from your working copy, and releases them
+#   k8s/cluster.sh publish          releases changed settings without building anything
 #   k8s/cluster.sh passwords        of the tools
 #   k8s/cluster.sh down             deletes the cluster and its data
 #
@@ -34,14 +35,14 @@ machines() {
 
 # Builds an image, pushes it and signs its check sum. Prints the check sum
 build() {
-    local file=$1/Dockerfile folder=.
+    local file=$1/Dockerfile folder=. tag=${TAG:-local}
     case $1 in
         minio) file=docker/minio/Dockerfile folder=docker/minio ;;
         dashboard | data-synthesis-service) folder=$1 ;;
     esac
-    [ -n "${SKIP_BUILD:-}" ] || docker build -q -t "localhost:5001/finops/$1:local" -f "$file" "$folder" >/dev/null
+    [ -n "${SKIP_BUILD:-}" ] || (cd "${SOURCE:-.}" && docker build -q -t "localhost:5001/finops/$1:$tag" -f "$file" "$folder" >/dev/null)
     local sum
-    sum=$(docker push "localhost:5001/finops/$1:local" | grep -o 'sha256:[0-9a-f]*' | tail -1)
+    sum=$(docker push "localhost:5001/finops/$1:$tag" | grep -o 'sha256:[0-9a-f]*' | tail -1)
     # Kyverno reads the older format of signatures. No public log, because the key is only for this cluster
     docker run --rm --network kind --user "$(id -u)" -e COSIGN_PASSWORD= -v "$PWD/$mine:/keys:ro" "$cosign" sign --yes \
         --key /keys/cosign.key --allow-http-registry --use-signing-config=false --new-bundle-format=false \
@@ -94,7 +95,7 @@ publish() {
     local password port=13000 url
     password=$(secret gitea admin password)
     url="http://finops:$password@localhost:$port"
-    kubectl port-forward -n gitea service/gitea "$port:3000" >/dev/null &
+    command kubectl --context kind-finops port-forward -n gitea service/gitea "$port:3000" >/dev/null &
     local forward=$!
     trap 'kill $forward 2>/dev/null || true' RETURN
     until curl -sf "$url/api/healthz" >/dev/null; do sleep 1; done
@@ -181,13 +182,15 @@ case "${1:-}" in
         release_images "${@:-${images[@]}}"
         publish "Release of ${*:-all images}"
         ;;
+    publish) publish "Changed settings" ;;
+    image) TAG=proof build "$2" ;; # for k8s/prove.py: from the folder in SOURCE, without a release
     passwords) addresses ;;
     down)
         kind delete cluster --name finops
         docker rm -f finops-registry >/dev/null 2>&1 || true
         ;;
     *)
-        sed -n '2,9s/^# \{0,1\}//p' "$0" >&2
+        sed -n '2,10s/^# \{0,1\}//p' "$0" >&2
         exit 1
         ;;
 esac

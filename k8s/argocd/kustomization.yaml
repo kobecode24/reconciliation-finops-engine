@@ -12,12 +12,6 @@ patches:
       $patch: delete
       kind: Any
       metadata: { name: any }
-  # They do not know the port of the mesh. Who may connect is in access.yaml
-  - target: { kind: NetworkPolicy }
-    patch: |-
-      $patch: delete
-      kind: NetworkPolicy
-      metadata: { name: any }
   - patch: |-
       apiVersion: v1
       kind: ConfigMap
@@ -33,7 +27,7 @@ patches:
       kind: ConfigMap
       metadata: { name: argocd-cmd-params-cm }
       data:
-        server.insecure: "true" # TLS ends at the public gateway, and from there on the mesh encrypts
+        server.insecure: "true" # TLS ends at the public gateway
         controller.diff.server.side: "true" # asks Kubernetes itself what would change
         controller.status.processors: "10"
         controller.operation.processors: "5"
