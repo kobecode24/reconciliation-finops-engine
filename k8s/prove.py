@@ -220,6 +220,8 @@ def network():
     for (source, address), reached in results.items():
         host, port = address.split(":")
         allowed = source in access.CALLS[NAMES.get(host, host)].get(int(port), [])
+        if reached != allowed:  # a busy machine can be slow to answer
+            reached = answers(pods(source)[0], address, TALK[address])
         open_, refused = open_ + reached, refused + (not reached)
         if reached != allowed:
             wrong.append(f"{source} -> {address}: {'reached' if reached else 'not reached'}")

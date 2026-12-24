@@ -32,10 +32,11 @@ spec:
           env:
             - { name: GITEA__security__INSTALL_LOCK, value: "true" }
             - { name: GITEA__database__DB_TYPE, value: sqlite3 }
-            - { name: GITEA__server__ROOT_URL, value: "https://git.finops.localhost:8443/" }
+            # As Argo CD knows it, because its webhook compares the address. Browsers get the public one by themselves
+            - { name: GITEA__server__ROOT_URL, value: "http://gitea.gitea:3000/" }
             - { name: GITEA__server__DISABLE_SSH, value: "true" }
             - { name: GITEA__service__DISABLE_REGISTRATION, value: "true" }
-            - { name: GITEA__webhook__ALLOWED_HOST_LIST, value: "*.argocd" } # tells Argo CD about a merge at once
+            - { name: GITEA__security__ALLOWED_HOST_LIST, value: private } # tells Argo CD about a merge at once
             - { name: GITEA__actions__ENABLED, value: "false" }
             - { name: GITEA__packages__ENABLED, value: "false" }
             - { name: GITEA__log__LEVEL, value: Warn }
