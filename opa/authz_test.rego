@@ -105,3 +105,23 @@ test_without_an_answer_of_keycloak_nobody_is_told_to_sign_in if {
 	nonsense := object.union(ask("GET", "/api/v1/runs"), {"attributes": {"request": {"http": {"headers": {"authorization": "Bearer nonsense"}}}}})
 	authz.decision.http_status == 401 with input as nonsense with opa.runtime as runtime with http.send as {"status_code": 0}
 }
+
+# Only two addresses may ever be asked, whatever the token says. Every other one would be kept for an hour
+only_known_addresses(request) := {"status_code": 200, "raw_body": json.marshal({"keys": [key]})} if {
+	request.url in ["http://keys", "http://keys?new"]
+} else := {"status_code": 0}
+
+test_an_invented_key_costs_no_memory if {
+	invented := io.jwt.encode_sign({"alg": "HS256", "typ": "JWT", "kid": "invented"}, person, {"kty": "oct", "k": base64url.encode_no_pad("a secret of somebody else")})
+	question := object.union(with_token(person), {"attributes": {"request": {"http": {"headers": {"authorization": concat(" ", ["Bearer", invented])}}}}})
+	authz.decision.http_status == 401 with input as question with opa.runtime as runtime with http.send as only_known_addresses
+}
+
+# The kept keys do not have it yet, the fresh ones do
+after_a_change(request) := {"status_code": 200, "raw_body": json.marshal({"keys": [object.union(key, {"kid": "old"})]})} if {
+	request.url == "http://keys"
+} else := {"status_code": 200, "raw_body": json.marshal({"keys": [key]})}
+
+test_a_new_key_counts if {
+	authz.keys == json.marshal({"keys": [key]}) with input as with_token(person) with opa.runtime as runtime with http.send as after_a_change
+}

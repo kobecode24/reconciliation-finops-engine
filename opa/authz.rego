@@ -45,21 +45,29 @@ claims := payload if {
 	valid
 }
 
-# The public keys are kept for an hour. A new key has a new id, so it is fetched at once
-keys := answer.raw_body if {
+key_id := io.jwt.decode(token)[0].kid
+
+# The public keys are kept for an hour. A key that is not among them can be new, so they are fetched again, but only
+# once a minute: anybody can invent names of keys, and each one would cost a call to Keycloak and memory
+keys := kept if {
+	kept := fetch("", 3600)
+	key_id in [key.kid | some key in json.unmarshal(kept).keys]
+} else := fetch("?new", 60) if key_id
+
+fetch(query, seconds) := answer.raw_body if {
 	answer := http.send({
 		"method": "GET",
-		"url": sprintf("%s?kid=%s", [opa.runtime().env.KEYCLOAK_JWKS_URI, urlquery.encode(io.jwt.decode(token)[0].kid)]),
+		"url": concat("", [opa.runtime().env.KEYCLOAK_JWKS_URI, query]),
 		"timeout": "1500ms", # less than the entry waits for us
 		"raise_error": false,
 		"force_cache": true,
-		"force_cache_duration_seconds": 3600,
+		"force_cache_duration_seconds": seconds,
 	})
 	answer.status_code == 200
 }
 
 # There is a token, but nobody can tell whether it is good
 keycloak_is_away if {
-	io.jwt.decode(token)[0].kid
+	key_id
 	not keys
 }
