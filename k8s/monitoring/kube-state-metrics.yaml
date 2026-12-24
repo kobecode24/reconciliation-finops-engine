@@ -18,6 +18,10 @@ spec:
       containers:
         - name: kube-state-metrics
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.14.0
+          args:
+            # Without secrets, which it would read by default. The same list as in the ClusterRole below
+            - >-
+              --resources=configmaps,cronjobs,daemonsets,deployments,endpoints,horizontalpodautoscalers,jobs,limitranges,namespaces,nodes,persistentvolumeclaims,persistentvolumes,poddisruptionbudgets,pods,replicasets,replicationcontrollers,resourcequotas,services,statefulsets
           ports:
             - containerPort: 8080
               name: http
@@ -44,7 +48,6 @@ rules:
     resources:
       [
         configmaps,
-        secrets,
         nodes,
         pods,
         services,
