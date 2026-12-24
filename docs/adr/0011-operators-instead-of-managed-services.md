@@ -30,7 +30,7 @@ outside of it. This project decides otherwise because it has to prove its behavi
 
 Real customers' data and nobody who knows PostgreSQL on Kubernetes well. The services only know an address and a password, so moving to RDS changes the configuration and not the code.
 
-Sources: [CloudNativePG: architecture](https://cloudnative-pg.io/documentation/current/architecture/),
+Sources: [CloudNativePG: architecture](https://cloudnative-pg.io/docs/1.27/architecture/),
 [Keycloak: operator and database](https://www.keycloak.org/operator/basic-deployment),
 [AWS: RDS failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html),
 [AWS: Kafka on EKS with Strimzi](https://aws.amazon.com/blogs/containers/deploying-and-scaling-apache-kafka-on-amazon-eks),

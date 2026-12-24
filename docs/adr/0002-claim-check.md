@@ -27,4 +27,4 @@ Nothing that we expect. If all sources sent single transactions instead of files
 
 Sources: [Claim check (Azure Architecture Center)](https://learn.microsoft.com/en-us/azure/architecture/patterns/claim-check),
 [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/patterns/messaging/StoreInLibrary.html),
-[Kafka: message.max.bytes](https://kafka.apache.org/documentation/#brokerconfigs_message.max.bytes)
+[Kafka: message.max.bytes](https://kafka.apache.org/43/generated/kafka_config.html)
