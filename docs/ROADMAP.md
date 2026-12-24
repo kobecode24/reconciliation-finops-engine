@@ -17,14 +17,14 @@ Written 2026-12-23. It replaces the older plans, which are in the git history.
 | 3. Trustworthy AI | AI suggestions with measured accuracy | Done |
 | 4. Proof | Load, chaos, contract and coverage results | Done, with two goals missed: see 4.7 and 4.8 |
 | 5. Observability | One trace from upload to audit log, SLOs, cost | Done, except for a message in a real Slack channel |
-| 6. Platform | GitOps on Kubernetes with canary and rollback | 6.1 and 6.2 done, the rest not started |
-| 7. Portfolio | Live demo, short README, case study | Not started |
+| 6. Platform | GitOps on Kubernetes with canary and rollback | Done on a local cluster with four machines. **Open:** a real AWS account (6.12) |
+| 7. Portfolio | Live demo, short README, case study | Done, except for putting the demo online (7.4) |
 
 ---
 
 ## Where it stands
 
-Phases 0 to 5 are built (✅ done, 🟡 something is open). What differs from the plan:
+All phases are built (✅ done, 🟡 something is open). What differs from the plan:
 
 - **0.11:** Upgraded straight to 4.2.1.
 - **0.13:** Written and checked with actionlint and zizmor. **Open:** it has not run on GitHub yet.
@@ -47,12 +47,23 @@ Phases 0 to 5 are built (✅ done, 🟡 something is open). What differs from th
   10,000. Everything ran on one machine with 4 cores, load generator included. See the [load test](load-test.md).
 - **4.10:** `chaos/run.py` with `kubectl` instead of Chaos Mesh. It checks the data afterwards, which Chaos Mesh cannot do, and needs no
   privileged pods. See the [report](chaos-report.md).
-- **4.11:** Five of the six tests. The one for the service mesh needs 6.6. See [security tests](security-tests.md).
+- **4.11:** All six tests. See [security tests](security-tests.md).
 - **5.6:** Tested with a stand-in that receives what Slack would receive. **Open:** a webhook of a real workspace.
 - **5.7:** OpenCost runs in the local cluster with list prices of AWS. **Open:** real prices need an AWS account.
+- **6.3 to 6.11:** Every task has a proof that anybody can repeat with `k8s/prove.py` and `chaos/run.py`. The numbers are in
+  [k8s](../k8s/README.md) and in the [chaos report](chaos-report.md). The proofs found nine mistakes that no test had shown, see the
+  [case study](case-study.md).
+- **6.3:** The same operators also in AWS instead of RDS and MSK, see [decision 11](adr/0011-operators-instead-of-managed-services.md).
+- **6.7:** One table writes the network rules and the rules of the mesh. Calico enforces them locally, the plugin of AWS there.
+- **6.9:** A key of the cluster signs the local images, GitHub signs those for AWS. **Open:** the second needs the first release on GitHub.
+- **6.12:** `terraform test` and a complete apply against a simulated AWS. **Open:** the one apply in a real account, about 2 USD for three hours.
+- **7.2:** 1 min 37 s with finished images. **Open:** building them with `docker compose build` on a normal laptop, which this environment cannot do.
+- **7.3:** The [tour](../tour) is a script. It uses the running cluster, breaks things in it, and records the video.
+- **7.4:** Built and tested with a guest who may change nothing and a reset every night, see [demo](../demo/README.md). **Open:** a server and a domain.
+- **7.7:** Comments in old database migrations stay, because Liquibase compares their check sums. **Open:** a license, which only the owner can choose.
 
 Of the upgrades below, those for the services, Kafka, Keycloak, the Python service, npm and CI are done.
-PostgreSQL 18, a successor for MinIO, the Temporal server, EKS, Terraform and the monitoring stack are not.
+So are the Temporal server, EKS, Terraform and the monitoring stack. PostgreSQL 18 is not. In AWS, S3 replaces MinIO; locally MinIO stays, built from its last source.
 
 How to run and use it: [Getting started](getting-started.md).
 
@@ -264,16 +275,16 @@ Run it all on a local `kind` cluster first. It is free and anyone can repeat it.
 |---|---|---|---|---|
 | ✅ 6.1 | Make the manifests runnable. They build, but service URLs, secrets and service accounts are missing, and the variables use names the apps do not read | Kustomize | All pods ready on `kind` | L |
 | ✅ 6.2 | One command for the full cluster | `kind`, Make | `make cluster` works on a clean machine | M |
-| 6.3 | Operators for stateful parts | Strimzi 1.4, CloudNativePG, Keycloak Operator | A broker can die without data loss | L |
-| 6.4 | GitOps | Argo CD | A merge deploys by itself | M |
-| 6.5 | Canary with automatic rollback | Argo Rollouts, Prometheus | A bad version rolls back alone | M |
-| 6.6 | Encrypted service traffic | Istio ambient mode, no sidecars | Plain traffic is refused | M |
-| 6.7 | Default-deny network rules | NetworkPolicy | Notification cannot reach the database | S |
-| 6.8 | Use the OPA policies. They exist but nothing calls them | OPA through Istio | A policy change blocks a call without a deployment | M |
-| 6.9 | Cluster rules and signed images only | Kyverno | An unsigned image is refused | S |
-| 6.10 | Safe worker releases while reviews are open for days | Temporal Worker Versioning | A deployment does not break running workflows | M |
-| 6.11 | Public entry through Gateway API | Istio gateway | Replaces the Ingress | S |
-| 6.12 | Terraform fixed, tested and applied once, then destroyed | `terraform test`, OIDC | Saved plan, screenshots and real cost | L |
+| ✅ 6.3 | Operators for stateful parts | Strimzi 1.4, CloudNativePG, Keycloak Operator | A broker can die without data loss | L |
+| ✅ 6.4 | GitOps | Argo CD | A merge deploys by itself | M |
+| ✅ 6.5 | Canary with automatic rollback | Argo Rollouts, Prometheus | A bad version rolls back alone | M |
+| ✅ 6.6 | Encrypted service traffic | Istio ambient mode, no sidecars | Plain traffic is refused | M |
+| ✅ 6.7 | Default-deny network rules | NetworkPolicy | Notification cannot reach the database | S |
+| ✅ 6.8 | Use the OPA policies. They exist but nothing calls them | OPA through Istio | A policy change blocks a call without a deployment | M |
+| ✅ 6.9 | Cluster rules and signed images only | Kyverno | An unsigned image is refused | S |
+| ✅ 6.10 | Safe worker releases while reviews are open for days | Temporal Worker Versioning | A deployment does not break running workflows | M |
+| ✅ 6.11 | Public entry through Gateway API | Istio gateway | Replaces the Ingress | S |
+| 🟡 6.12 | Terraform fixed, tested and applied once, then destroyed | `terraform test`, OIDC | Saved plan, screenshots and real cost | L |
 
 `ingress-nginx` was retired in March 2026, so do not add it.
 
@@ -285,15 +296,15 @@ Start 7.1 to 7.3 right after phase 1. Do not wait for the end.
 
 | # | Task | Done when | Size |
 |---|---|---|---|
-| 7.1 | README of about one screen: problem, picture, demo link, 5 numbers, how to run. Move the 1,444-line plan to `docs/` | Understood in 60 seconds | S |
-| 7.2 | `make demo`: starts a small stack with sample data and users | Works on a clean laptop | M |
-| 7.3 | 3-minute video: upload two files, matches, a break, approval, audit log | Linked at the top | S |
-| 7.4 | Public demo with a read-only guest login and data reset each night | Always online | M |
-| 7.5 | Case study: the bugs that all tests missed, and what the end-to-end run found | Published | S |
-| 7.6 | Decision records for the large choices: Kafka and Temporal together, polling outbox, no AI writes, Istio ambient | In `docs/adr` | S |
-| 7.7 | Clean-up: `download.py`, `k6/debug-*`, `test-results-*`, the unrelated `FX/` guide, comments such as "Boss-Level Trap" and "Change 44" | The repository reads like a product | M |
+| ✅ 7.1 | README of about one screen: problem, picture, demo link, 5 numbers, how to run. Move the 1,444-line plan to `docs/` | Understood in 60 seconds | S |
+| ✅ 7.2 | `make demo`: starts a small stack with sample data and users | Works on a clean laptop | M |
+| ✅ 7.3 | 3-minute video: upload two files, matches, a break, approval, audit log | Linked at the top | S |
+| 🟡 7.4 | Public demo with a read-only guest login and data reset each night | Always online | M |
+| ✅ 7.5 | Case study: the bugs that all tests missed, and what the end-to-end run found | Published | S |
+| ✅ 7.6 | Decision records for the large choices: Kafka and Temporal together, polling outbox, no AI writes, Istio ambient | In `docs/adr` | S |
+| ✅ 7.7 | Clean-up: `download.py`, `k6/debug-*`, `test-results-*`, the unrelated `FX/` guide, comments such as "Boss-Level Trap" and "Change 44" | The repository reads like a product | M |
 
-**Hosting:** Oracle's free tier may have shrunk to 2 CPUs and 12 GB in June 2026. Check it before planning on it. A small paid server is the fallback. Run a cut-down stack without the AI model, and show recorded AI answers.
+**Hosting:** Oracle's free tier shrank to 2 CPUs and 12 GB in June 2026, and idle machines can be taken back. A small paid server with 8 GB is the better choice, prices are in [demo](../demo/README.md).
 
 ---
 

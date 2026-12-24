@@ -9,6 +9,7 @@ happens if a part or a whole machine dies: chaos/run.py. Results: k8s/README.md
 import base64
 import json
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "chaos"), str(ROOT / "k8s/platform")]
 
 import access  # noqa: E402
-from cluster import API, GIT, Client, call, kubectl, primary, secret, sql, status  # noqa: E402
+from cluster import API, GIT, UNTRUSTED, Client, call, kubectl, primary, secret, sql, status  # noqa: E402
 
 SETTINGS = "k8s/overlays/local/finops/kustomization.yaml"
 GATEWAY = "k8s/services/api-gateway.yaml"
@@ -94,11 +95,23 @@ def merge():
         git.merge("Two dashboards", "k8s/services/dashboard.yaml", lambda text: text.replace("replicas: 3", "replicas: 2"))
 
 
+def raw(path):
+    """The status for a path that is sent exactly as it is, or "page" for the dashboard, which everybody may load."""
+    secure = UNTRUSTED.wrap_socket(socket.create_connection(("127.0.0.1", 8443), 10), server_hostname="finops.localhost")
+    with secure:
+        secure.sendall(f"GET {path} HTTP/1.1\r\nHost: finops.localhost:8443\r\nConnection: close\r\n\r\n".encode())
+        answer = b"".join(iter(lambda: secure.recv(65536), b"")).decode(errors="replace")
+    return "page" if "<title>FinOps" in answer else int(answer.split()[1])
+
+
 def rights():
     """6.8 A change of the rights blocks a call without a release, and no pod restarts."""
     git, client = Git(), Client("auditor")
     ask = lambda: status("GET", f"{API}/runs", client.headers)
     before, running = ask(), {app: pods(app) for app in ("opa", "api-gateway", "reconciliation-api")}
+    # Ways to write the same address, without signing in
+    detours = ["//api/v1/runs", "/./api/v1/runs", "/x/../api/v1/runs", "/%61pi/v1/runs", "/API/v1/runs", "/api//v1/runs"]
+    past_the_rules = [path for path in detours if raw(path) not in (401, 404, "page")]
     line = "  # Everybody in an organization sees"
     blocked = '  - { path: "/api/v1/runs{,/**}", methods: [GET], roles: [admin] } # only for the proof\n'
     merged = git.merge("Only admins see runs", RIGHTS, lambda text: text.replace(line, blocked + line))
@@ -109,7 +122,8 @@ def rights():
         git.merge("Everybody sees runs again", RIGHTS, lambda text: text.replace(blocked, ""))
     same = running == {app: pods(app) for app in running}
     wait("the call to work again", lambda: ask() == 200)
-    return {"before": before, "after": 403, "refused after seconds": round(seconds), "no pod restarted": same, "passed": before == 200 and same}
+    return {"before": before, "after": 403, "refused after seconds": round(seconds), "no pod restarted": same,
+            "ways around the rules": past_the_rules, "passed": before == 200 and same and not past_the_rules}
 
 
 def canary():
@@ -370,7 +384,7 @@ def restore():
     rule = network_rule_for_restore()
     kubectl("apply", "-f", "-", stdin=rule + "---" + manifest)
     try:
-        wait("the restored database", lambda: kubectl("get", "cluster", "postgres-restored", "-o", "jsonpath={.status.readyInstances}") == "1", 900)
+        wait("the restored database", lambda: kubectl("get", "cluster", "postgres-restored", "-o", "jsonpath={.status.phase}") == "Cluster in healthy state", 1200)
         seconds = time.time() - started
         ask = lambda query: kubectl("exec", "postgres-restored-1", "-c", "postgres", "--", "psql", "finops", "-tAc", query)
         text, after = ask("SELECT text FROM proof"), ask(count)

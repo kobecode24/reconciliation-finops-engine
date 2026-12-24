@@ -1,5 +1,5 @@
 # Decides about every call from outside before it reaches a service. The rights are in opa/, and a
-# change there counts within a minute, without a release and without a restart.
+# change there counts one or two minutes after the merge, without a release and without a restart.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: { name: ask-opa, namespace: gateway }
