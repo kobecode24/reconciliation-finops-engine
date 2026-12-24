@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: gitea, labels: { istio.io/dataplane-mode: ambient, pod-security.kubernetes.io/enforce: restricted } }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: gitea, namespace: gitea }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gitea, namespace: gitea }
+spec:
+  selector: { app: gitea }
+  ports: [{ name: http, port: 3000 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: gitea, namespace: gitea }
+spec:
+  serviceName: gitea
+  selector: { matchLabels: { app: gitea } }
+  template:
+    metadata: { labels: { app: gitea } }
+    spec:
+      serviceAccountName: gitea
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: gitea
+          image: docker.io/gitea/gitea:28.5.0-rootless
+          env:
+            - { name: GITEA__security__INSTALL_LOCK, value: "true" }
+            - { name: GITEA__database__DB_TYPE, value: sqlite3 }
+            - { name: GITEA__server__ROOT_URL, value: "https://git.finops.localhost:8443/" }
+            - { name: GITEA__server__DISABLE_SSH, value: "true" }
+            - { name: GITEA__service__DISABLE_REGISTRATION, value: "true" }
+            - { name: GITEA__webhook__ALLOWED_HOST_LIST, value: "*.argocd" } # tells Argo CD about a merge at once
+            - { name: GITEA__actions__ENABLED, value: "false" }
+            - { name: GITEA__packages__ENABLED, value: "false" }
+            - { name: GITEA__log__LEVEL, value: Warn }
+          ports: [{ name: http, containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /api/healthz, port: 3000 }, periodSeconds: 3 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/gitea }
+            - { name: settings, mountPath: /etc/gitea }
+            - { name: tmp, mountPath: /tmp }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: "1", memory: 512Mi } }
+      volumes: [{ name: settings, emptyDir: {} }, { name: tmp, emptyDir: {} }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }

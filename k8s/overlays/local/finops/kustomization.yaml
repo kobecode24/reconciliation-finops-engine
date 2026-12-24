@@ -1,14 +1,14 @@
 # The whole system in a cluster on your own machine, see k8s/README.md
 # What names no namespace of its own goes to finops: Argo CD puts it there, see k8s/argocd/apps
 resources:
-  - ../../platform
-  - ../../services
+  - ../../../platform
+  - ../../../services
   - public.yaml
   - minio.yaml
   - tools.yaml
   - realm.json
 
-configurations: [../../services/names.yaml]
+configurations: [../../../services/names.yaml]
 configMapGenerator:
   - name: global-config
     literals:

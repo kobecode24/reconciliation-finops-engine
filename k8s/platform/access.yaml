@@ -224,6 +224,8 @@ spec:
       ports: [{ port: 5432 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
       ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak-realm-import } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: postgres-exporter } } }]
       ports: [{ port: 5432 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
@@ -360,6 +362,16 @@ spec:
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
       ports: [{ port: 7800 }, { port: 15008 }, { port: 57800 }]
   policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: keycloak-import }
+spec:
+  podSelector: { matchLabels: { app: keycloak-realm-import } }
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+  policyTypes: [Egress]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

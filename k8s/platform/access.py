@@ -25,6 +25,7 @@ PODS = {
     "temporal-setup": ("finops", {"app": "temporal-setup"}, "temporal"),
     "temporal-ui": ("finops", {"app": "temporal-ui"}, "temporal-ui"),
     "keycloak": ("finops", {"app": "keycloak"}, "keycloak"),
+    "keycloak-import": ("finops", {"app": "keycloak-realm-import"}, "keycloak"),
     "redis": ("finops", {"app": "redis"}, "redis"),
     "minio": ("finops", {"app": "minio"}, "minio"),
     "minio-setup": ("finops", {"app": "minio-setup"}, "minio"),
@@ -54,7 +55,7 @@ CALLS = {
     "opa": {9191: ["public-gateway"], 8282: ["prometheus"]},
     "postgres": {
         5432: ["reconciliation-api", "reconciliation-worker", "audit-service", "temporal", "temporal-setup",
-               "keycloak", "postgres-exporter", "postgres", "postgres-operator"],
+               "keycloak", "keycloak-import", "postgres-exporter", "postgres", "postgres-operator"],
         8000: ["postgres-operator", "postgres"],
         9187: ["prometheus"],
     },

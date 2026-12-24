@@ -59,6 +59,8 @@ spec:
           envFrom: [{ configMapRef: { name: global-config } }]
           env:
             - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            # The public gateway says that the browser came with HTTPS. Without this no WebSocket is accepted
+            - { name: SERVER_FORWARD_HEADERS_STRATEGY, value: native }
             - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user, optional: true } } }
             - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password, optional: true } } }
             - { name: REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: redis, key: password } } }

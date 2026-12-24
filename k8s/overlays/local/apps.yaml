@@ -1,0 +1,32 @@
+# Every folder is one application. What is merged into main is running a minute later, and what somebody
+# changes by hand is put back.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: { name: finops, namespace: argocd }
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: http://gitea.gitea:3000/finops/finops.git
+        revision: main
+        directories:
+          - path: k8s/operators/*
+          - path: k8s/overlays/local/operators/*
+          - path: k8s/overlays/local/*
+          - { path: k8s/overlays/local/operators, exclude: true }
+          - { path: k8s/overlays/local/gitea, exclude: true } # holds this repository, so it has to be there first
+  template:
+    metadata: { name: "{{ .path.basename }}" }
+    spec:
+      project: default
+      source:
+        repoURL: http://gitea.gitea:3000/finops/finops.git
+        targetRevision: main
+        path: "{{ .path.path }}"
+      destination: { server: https://kubernetes.default.svc, namespace: finops }
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [ServerSideApply=true, RespectIgnoreDifferences=true, SkipDryRunOnMissingResource=true]
+        # At the first start everything begins at once, and some have to wait for others
+        retry: { limit: 30, backoff: { duration: 10s, factor: 2, maxDuration: 1m } }

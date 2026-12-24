@@ -1,0 +1,3 @@
+# A Git server inside of the cluster, so that you can try what a merge does without touching GitHub:
+# https://git.finops.localhost:8443
+resources: [gitea.yaml]

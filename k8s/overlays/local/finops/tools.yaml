@@ -81,6 +81,8 @@ spec:
           env:
             - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
             - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
+            - { name: REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: redis, key: password } } }
+            - { name: REDIS_URL, value: "redis://:$(REDIS_PASSWORD)@redis:6379/0" }
           readinessProbe: { tcpSocket: { port: 8000 }, periodSeconds: 5 }
           resources: { requests: { cpu: 20m, memory: 96Mi }, limits: { cpu: 500m, memory: 384Mi } }
 ---

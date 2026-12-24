@@ -20,7 +20,7 @@ def write(overlay, realm):
             "realm": realm,
         },
     }
-    path = root / "k8s/overlays" / overlay / "realm.json"
+    path = root / "k8s/overlays" / overlay / "finops/realm.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(resource, indent=2, ensure_ascii=False) + "\n")
 

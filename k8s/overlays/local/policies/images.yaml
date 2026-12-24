@@ -1,0 +1,25 @@
+# Our own images have to be signed with the key that k8s/cluster.sh made for this cluster
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata: { name: signed-images }
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration: { timeoutSeconds: 15 }
+  matchConstraints:
+    namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }
+    resourceRules: [{ apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods] }]
+  matchImageReferences: [{ glob: "finops-registry:5000/**" }]
+  credentials: { allowInsecureRegistry: true } # on your own machine, without a certificate
+  validationConfigurations: { mutateDigest: false, verifyDigest: true, required: true }
+  variables:
+    - name: key
+      expression: resource.Get("v1", "configmaps", "kyverno", "image-signing-key")
+  attestors:
+    - name: ours
+      cosign:
+        key: { expression: 'variables.key.data["cosign.pub"]' }
+        ctlog: { insecureIgnoreTlog: true } # a local key is in no public log
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.ours])).all(count, count > 0)
+      message: This image is not signed by us
