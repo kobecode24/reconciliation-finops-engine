@@ -85,6 +85,7 @@ up() {
         say "Downloading the language model, 4.3 GB the first time"
         docker compose --profile real-ai up --no-log-prefix --exit-code-from ollama-init ollama-init || fail "The model could not be downloaded."
         docker compose --profile real-ai up -d ollama
+        PARTS=14
     fi
     build
     start
@@ -117,6 +118,7 @@ record() {
     export RECORD_USER RECORD_FROM=http://ollama:11434
     docker compose --profile real-ai up --no-log-prefix --exit-code-from ollama-init ollama-init || fail "The model could not be downloaded."
     docker compose --profile real-ai up -d ollama
+    PARTS=14
     rm -f answers/answers.json
     build
     start
