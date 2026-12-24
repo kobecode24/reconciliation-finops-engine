@@ -86,6 +86,8 @@ KUBERNETES = ["postgres", "kafka", "keycloak-operator"]
 # The internet, without the private networks: exchange rates and real S3, and mail and Slack
 INTERNET = {"reconciliation-api": [443], "reconciliation-worker": [443], "api-gateway": [443], "audit-service": [443],
             "postgres": [443], "notification-service": [443, 587]}
+# In AWS every machine has an agent at this address that gives a pod the rights of its service account (EKS Pod Identity)
+AWS_LOGIN = "169.254.170.23/32"
 
 TUNNEL = 15008  # the encrypted traffic of the mesh between two pods
 KUBELET = "169.254.7.127/32"  # health checks, in the mesh they always come from this address
@@ -124,6 +126,8 @@ def egress(source):
             rules += [f"    - to: [{peer(target)}]", f"      ports: {ports([*wanted, TUNNEL])}"]
     if source in KUBERNETES:
         rules.append("    - { ports: [{ port: 443 }, { port: 6443 }] } # Kubernetes")
+    if source in [*USE_FILES, "postgres"]:
+        rules.append(f"    - {{ to: [{{ ipBlock: {{ cidr: {AWS_LOGIN} }} }}], ports: [{{ port: 80 }}] }} # rights in AWS")
     if source in INTERNET:
         rules += ["    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]",
                   f"      ports: {ports(INTERNET[source])}"]
