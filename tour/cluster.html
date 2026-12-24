@@ -12,18 +12,19 @@
   #card p { font-size: 21px; color: #aebdd3; max-width: 1050px }
   #card table { border-spacing: 0 9px; font-size: 20px }
   #card td { padding-right: 30px } #card td:first-child { color: #7db4ff; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right }
-  #cluster { display: none; height: calc(100vh - 88px); padding: 22px 26px 12px; grid-template-columns: 1fr 1fr 1fr 330px; gap: 16px }
-  .node, #facts { background: #131d30; border: 1px solid #26344e; border-radius: 12px; padding: 14px }
+  #cluster { display: none; height: calc(100vh - 88px); padding: 22px 26px 18px; grid-template-columns: 1fr 1fr 1fr 310px; gap: 16px }
+  .node, #facts { background: #131d30; border: 1px solid #26344e; border-radius: 12px; padding: 18px 18px 12px }
+  .node h2 { font-size: 24px; margin-bottom: 8px }
   .node.off { background: #2a1218; border: 2px solid #f0616d } .node.off h2 { color: #ff9aa3 }
-  .node small { color: #93a4bf; font-weight: 400; margin-left: 6px }
-  .pod { display: inline-block; margin: 0 5px 6px 0; padding: 4px 9px; border-radius: 7px; font-size: 13px; background: #263550; border: 1px solid #263550 }
+  .node small { color: #93a4bf; font-size: 17px; font-weight: 400; margin-left: 8px }
+  .pod { display: inline-block; margin: 0 8px 9px 0; padding: 7px 13px; border-radius: 9px; font-size: 18px; background: #263550; border: 2px solid #263550 }
   .pod.worker { background: #1f63d6; border-color: #1f63d6 } .pod.data { background: #17684f; border-color: #17684f } .pod.data.main { border-color: #7ef0c4 }
   .pod.new { background: #a75c06; border-color: #a75c06 }
-  .pod.starting { background: transparent } .pod.lost { opacity: .35; text-decoration: line-through }
-  .group { color: #93a4bf; font-size: 12px; margin: 6px 0 5px }
-  #facts dt { color: #93a4bf; font-size: 13px; margin-top: 12px } #facts dd { margin: 0; font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums }
-  #facts dd.bad { color: #ff9aa3 } #facts dd.good { color: #7ef0c4 }
-  #facts dd small { font-size: 14px; font-weight: 400; color: #aebdd3 }
+  .pod.starting { background: transparent } .pod.lost { opacity: .4; text-decoration: line-through }
+  .group { color: #93a4bf; font-size: 15px; margin: 14px 0 8px }
+  #facts dt { color: #93a4bf; font-size: 16px; margin-top: 20px } #facts dt:first-child { margin-top: 0 }
+  #facts dd { margin: 2px 0 0; font-size: 34px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums }
+  #facts dd.long { font-size: 25px } #facts dd.bad { color: #ff9aa3 } #facts dd small { font-size: 16px; font-weight: 400; color: #aebdd3 }
 </style>
 <div id="card"></div>
 <div id="cluster"></div>
@@ -37,7 +38,7 @@
     card.replaceChildren(make('h1', '', title), ...(text ? [make('p', '', text)] : []), ...(rows.length ? [table] : []))
   }
 
-  /** nodes: [{ name, on, pods: [{ name, group, state, main, fresh }] }], facts: [[label, value, note, good or bad]] */
+  /** nodes: [{ name, on, pods: [{ name, group, state, main, fresh }] }], facts: [[label, value, note, bad or nothing]] */
   window.showCluster = (nodes, facts) => {
     card.style.display = 'none'; cluster.style.display = 'grid'
     const groups = [['worker', 'Workers'], ['service', 'Other services'], ['data', 'Data and messages'], ['rest', 'Login, workflows, rules, tools']]
@@ -49,7 +50,7 @@
           make('span', `pod ${group} ${pod.state} ${pod.main ? 'main' : ''} ${pod.fresh ? 'new' : ''}`, pod.name))] : []
       }))),
       make('dl', '', ...facts.flatMap(([label, value, note, tone]) =>
-        [make('dt', '', label), make('dd', tone, String(value), ...(note ? [make('small', '', ` ${note}`)] : []))])))
+        [make('dt', '', label), make('dd', `${tone ?? ''} ${String(value).length > 11 ? 'long' : ''}`, String(value), ...(note ? [make('small', '', ` ${note}`)] : []))])))
     cluster.lastChild.id = 'facts'
   }
 </script>

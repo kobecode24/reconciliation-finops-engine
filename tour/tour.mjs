@@ -207,7 +207,7 @@ async function proof(script, name, facts, onTick = async () => { /* nothing */ }
     while (code === undefined) {
         try {
             last = await machines()
-            await screen.evaluate(all => window.showCluster(...all), [last, await facts()])
+            await screen.evaluate(all => window.showCluster(...all), [last, await facts(last)])
             if (page !== screen) await show(screen)
         } catch (error) { if (!last) throw error } // for a moment nothing answers while a machine disappears
         await onTick()
@@ -352,7 +352,7 @@ const scenes = {
             account ||= await sql("SELECT id FROM accounts WHERE name LIKE 'Scale %' AND created_at > now() - interval '30 seconds'")
             const files = account ? await sql(`SELECT count(*) FILTER (WHERE status = 'IMPORTED') FROM reconciliation_batches WHERE account_id = '${account}'`) : 0
             return [['Files finished', `${files} of 40`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
-        }, async () => { if (first) { first = false; await sleep(3); await at(12) } })
+        }, async () => { if (first) { first = false; await sleep(3); await at(16) } })
         await at(1)
         await say(`${number(result.rows)} rows in ${result.seconds} seconds`, `From ${result['workers before']} to ${result['most workers']} workers on ${result['on machines']} machines. `
             + 'Four processor cores have to do for everything here.', 5)
@@ -360,42 +360,56 @@ const scenes = {
 
     async release() {
         const guest = await visitor()
-        const weight = () => kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.canary.weights.canary.weight}')
         await say('Somebody merges a bad version', 'A merge is all it takes to release. The new version (orange) first gets a fifth of the visitors, and is measured.')
-        let before = '0', seen = false
+        let share = 0, step = 'merged'
         const result = await proof('k8s/prove.py', 'canary', async () => {
             const { good, bad } = await guest.count()
-            before = await weight() || '0'
-            return [['Visitors on the new version', `${before} %`], ['Answers', number(good)], ['Errors', number(bad), '', bad ? 'bad' : '']]
+            share = Number(await kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.canary.weights.canary.weight}'))
+            return [['Visitors on the new version', `${share} %`], ['Answers', number(good)], ['Errors', number(bad), '', bad ? 'bad' : '']]
         }, async () => {
-            if (speed === 1 && before === '0' && !seen) await at(12)
-            if (before !== '0' && !seen) { seen = true; await at(4); await say('The new version cannot reach the other services', 'Nobody has to look: the measurement notices the errors, stops the release and sends everybody back.') }
+            if (step === 'merged') { step = 'starting'; await sleep(2); await at(16) }
+            if (step === 'starting' && share) {
+                step = 'measured'
+                await at(4)
+                await say('The new version cannot reach the other services', 'Nobody has to look: the measurement notices the errors, stops the release and sends everybody back.')
+            }
+            if (step === 'measured' && !share) { step = 'gone'; await at(1); await sleep(1.5); await at(Infinity) }
         })
-        await at(1)
         await guest.leave()
         await say('Taken back by itself', `After ${result['taken back after seconds']} seconds, before more than ${result['highest share of the traffic in percent']} % of the visitors had seen it. `
-            + `Errors after that: ${result['failed calls after the rollback']}.`, 5)
+            + `Errors after that: ${result['failed calls after the rollback']}.`)
+        await at(1)
+        await sleep(5.5)
     },
 
     async failure() {
         const guest = await visitor()
-        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, in the middle of importing 7 files.')
-        let off = false
-        const result = await proof('chaos/run.py', 'machine', async () => {
+        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, while it imports files.')
+        let step = 'working', off = false
+        const result = await proof('chaos/run.py', 'machine', async nodes => {
             const { good, bad, longest } = await guest.count()
-            return [['Answers for a visitor', number(good)], ['Errors', number(bad), '', bad ? 'bad' : ''], ['Longest interruption', `${Math.round(longest)} s`]]
+            off = nodes.some(node => !node.on)
+            const main = nodes.flatMap(node => node.pods).find(pod => pod.main)
+            return [['Main database', main ? main.name.replace(' (main)', '') : 'moving'], ['Answers for a visitor', number(good)],
+                ['Errors', number(bad), '', bad ? 'bad' : ''], ['Longest interruption', `${Math.round(longest)} s`]]
         }, async () => {
-            if (!off && await screen.locator('.node.off').count()) {
-                off = true
-                await say('A third of everything is gone', 'Another copy of the database takes over, Kafka goes on with two of three, and the programs start again elsewhere.', 3)
+            if (step === 'working') { step = 'importing'; await sleep(3); await at(6) }
+            if (step === 'importing' && off) {
+                step = 'off'
+                await at(1)
+                await say('A third of everything is gone', 'Another copy of the database takes over, Kafka goes on with two of three, and the programs start again elsewhere.', 4)
+                posterAt = Date.now() / 1000 - 1
                 await at(10)
             }
+            // How the machine is switched on again is another story
+            if (step === 'off' && !off) { step = 'repaired'; await at(Infinity) }
         })
-        await at(1)
         const { longest } = await guest.count()
         await guest.leave()
-        await say('Nothing lost, nothing doubled', `${number(result.rows)} of ${number(result['rows expected'])} rows, ${result['files imported']} of ${result.files} files, `
-            + `database moved ${result['database moved'].replace('->', 'to')}. Longest interruption for a visitor: ${Math.round(longest)} s.`, 6)
+        await say('Nothing lost, nothing doubled', `${number(result.rows)} of ${number(result['rows expected'])} rows, ${result['files imported']} of ${result.files} files. `
+            + `The main database moved from ${result['database moved'].replace('->', 'to')}. Longest interruption for a visitor: ${Math.round(longest)} s.`)
+        await at(1)
+        await sleep(7)
     },
 
     async end() {
