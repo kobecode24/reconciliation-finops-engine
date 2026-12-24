@@ -7,7 +7,14 @@ apiVersion: k8s.keycloak.org/v2beta1
 kind: Keycloak
 metadata: { name: keycloak, annotations: { argocd.argoproj.io/sync-wave: "1" } }
 spec:
-  instances: 1
+  # Two, and never on the same machine: Kubernetes does not move it away from a machine that is gone
+  instances: 2
+  scheduling:
+    topologySpreadConstraints:
+      - topologyKey: kubernetes.io/hostname
+        maxSkew: 1
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector: { matchLabels: { app: keycloak } }
   db:
     vendor: postgres
     host: postgres-rw
@@ -34,3 +41,8 @@ spec:
   resources:
     requests: { cpu: 200m, memory: 640Mi }
     limits: { cpu: "2", memory: 1Gi }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: keycloak }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: keycloak } } }

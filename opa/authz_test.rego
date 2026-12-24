@@ -88,10 +88,20 @@ person := {"iss": "https://login", "exp": 32503680000, "realm_access": {"roles":
 runtime := {"env": {"KEYCLOAK_ISSUER_URI": "https://login", "KEYCLOAK_JWKS_URI": "http://keys"}}
 
 test_only_valid_tokens_count if {
-	kept := {"raw_body": json.marshal({"keys": [key]})}
+	kept := {"status_code": 200, "raw_body": json.marshal({"keys": [key]})}
 	every claims in [object.union(person, {"iss": "https://elsewhere"}), object.union(person, {"exp": 1})] {
 		authz.decision.http_status == 401 with input as with_token(claims) with opa.runtime as runtime with http.send as kept
 	}
-	other := {"raw_body": json.marshal({"keys": [{"kty": "oct", "kid": "1", "k": base64url.encode_no_pad("another secret")}]})}
+	other := {"status_code": 200, "raw_body": json.marshal({"keys": [{"kty": "oct", "kid": "1", "k": base64url.encode_no_pad("another secret")}]})}
 	authz.decision.http_status == 401 with input as with_token(person) with opa.runtime as runtime with http.send as other
+}
+
+test_without_an_answer_of_keycloak_nobody_is_told_to_sign_in if {
+	every away in [{"status_code": 0, "error": {"message": "timeout"}}, {"status_code": 503, "raw_body": ""}] {
+		authz.decision.http_status == 503 with input as with_token(person) with opa.runtime as runtime with http.send as away
+	}
+
+	# What is no token at all does not need Keycloak
+	nonsense := object.union(ask("GET", "/api/v1/runs"), {"attributes": {"request": {"http": {"headers": {"authorization": "Bearer nonsense"}}}}})
+	authz.decision.http_status == 401 with input as nonsense with opa.runtime as runtime with http.send as {"status_code": 0}
 }

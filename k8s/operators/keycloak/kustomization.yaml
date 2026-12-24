@@ -17,3 +17,5 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/securityContext
         value: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      # On a busy machine it needs more than the 35 seconds that it gets
+      - { op: replace, path: /spec/template/spec/containers/0/startupProbe/failureThreshold, value: 30 }

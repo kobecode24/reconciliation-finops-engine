@@ -24,6 +24,8 @@ allow if {
 
 decision := {"allowed": true} if allow
 
+else := refused(503, "The login service does not answer. Try again in a moment") if keycloak_is_away
+
 else := refused(403, "Your role does not allow this") if claims
 
 else := refused(401, "Please sign in")
@@ -35,19 +37,29 @@ refused(status, title) := {
 	"body": json.marshal({"status": status, "title": title}),
 }
 
+token := substring(call.headers.authorization, 7, -1) if startswith(call.headers.authorization, "Bearer ")
+
 # Only a token that our Keycloak signed and that has not expired
 claims := payload if {
-	startswith(call.headers.authorization, "Bearer ")
-	token := substring(call.headers.authorization, 7, -1)
-	[valid, _, payload] := io.jwt.decode_verify(token, {"cert": keys(token), "iss": opa.runtime().env.KEYCLOAK_ISSUER_URI})
+	[valid, _, payload] := io.jwt.decode_verify(token, {"cert": keys, "iss": opa.runtime().env.KEYCLOAK_ISSUER_URI})
 	valid
 }
 
 # The public keys are kept for an hour. A new key has a new id, so it is fetched at once
-keys(token) := http.send({
-	"method": "GET",
-	"url": sprintf("%s?kid=%s", [opa.runtime().env.KEYCLOAK_JWKS_URI, urlquery.encode(io.jwt.decode(token)[0].kid)]),
-	"timeout": "2s",
-	"force_cache": true,
-	"force_cache_duration_seconds": 3600,
-}).raw_body
+keys := answer.raw_body if {
+	answer := http.send({
+		"method": "GET",
+		"url": sprintf("%s?kid=%s", [opa.runtime().env.KEYCLOAK_JWKS_URI, urlquery.encode(io.jwt.decode(token)[0].kid)]),
+		"timeout": "1500ms", # less than the entry waits for us
+		"raise_error": false,
+		"force_cache": true,
+		"force_cache_duration_seconds": 3600,
+	})
+	answer.status_code == 200
+}
+
+# There is a token, but nobody can tell whether it is good
+keycloak_is_away if {
+	io.jwt.decode(token)[0].kid
+	not keys
+}
