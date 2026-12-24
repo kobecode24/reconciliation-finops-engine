@@ -1,6 +1,6 @@
 # Kafka recovery
 
-Messages can always be sent again: every consumer ignores what it already knows. The commands are for Docker Compose;
+Messages can be sent again without harm to the data: the worker and the audit log ignore what they already know. Notifications are the exception, they come a second time. The commands are for Docker Compose;
 in Kubernetes put `kubectl -n finops exec finops-broker-0 --` in front instead of `docker exec finops-kafka`. Other pods reach Kafka at `finops-kafka-bootstrap:9092`.
 
 | Consumer group | Reads | Service |
@@ -32,6 +32,8 @@ docker exec finops-kafka bash -c '
 ```
 
 It ends with a `TimeoutException` after 20 seconds without a message, which is normal; the line below says how many were copied.
+For `finops.notification.events` this sends each message to all channels again, browser, mail and Slack, also to those where it had worked.
+
 The group `replay` remembers what was copied, so running it twice copies nothing twice.
 
 ## A broker is gone

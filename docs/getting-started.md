@@ -28,7 +28,8 @@ Open <http://localhost:5173> and sign in. The password is the user name plus `12
 
 | User | Organization | May |
 |---|---|---|
-| `maker`, `analyst` | Acme | upload, start reconciliations, propose matches, correct |
+| `maker` | Acme | create accounts, upload, start reconciliations, propose matches, correct |
+| `analyst` | Acme | the same, but no new accounts |
 | `checker` | Acme | approve, reject, settle open items, sign off |
 | `auditor` | Acme | read everything, including history and audit log |
 | `admin` | Acme | all of it, and change the matching rules |

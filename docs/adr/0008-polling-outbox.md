@@ -16,9 +16,11 @@ transaction. The alternative was Debezium, which reads the log of the database.
 
 - No further system. About 130 lines (`OutboxRelay`).
 - An event leaves up to half a second later. Nobody notices that here.
-- A crash can send an event twice, never lose one. All readers ignore what they already know. The chaos tests found nothing lost and nothing doubled.
+- A crash can send an event twice, never lose one. The worker and the audit log ignore what they already know, and the chaos tests found nothing lost and nothing doubled there. The notification
+  service remembers nothing: a mail or a Slack message can come twice.
 - The metric `finops_outbox_pending` shows a backlog, and an alert watches it.
 - A topic that is missing or broken holds back only its own events. At first it held back all of them, see the [chaos report](../chaos-report.md).
+- An event above 1 MB does not fit into Kafka and stays in the outbox for ever. The alert `OutboxBacklog` only looks at the number of events, so nobody notices a single one.
 - The order is kept only as long as nothing fails: after an error, later events overtake the failed one.
 
 ## What speaks against it

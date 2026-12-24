@@ -38,7 +38,8 @@ Steps 2 to 7 are workflows in Temporal. They survive restarts and can wait for d
 ## What makes it hard
 
 **Two systems, one truth.** A change and its events are stored in one transaction (*outbox*). A relay sends them to Kafka inside a transaction that locks them. A crash
-can make it send one twice but never lose one, and every reader ignores what it already knows.
+can make it send one twice but never lose one, and the worker and the audit log ignore what they already know.
+Only a notification can come twice.
 
 **Tenants.** The organization in the token decides what a user sees. PostgreSQL enforces it with row-level security: the services connect as `finops_app`, which owns no table, and every
 connection is told its tenant. A forgotten `WHERE` shows nothing instead of somebody else's data. Messages and workflows carry the tenant with them.
