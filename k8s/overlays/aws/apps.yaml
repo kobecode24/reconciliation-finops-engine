@@ -15,7 +15,12 @@ spec:
           - path: k8s/overlays/aws/*
           - { path: k8s/overlays/aws/operators, exclude: true }
   template:
-    metadata: { name: "{{ .path.basename }}" }
+    metadata:
+      name: "{{ .path.basename }}"
+      annotations:
+        # Only a change in these folders concerns the application. Otherwise every merge would build all of them again
+        argocd.argoproj.io/manifest-generate-paths: >-
+          {{ if hasPrefix "k8s/overlays" .path.path }}.;/k8s/platform;/k8s/services;/k8s/monitoring;/k8s/policies;/monitoring;/opa;/docker/temporal{{ else }}.{{ end }}
     spec:
       project: default
       source: { repoURL: *repository, targetRevision: main, path: "{{ .path.path }}" }

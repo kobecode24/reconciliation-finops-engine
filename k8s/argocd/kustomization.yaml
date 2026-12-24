@@ -51,6 +51,7 @@ patches:
         controller.diff.server.side: "true" # asks Kubernetes itself what would change
         controller.status.processors: "10"
         controller.operation.processors: "5"
+        controller.repo.server.timeout.seconds: "300" # the first time it downloads all the charts
         reposerver.parallelism.limit: "2"
   - target: { kind: (Deployment|StatefulSet), name: argocd-.* }
     patch: |-

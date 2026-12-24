@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- What tour.mjs shows between the scenes in the application: titles, and the machines with everything that runs on them -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Guided tour</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #e6edf7; height: 100vh; overflow: hidden }
+  h1 { font-size: 46px; line-height: 1.15; letter-spacing: -.02em }
+  h2 { font-size: 19px; font-weight: 600; margin-bottom: 14px }
+  #card { height: calc(100vh - 88px); display: grid; place-content: center; justify-items: start; gap: 18px; padding: 0 130px }
+  #card p { font-size: 21px; color: #aebdd3; max-width: 1050px }
+  #card table { border-spacing: 0 9px; font-size: 20px }
+  #card td { padding-right: 30px } #card td:first-child { color: #7db4ff; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right }
+  #cluster { display: none; height: calc(100vh - 88px); padding: 22px 26px 12px; grid-template-columns: 1fr 1fr 1fr 330px; gap: 16px }
+  .node, #facts { background: #131d30; border: 1px solid #26344e; border-radius: 12px; padding: 14px }
+  .node.off { background: #2a1218; border: 2px solid #f0616d } .node.off h2 { color: #ff9aa3 }
+  .node small { color: #93a4bf; font-weight: 400; margin-left: 6px }
+  .pod { display: inline-block; margin: 0 5px 6px 0; padding: 4px 9px; border-radius: 7px; font-size: 13px; background: #263550; border: 1px solid #263550 }
+  .pod.worker { background: #1f63d6; border-color: #1f63d6 } .pod.data { background: #17684f; border-color: #17684f } .pod.data.main { border-color: #7ef0c4 }
+  .pod.new { background: #a75c06; border-color: #a75c06 }
+  .pod.starting { background: transparent } .pod.lost { opacity: .35; text-decoration: line-through }
+  .group { color: #93a4bf; font-size: 12px; margin: 6px 0 5px }
+  #facts dt { color: #93a4bf; font-size: 13px; margin-top: 12px } #facts dd { margin: 0; font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums }
+  #facts dd.bad { color: #ff9aa3 } #facts dd.good { color: #7ef0c4 }
+  #facts dd small { font-size: 14px; font-weight: 400; color: #aebdd3 }
+</style>
+<div id="card"></div>
+<div id="cluster"></div>
+<script>
+  const make = (tag, className, ...children) => { const e = document.createElement(tag); e.className = className ?? ''; e.append(...children); return e }
+  const card = document.getElementById('card'), cluster = document.getElementById('cluster')
+
+  window.showCard = (title, text, rows = []) => {
+    cluster.style.display = 'none'; card.style.display = 'grid'
+    const table = make('table', '', ...rows.map(row => make('tr', '', ...row.map(cell => make('td', '', cell)))))
+    card.replaceChildren(make('h1', '', title), ...(text ? [make('p', '', text)] : []), ...(rows.length ? [table] : []))
+  }
+
+  /** nodes: [{ name, on, pods: [{ name, group, state, main, fresh }] }], facts: [[label, value, note, good or bad]] */
+  window.showCluster = (nodes, facts) => {
+    card.style.display = 'none'; cluster.style.display = 'grid'
+    const groups = [['worker', 'Workers'], ['service', 'Other services'], ['data', 'Data and messages'], ['rest', 'Login, workflows, rules, tools']]
+    cluster.replaceChildren(...nodes.map(node => make('div', `node ${node.on ? '' : 'off'}`,
+      make('h2', '', node.name, make('small', '', node.on ? `${node.pods.length} programs` : 'switched off')),
+      ...groups.flatMap(([group, title]) => {
+        const pods = node.pods.filter(pod => pod.group === group)
+        return pods.length ? [make('div', 'group', title), ...pods.map(pod =>
+          make('span', `pod ${group} ${pod.state} ${pod.main ? 'main' : ''} ${pod.fresh ? 'new' : ''}`, pod.name))] : []
+      }))),
+      make('dl', '', ...facts.flatMap(([label, value, note, tone]) =>
+        [make('dt', '', label), make('dd', tone, String(value), ...(note ? [make('small', '', ` ${note}`)] : []))])))
+    cluster.lastChild.id = 'facts'
+  }
+</script>
+</html>

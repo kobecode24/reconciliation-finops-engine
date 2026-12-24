@@ -1,0 +1,406 @@
+#!/usr/bin/env node
+/**
+ * The guided tour: uses the running cluster like the people it is made for, breaks things in it, and records
+ * everything as a video. Nothing is staged: the numbers come from the cluster, and the scenes about load, releases
+ * and failures are the proofs of k8s/prove.py and chaos/run.py.
+ *
+ *     make tour                               everything, about 25 minutes
+ *     node tour/tour.mjs books failure        only some scenes
+ *     node tour/tour.mjs --watch              in a visible browser, without a video
+ */
+import { execFile, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { Film, HEIGHT, WIDTH } from './film.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
+const { chromium, expect } = createRequire(join(ROOT, 'dashboard/package.json'))('@playwright/test')
+const URL = 'https://finops.localhost:8443', LOGIN = 'https://login.finops.localhost:8443/realms/finops'
+const watch = process.argv.includes('--watch'), wanted = process.argv.slice(2).filter(name => !name.startsWith('--'))
+const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000))
+const number = value => Number(value).toLocaleString('en-US')
+
+const film = new Film(join(tmpdir(), 'finops-tour'))
+const browser = await chromium.launch({ headless: !watch, executablePath: process.env.CHROMIUM_PATH })
+let page, words = ['', ''], step = '', posterAt
+
+// ── What one sees ────────────────────────────────────────────────────
+
+/** The line at the bottom, and a dot where the mouse is. */
+function subtitle([title, text, step, speed]) {
+    let bar = document.getElementById('tour')
+    if (!bar) {
+        bar = Object.assign(document.createElement('div'), { id: 'tour' })
+        bar.style.cssText = 'position:fixed;inset:auto 0 0 0;height:88px;z-index:2147483647;background:#0b1220;color:#fff;border-top:2px solid #257de0;'
+            + 'display:flex;align-items:center;gap:22px;padding:0 28px;font-family:system-ui,"Segoe UI",Roboto,sans-serif;pointer-events:none'
+        const mouse = document.createElement('div')
+        mouse.style.cssText = 'position:fixed;width:22px;height:22px;margin:-11px;border-radius:50%;background:#257de066;border:2px solid #257de0;'
+            + 'z-index:2147483647;pointer-events:none;left:-50px'
+        document.addEventListener('mousemove', e => { mouse.style.left = `${e.clientX}px`; mouse.style.top = `${e.clientY}px` }, true)
+        document.documentElement.append(bar, mouse)
+        // So that nothing of the application hides behind the line
+        document.body.style.paddingBottom = '88px'
+    }
+    const part = (text, style) => Object.assign(document.createElement('div'), { textContent: text, style })
+    bar.replaceChildren(part(step, 'color:#7db4ff;font-size:15px;white-space:nowrap'),
+        Object.assign(document.createElement('div'), { style: 'flex:1' }),
+        part(speed, 'color:#ffcf70;font-size:16px;font-weight:650;white-space:nowrap'))
+    bar.children[1].append(part(title, 'font-size:20px;font-weight:650;line-height:1.3'), part(text, 'font-size:15.5px;color:#c4d1e5;line-height:1.35'))
+}
+
+let speed = 1
+const draw = () => page?.evaluate(subtitle, [...words, step, speed > 1 && speed < Infinity ? `▶▶ ${speed} × faster` : '']).catch(() => { /* loading */ })
+
+async function say(title, text = '', seconds = 0) {
+    words = [title, text]
+    await draw()
+    await sleep(seconds)
+}
+
+async function at(newSpeed) {
+    speed = newSpeed
+    await draw()
+    film.speed(newSpeed)
+}
+
+async function show(other) {
+    film.speed(Infinity)
+    page = other
+    await page.bringToFront()
+    await draw()
+    if (!watch) await film.follow(page)
+    await sleep(0.4)
+    await at(1)
+}
+
+async function click(target, pause = 0.6) {
+    const element = typeof target === 'string' ? page.getByRole('button', { name: target, exact: true }) : target
+    await element.scrollIntoViewIfNeeded()
+    const box = await element.boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 })
+    await sleep(0.25)
+    await element.click()
+    await sleep(pause)
+}
+
+const type = (label, text) => page.getByLabel(label, { exact: true }).pressSequentially(text, { delay: 25 })
+const menu = name => click(page.getByRole('navigation').getByRole('link', { name, exact: true }))
+const look = async (target, seconds) => { await target.scrollIntoViewIfNeeded(); await target.hover(); await sleep(seconds) }
+
+async function open(address, state) {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, bypassCSP: true, viewport: { width: WIDTH, height: HEIGHT }, storageState: state })
+    const opened = await context.newPage()
+    opened.on('load', () => { if (opened === page) void draw() })
+    await opened.goto(address)
+    return opened
+}
+
+const people = {}
+
+/** Signs in through Keycloak once per person. */
+async function person(name) {
+    if (people[name]) return people[name]
+    const opened = people[name] = await open(URL)
+    await opened.getByRole('button', { name: 'Sign in with Keycloak' }).click()
+    await opened.locator('#username').fill(name)
+    await opened.locator('#kc-login').click()
+    await opened.locator('#password').fill(`${name}123`)
+    await opened.locator('#kc-login').click()
+    await expect(opened.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 60_000 })
+    return opened
+}
+
+const screen = await open(`file://${join(HERE, 'cluster.html')}`)
+
+async function card(title, text, rows, seconds) {
+    await screen.evaluate(all => window.showCard(...all), [title, text, rows])
+    if (page !== screen) await show(screen)
+    await sleep(seconds)
+}
+
+// ── The cluster ──────────────────────────────────────────────────────
+
+const run = promisify(execFile)
+const kubectl = async (...args) => (await run('kubectl', ['--context', 'kind-finops', '-n', 'finops', ...args], { maxBuffer: 1e8 })).stdout.trim()
+const sql = async query => kubectl('exec', await kubectl('get', 'cluster', 'postgres', '-o', 'jsonpath={.status.currentPrimary}'), '-c', 'postgres', '--', 'psql', 'finops', '-tAc', query)
+
+const NAMES = { 'reconciliation-api': 'API', 'api-gateway': 'gateway', 'audit-service': 'audit', 'notification-service': 'notifications' }
+
+function group(name) {
+    if (name.startsWith('reconcilia-')) return 'worker'
+    if (/^(postgres-\d|finops-broker|minio-\d|redis)/.test(name)) return 'data'
+    return /^(api-gateway|reconciliation-api|audit|notification|dashboard)/.test(name) ? 'service' : 'rest'
+}
+
+async function machines() {
+    const [nodes, pods, main] = await Promise.all([
+        kubectl('get', 'nodes', '-l', 'topology.kubernetes.io/zone', '-o', 'json').then(JSON.parse), kubectl('get', 'pods', '-o', 'json').then(JSON.parse),
+        kubectl('get', 'cluster', 'postgres', '-o', 'jsonpath={.status.currentPrimary}')])
+    const running = pods.items.filter(pod => !['Succeeded', 'Failed'].includes(pod.status.phase) && pod.spec.nodeName)
+    // The newest version of a program that has two at the moment
+    const hash = pod => pod.metadata.labels['rollouts-pod-template-hash']
+    const old = await kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.stableRS}')
+    return nodes.items.map((node, i) => {
+        const on = node.status.conditions.some(state => state.type === 'Ready' && state.status === 'True')
+        return {
+            name: `Machine ${'ABC'[i]}`, on,
+            pods: running.filter(pod => pod.spec.nodeName === node.metadata.name).map(pod => {
+                const name = pod.metadata.name, ready = pod.status.conditions?.some(state => state.type === 'Ready' && state.status === 'True')
+                const app = pod.metadata.labels.app
+                return {
+                    name: name.startsWith('reconcilia-') ? 'worker' : /^(postgres|finops-broker|minio)-\d$/.test(name)
+                        ? name.replace('finops-broker', 'kafka') + (name === main ? ' (main)' : '') : NAMES[app] ?? app ?? name.replace(/-[a-z0-9]+-[a-z0-9]+$/, ''),
+                    group: group(name), main: name === main, fresh: hash(pod) && hash(pod) !== old,
+                    state: !on || pod.metadata.deletionTimestamp ? 'lost' : ready ? '' : 'starting',
+                }
+            }).sort((a, b) => a.name.localeCompare(b.name)),
+        }
+    })
+}
+
+/** Somebody who opens a page five times a second, and counts what does not work. */
+async function visitor() {
+    const tab = await open(URL)
+    await tab.evaluate(login => {
+        const count = window.count = { good: 0, bad: 0, longest: 0 }
+        let token, until = 0, broken
+        const ask = async () => {
+            if (Date.now() > until) {
+                const form = new URLSearchParams({ grant_type: 'password', client_id: 'finops-dashboard', username: 'auditor', password: 'auditor123', scope: 'openid' })
+                token = (await (await fetch(`${login}/protocol/openid-connect/token`, { method: 'POST', body: form })).json()).access_token
+                until = Date.now() + 200_000
+            }
+            const good = (await fetch('/api/v1/runs', { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) })).ok
+            if (!good) throw new Error()
+        }
+        const next = async () => {
+            const start = Date.now()
+            await ask().then(() => { count.good++; broken = undefined }, () => {
+                count.bad++
+                broken ??= start
+                count.longest = Math.max(count.longest, (Date.now() - broken) / 1000)
+            })
+            setTimeout(next, Math.max(0, 200 - (Date.now() - start)))
+        }
+        void next()
+    }, LOGIN)
+    return { count: () => tab.evaluate(() => window.count), leave: () => tab.context().close() }
+}
+
+/** Runs one of the proofs, shows the machines meanwhile, and returns its result. */
+async function proof(script, name, facts, onTick = async () => { /* nothing */ }) {
+    const program = spawn('python3', [join(ROOT, script), name], { cwd: ROOT })
+    let output = '', code
+    program.stdout.on('data', data => { output += data })
+    program.stderr.on('data', data => { output += data })
+    program.on('exit', result => { code = result ?? 1 })
+    let last
+    while (code === undefined) {
+        try {
+            last = await machines()
+            await screen.evaluate(all => window.showCluster(...all), [last, await facts()])
+            if (page !== screen) await show(screen)
+        } catch (error) { if (!last) throw error } // for a moment nothing answers while a machine disappears
+        await onTick()
+        await sleep(1)
+    }
+    if (code) throw new Error(`${script} ${name}: ${output}`)
+    return JSON.parse(output.slice(output.indexOf('{')))
+}
+
+// ── The scenes ───────────────────────────────────────────────────────
+
+const day = ago => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+const file = (name, lines) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n') + '\n') })
+// Days ago, amount, name and reference on the bank statement, and what belongs to it in the ledger
+const MONTH = [
+    [27, '5240.00', 'NORTHWIND TRADERS', 'INV-20118', ['5240.00', 'Northwind Traders', 'INV-20118']],
+    [26, '-1310.00', 'HANSEN SHIPPING', 'RE-7731', ['-1310.00', 'Hansen Shipping', 'RE-7731']],
+    [25, '1884.30', 'SILVERLINE GLASS', 'INV-20119', ['1884.30', 'Silverline Glass', 'INV-20119']],
+    [21, '912.60', 'OSPREY AVIATION', 'INV-20122', ['912.60', 'Osprey Aviation', 'INV-20122']],
+    [18, '8450.00', 'KINGSWAY MOTORS', '', ['3100.00', 'Kingsway Motors', 'INV-20123'], ['2850.00', 'Kingsway Motors', 'INV-20124'], ['2500.00', 'Kingsway Motors', 'INV-20125']],
+    [13, '-486.20', 'VW LEASING', '', ['-486.20', 'Volkswagen Financial Services', 'RE-7740']],
+    [6, '2040.00', 'VOSS PUMPEN', '', ['2400.00', 'Voss Pumpen', 'INV-20131']],
+]
+let reconciliation
+
+const scenes = {
+    async start() {
+        await card('Does the bank agree with the books?', 'A tour through a system that compares bank statements with the ledger, explains every difference, '
+            + 'and keeps working when parts of it break. Everything runs live, on one machine that plays four.', [], 6)
+        posterAt = Date.now() / 1000 - 1
+    },
+
+    async books() {
+        await show(await person('maker'))
+        await say('Two files, one question', 'Maker, an accountant, uploads the statement of the bank and the ledger.', 2)
+        await click(page.getByRole('link', { name: 'New reconciliation' }))
+        await click('New')
+        await type('Name', `Operating account ${new Date().toISOString().slice(11, 16)}`)
+        await click('Create')
+        const inputs = page.locator('input[type=file]')
+        await expect(inputs).toHaveCount(2)
+        const bank = MONTH.map(([ago, amount, name, reference]) => `${day(ago)},${amount},${name},${reference}`)
+        const books = MONTH.flatMap(([ago, , , , ...items]) => items.map(([amount, name, reference]) => `${day(ago + 1)},${amount},${name},${reference}`))
+        await inputs.nth(0).setInputFiles(file('bank.csv', ['date,amount,counterparty,reference', ...bank]))
+        await inputs.nth(1).setInputFiles(file('ledger.csv', ['date,amount,counterparty,reference', ...books]))
+        await say('Two files, one question', 'SWIFT MT940, camt.053, BAI2, NACHA, ABA, CFONB, CNAB, Excel, CSV and scanned PDF are read.')
+        await expect(page.getByText('Imported', { exact: true })).toHaveCount(2, { timeout: 90_000 })
+        await page.getByLabel('From').fill(day(30))
+        await page.getByLabel('To', { exact: true }).fill(day(1))
+        await sleep(1.5)
+        await click('Start reconciliation')
+        await say('First the rules, then the AI', 'Rules match what is certain. Only what is left goes to a language model, here on the same machine.')
+        await at(6)
+        await expect(page.getByText('Needs review').first()).toBeVisible({ timeout: 300_000 })
+        await at(1)
+        reconciliation = page.url()
+        await say('Matched, and every rest has a reason', 'One payment of 8,450.00 settles three invoices. A customer paid 360.00 too little. That stays open.', 2)
+        await look(page.getByText('VOSS PUMPEN').first(), 2)
+        await look(page.getByText('KINGSWAY MOTORS').first(), 3.5)
+    },
+
+    async review() {
+        const checker = await person('checker')
+        await checker.goto(reconciliation.replace('/runs/', '/review?run='))
+        await expect(checker.getByRole('article').first()).toBeVisible()
+        await show(checker)
+        const ai = page.getByRole('article', { name: 'AI' })
+        await say('The AI suggests, a second person decides', 'It found that VW LEASING is Volkswagen Financial Services. Its words are checked before they get here.')
+        await look(ai.first(), 5)
+        await click(ai.first().getByRole('button', { name: 'Approve' }), 1.5)
+        for (let left = await page.getByRole('article').count(); left > 0; left--) {
+            await click(page.getByRole('article').first().getByRole('button', { name: 'Approve' }), 1)
+        }
+        await expect(page.getByText('Nothing is waiting.')).toBeVisible()
+        await page.goto(reconciliation)
+        await expect(page.getByRole('button', { name: 'Sign off' })).toBeVisible({ timeout: 60_000 })
+        await say('Signed off', 'From now on nobody can change this reconciliation, not even an administrator. The report is stored with its check sum.', 1)
+        await click('Sign off')
+        await click(page.getByRole('dialog').getByRole('button', { name: 'Sign off' }))
+        await expect(page.getByText(/Nothing in this run can be changed/)).toBeVisible()
+        await sleep(3)
+    },
+
+    async audit() {
+        await show(await person('auditor'))
+        await menu('Audit log')
+        await say('Who did what, provable for years', 'Every entry contains the check sum of the one before. Changing one breaks the chain.', 2)
+        await click('Check integrity', 0.5)
+        await expect(page.getByRole('status')).toContainText('unchanged', { timeout: 60_000 })
+        await sleep(3.5)
+    },
+
+    async real() {
+        if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
+        await say('Now with real data', 'All payments of the City of Chicago to its suppliers since 2002, against a bank statement that we derived from them.')
+        // samples/reconcile.py, but with the addresses and the certificate of this cluster
+        const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
+            + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
+        const start = Date.now()
+        let done, wrong
+        const work = run('python3', ['-c', program], { cwd: ROOT, env: { ...process.env, GATEWAY: URL, KEYCLOAK: LOGIN.replace('/realms/finops', '') } })
+            .then(result => { done = result.stdout }, error => { wrong = error })
+        let first = true
+        while (done === undefined && !wrong) {
+            const [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
+                + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE 'City of Chicago%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
+            await screen.evaluate(all => window.showCluster(...all), [await machines(), [
+                ['Real rows in this case', number(915_066)], ['Imported', number(rows)],
+                ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
+                ['Memory of a worker', '1.5 GB', 'at most']]])
+            if (first) { await show(screen); await sleep(4); await at(16); first = false }
+            await sleep(1)
+        }
+        await work
+        if (wrong) throw wrong
+        await at(1)
+        const counted = Object.fromEntries([...done.matchAll(/^ok\s+(.+): ([\d,]+)$/gm)].map(([, name, value]) => [name, value]))
+        const [, upload, matching] = done.match(/import (\d+) s, matching (\d+) s/)
+        await say('Every number is as expected', 'The errors were hidden by a script that knows the right answer: swapped digits, missing and doubled payments, fees.')
+        await card(`${number(915_066)} rows in ${Math.floor((+upload + +matching) / 60)} min ${(+upload + +matching) % 60} s`, '', [
+            [counted.matches, 'matches found'], [counted['matches with a wrong amount'], 'of them with a wrong amount, all found'],
+            [counted['open rows'], 'open rows, all of them rightly'], [`${upload} s + ${matching} s`, 'import and matching, while everything else was running']], 6)
+    },
+
+    async load() {
+        await say('More work brings more workers', '40 files with 1.2 million rows at once. Kubernetes starts workers on all three machines, and removes them later.')
+        let account, first = true
+        const result = await proof('k8s/prove.py', 'scale', async () => {
+            account ||= await sql("SELECT id FROM accounts WHERE name LIKE 'Scale %' AND created_at > now() - interval '30 seconds'")
+            const files = account ? await sql(`SELECT count(*) FILTER (WHERE status = 'IMPORTED') FROM reconciliation_batches WHERE account_id = '${account}'`) : 0
+            return [['Files finished', `${files} of 40`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
+        }, async () => { if (first) { first = false; await sleep(3); await at(12) } })
+        await at(1)
+        await say(`${number(result.rows)} rows in ${result.seconds} seconds`, `From ${result['workers before']} to ${result['most workers']} workers on ${result['on machines']} machines. `
+            + 'Four processor cores have to do for everything here.', 5)
+    },
+
+    async release() {
+        const guest = await visitor()
+        const weight = () => kubectl('get', 'rollout', 'api-gateway', '-o', 'jsonpath={.status.canary.weights.canary.weight}')
+        await say('Somebody merges a bad version', 'A merge is all it takes to release. The new version (orange) gets a fifth of the visitors, and is measured.')
+        let before = '0', seen = false
+        const result = await proof('k8s/prove.py', 'canary', async () => {
+            const { good, bad } = await guest.count()
+            before = await weight() || '0'
+            return [['Visitors on the new version', `${before} %`], ['Answers', number(good)], ['Errors', number(bad), '', bad ? 'bad' : '']]
+        }, async () => {
+            if (speed === 1 && before === '0' && !seen) await at(12)
+            if (before !== '0' && !seen) { seen = true; await at(4); await say('Every second answer of the new version is an error', 'Nobody has to look: the measurement stops the release and sends everybody back.') }
+        })
+        await at(1)
+        await guest.leave()
+        await say('Taken back by itself', `After ${result['taken back after seconds']} seconds, before more than ${result['highest share of the traffic in percent']} % of the visitors had seen it. `
+            + `Errors after that: ${result['failed calls after the rollback']}.`, 5)
+    },
+
+    async failure() {
+        const guest = await visitor()
+        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, in the middle of importing 7 files.')
+        let off = false
+        const result = await proof('chaos/run.py', 'machine', async () => {
+            const { good, bad, longest } = await guest.count()
+            return [['Answers for a visitor', number(good)], ['Errors', number(bad), '', bad ? 'bad' : ''], ['Longest interruption', `${Math.round(longest)} s`]]
+        }, async () => {
+            if (!off && await screen.locator('.node.off').count()) {
+                off = true
+                await say('A third of everything is gone', 'Another copy of the database takes over, Kafka goes on with two of three, and the programs start again elsewhere.', 3)
+                await at(10)
+            }
+        })
+        await at(1)
+        const { longest } = await guest.count()
+        await guest.leave()
+        await say('Nothing lost, nothing doubled', `${number(result.rows)} of ${number(result['rows expected'])} rows, ${result['files imported']} of ${result.files} files, `
+            + `database moved ${result['database moved'].replace('->', 'to')}. Longest interruption for a visitor: ${Math.round(longest)} s.`, 6)
+        results.failure = { ...result, longest: Math.round(longest) }
+    },
+
+    async end() {
+        await card('Everything you saw is in the repository', 'One command starts it on your own machine:  make demo  for the application,  make cluster  for the four machines,  make tour  for this film.',
+            [['Java, Python, React', 'services, workers and dashboard'], ['Temporal, Kafka, PostgreSQL', 'nothing gets lost'], ['Istio, OPA, Kyverno, Argo CD', 'encrypted, authorized, signed, from Git'], ['Terraform', 'the same in AWS']], 7)
+    },
+}
+
+const results = {}
+const chosen = wanted.length ? wanted : Object.keys(scenes)
+if (chosen.includes('review') && !chosen.includes('books')) throw new Error('The scene "review" needs "books"')
+const began = Date.now()
+page = undefined
+for (const [i, name] of chosen.entries()) {
+    step = `${i + 1} / ${chosen.length}`
+    console.log(`${Math.round((Date.now() - began) / 1000)} s: ${name}`)
+    await scenes[name]()
+}
+film.speed(Infinity)
+if (!watch) {
+    const [video, poster] = wanted.length ? ['part.mp4', 'part.png'] : ['finops-tour.mp4', 'poster.png']
+    const length = await film.save(join(HERE, video), join(HERE, poster), posterAt ?? began / 1000 + 5)
+    console.log(`tour/${video}: ${Math.floor(length / 60)} min ${Math.round(length % 60)} s`)
+}
+await browser.close()

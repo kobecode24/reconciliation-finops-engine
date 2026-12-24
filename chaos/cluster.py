@@ -51,11 +51,11 @@ def secret(namespace, name, key):
     return base64.b64decode(kubectl("get", "secret", name, "-o", f"jsonpath={{.data.{key}}}", namespace=namespace)).decode()
 
 
-def call(method, url, body=None, headers=None, retry=300):
+def call(method, url, body=None, headers=None, retry=300, timeout=10):
     """Repeats what fails, as a user would."""
     for attempt in range(retry):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, body, headers or {}, method=method), timeout=10, context=UNTRUSTED) as response:
+            with urllib.request.urlopen(urllib.request.Request(url, body, headers or {}, method=method), timeout=timeout, context=UNTRUSTED) as response:
                 data = response.read()
                 return json.loads(data) if data[:1] in (b"{", b"[") else data
         except urllib.error.HTTPError as error:

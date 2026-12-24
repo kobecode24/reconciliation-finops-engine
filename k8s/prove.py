@@ -36,7 +36,9 @@ class Git:
         self.headers = {"Authorization": f"Basic {login}", "Content-Type": "application/json"}
 
     def ask(self, method, path, body=None):
-        return call(method, f"{GIT}/api/v1/repos/finops/finops{path}", json.dumps(body).encode() if body else None, self.headers)
+        # What changes something is not repeated: if only the answer was late, the branch is already there
+        patience = {} if method == "GET" else {"retry": 1, "timeout": 120}
+        return call(method, f"{GIT}/api/v1/repos/finops/finops{path}", json.dumps(body).encode() if body else None, self.headers, **patience)
 
     def read(self, path):
         file = self.ask("GET", f"/contents/{path}?ref=main")
@@ -112,16 +114,18 @@ def rights():
 
 def canary():
     """6.5 A bad version gets a part of the traffic, is measured, and goes away alone."""
-    git, client = Git(), Client("auditor")
+    git = Git()
     answers, running = Counter(), True
 
-    def use():
+    def use(client):  # slower than the limit of 600 calls a minute for each user
         while running:
+            if time.time() > client.until:
+                client.renew()
             answers[status("GET", f"{API}/accounts", client.headers)] += 1
-            time.sleep(0.1)
+            time.sleep(0.15)
 
     good = rollout("stableRS")
-    users = [threading.Thread(target=use) for _ in range(4)]
+    users = [threading.Thread(target=use, args=(Client(name),)) for name in ("maker", "checker", "auditor")]
     for user in users:
         user.start()
     # Starts and says that it is healthy, but reaches no other service
@@ -151,7 +155,7 @@ def canary():
     failed = sum(count for code, count in answers.items() if code != 200)
     failed_later = sum(count for code, count in later.items() if code != 200)
     return {"seconds from merge to first traffic": round(started - merged), "highest share of the traffic in percent": most,
-            "taken back after seconds": round(seconds), "calls": sum(answers.values()), "failed calls": failed,
+            "taken back after seconds": round(seconds), "answers": dict(answers), "failed calls": failed,
             "failed calls after the rollback": failed_later, "still the good version": rollout("stableRS") == good,
             "passed": failed > 0 and not failed_later and rollout("stableRS") == good and most < 100}
 

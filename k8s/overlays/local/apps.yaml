@@ -17,7 +17,12 @@ spec:
           - { path: k8s/overlays/local/operators, exclude: true }
           - { path: k8s/overlays/local/gitea, exclude: true } # holds this repository, so it has to be there first
   template:
-    metadata: { name: "{{ .path.basename }}" }
+    metadata:
+      name: "{{ .path.basename }}"
+      annotations:
+        # Only a change in these folders concerns the application. Otherwise every merge would build all of them again
+        argocd.argoproj.io/manifest-generate-paths: >-
+          {{ if hasPrefix "k8s/overlays" .path.path }}.;/k8s/platform;/k8s/services;/k8s/monitoring;/k8s/policies;/monitoring;/opa;/docker/temporal{{ else }}.{{ end }}
     spec:
       project: default
       source:
