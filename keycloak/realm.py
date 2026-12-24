@@ -13,7 +13,7 @@ def write(overlay, realm):
     resource = {
         "apiVersion": "k8s.keycloak.org/v2beta1",
         "kind": "KeycloakRealmImport",
-        "metadata": {"name": "finops"},
+        "metadata": {"name": "finops", "annotations": {"argocd.argoproj.io/sync-wave": "1"}},
         "spec": {
             "keycloakCRName": "keycloak",
             "placeholders": {"KEYCLOAK_AUDIT_CLIENT_SECRET": {"secret": {"name": "keycloak-audit-client", "key": "password"}}},

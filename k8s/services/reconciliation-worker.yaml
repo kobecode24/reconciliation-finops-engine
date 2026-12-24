@@ -7,12 +7,12 @@ metadata: { name: reconciliation-worker }
 ---
 apiVersion: temporal.io/v1alpha1
 kind: Connection
-metadata: { name: temporal, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+metadata: { name: temporal, annotations: { argocd.argoproj.io/sync-wave: "2" } }
 spec: { hostPort: temporal.finops:7233 }
 ---
 apiVersion: temporal.io/v1alpha1
 kind: WorkerDeployment
-metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "2" } }
 spec:
   workerOptions:
     connectionRef: { name: temporal }
@@ -76,7 +76,7 @@ spec:
 # One worker is always there, more come with the work. Every version has its own scaling
 apiVersion: temporal.io/v1alpha1
 kind: WorkerResourceTemplate
-metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "1" } }
+metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "2" } }
 spec:
   workerDeploymentRef: { name: reconciliation-worker }
   template:

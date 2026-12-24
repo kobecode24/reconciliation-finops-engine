@@ -93,3 +93,4 @@ patches:
         path: /spec/template/spec/containers/0/securityContext
         value: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       - { op: add, path: /spec/template/spec/automountServiceAccountToken, value: false }
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "1" } }

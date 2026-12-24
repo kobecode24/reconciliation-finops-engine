@@ -7,6 +7,11 @@ resources:
   - dashboard.yaml
   - disruptions.yaml
 patches:
+  # In this order: data, rules and settings (0), programs that need them (1), workers (2). At the first start the
+  # operators come later than this application. Then the first step fails and is repeated, and nothing waits for ever
+  - target: { kind: (Deployment|Rollout|HorizontalPodAutoscaler) }
+    patch: |-
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "1" } }
   # No root, no rights, no changes to its own files. And away from a dead machine after 30 seconds instead of 5 minutes
   - target: { kind: (Deployment|Rollout) }
     patch: |-

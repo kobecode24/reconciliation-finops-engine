@@ -2,7 +2,10 @@
   "apiVersion": "k8s.keycloak.org/v2beta1",
   "kind": "KeycloakRealmImport",
   "metadata": {
-    "name": "finops"
+    "name": "finops",
+    "annotations": {
+      "argocd.argoproj.io/sync-wave": "1"
+    }
   },
   "spec": {
     "keycloakCRName": "keycloak",

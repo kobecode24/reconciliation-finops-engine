@@ -5,7 +5,7 @@ metadata: { name: keycloak }
 ---
 apiVersion: k8s.keycloak.org/v2beta1
 kind: Keycloak
-metadata: { name: keycloak }
+metadata: { name: keycloak, annotations: { argocd.argoproj.io/sync-wave: "1" } }
 spec:
   instances: 1
   db:
