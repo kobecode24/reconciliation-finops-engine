@@ -7,12 +7,6 @@ metadata:
     istio.io/dataplane-mode: ambient
     pod-security.kubernetes.io/enforce: restricted
 ---
-# For containers that do not say what they need
-apiVersion: v1
-kind: LimitRange
-metadata: { name: defaults }
-spec: { limits: [{ type: Container, defaultRequest: { cpu: 20m, memory: 64Mi } }] }
----
 # The only way in from outside. It has its own namespace, because outside nobody speaks the language of the mesh
 apiVersion: v1
 kind: Namespace

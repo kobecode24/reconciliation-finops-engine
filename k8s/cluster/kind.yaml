@@ -1,4 +1,4 @@
-# Four "machines" on your own: kind create cluster --config k8s/kind.yaml
+# Four "machines" on your own: k8s/cluster.sh up
 # Each worker stands for a data center, so that one can fail: docker stop finops-worker2
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
@@ -17,6 +17,12 @@ nodes:
   - role: worker
     labels: { topology.kubernetes.io/region: local, topology.kubernetes.io/zone: c }
 kubeadmConfigPatches:
+  - |
+    kind: ClusterConfiguration
+    apiServer:
+      extraEnvs: # collects its garbage earlier, otherwise it takes 2 GB for the many kinds of the operators
+        - { name: GOGC, value: "30" }
+        - { name: GOMEMLIMIT, value: 1400MiB }
   - |
     kind: KubeletConfiguration
     failCgroupV1: false # Docker on older systems, for example some WSL2 installations

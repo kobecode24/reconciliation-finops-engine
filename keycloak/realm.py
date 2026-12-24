@@ -17,6 +17,7 @@ def write(overlay, realm):
         "spec": {
             "keycloakCRName": "keycloak",
             "placeholders": {"KEYCLOAK_AUDIT_CLIENT_SECRET": {"secret": {"name": "keycloak-audit-client", "key": "password"}}},
+            "resources": {"requests": {"cpu": "200m", "memory": "640Mi"}, "limits": {"memory": "1Gi"}},
             "realm": realm,
         },
     }

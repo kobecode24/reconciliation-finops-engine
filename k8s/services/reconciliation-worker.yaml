@@ -1,22 +1,24 @@
 # Runs the workflows. Every release is a version of its own: open reviews are finished by the version that
-# started them, new work goes to the new one, and a version without work disappears.
+# started them, new work goes to the new one, and a version without work disappears. A release begins when
+# everything else is healthy (sync-wave).
 apiVersion: v1
 kind: ServiceAccount
 metadata: { name: reconciliation-worker }
 ---
 apiVersion: temporal.io/v1alpha1
 kind: Connection
-metadata: { name: temporal }
+metadata: { name: temporal, annotations: { argocd.argoproj.io/sync-wave: "1" } }
 spec: { hostPort: temporal.finops:7233 }
 ---
 apiVersion: temporal.io/v1alpha1
 kind: WorkerDeployment
-metadata: { name: reconciliation-worker }
+metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "1" } }
 spec:
   workerOptions:
     connectionRef: { name: temporal }
     temporalNamespace: default
-  rollout: { strategy: AllAtOnce }
+  # A new version gets work only after it has run this workflow, see ReleaseCheckWorkflow.java
+  rollout: { strategy: AllAtOnce, gate: { workflowType: ReleaseCheckWorkflow } }
   sunset: { scaledownDelay: 5m, deleteDelay: 24h }
   deployment:
     template:
@@ -74,7 +76,7 @@ spec:
 # One worker is always there, more come with the work. Every version has its own scaling
 apiVersion: temporal.io/v1alpha1
 kind: WorkerResourceTemplate
-metadata: { name: reconciliation-worker }
+metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "1" } }
 spec:
   workerDeploymentRef: { name: reconciliation-worker }
   template:

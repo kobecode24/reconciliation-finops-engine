@@ -22,6 +22,26 @@ patches:
         # During a release Argo Rollouts moves the traffic, and Argo CD must not move it back
         resource.customizations.ignoreDifferences.gateway.networking.k8s.io_HTTPRoute: |
           jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
+        # Argo CD does not know these kinds. Without this a release of the worker that is stuck, or a login
+        # without users, would look healthy
+        resource.customizations.health.k8s.keycloak.org_KeycloakRealmImport: |
+          local state = {}
+          for _, c in ipairs((obj.status or {}).conditions or {}) do state[c.type] = c end
+          if state.Done and state.Done.status == "True" then return { status = "Healthy", message = "The realm is there" } end
+          if state.HasErrors and state.HasErrors.status == "True" then return { status = "Degraded", message = state.HasErrors.message } end
+          return { status = "Progressing", message = "Waiting for Keycloak" }
+        resource.customizations.health.temporal.io_WorkerDeployment: |
+          local state = {}
+          for _, c in ipairs((obj.status or {}).conditions or {}) do state[c.type] = c end
+          if state.Stalled and state.Stalled.status == "True" then return { status = "Degraded", message = state.Stalled.message } end
+          if state.Ready and state.Ready.status == "True" then return { status = "Healthy", message = state.Ready.message } end
+          return { status = "Progressing", message = state.Ready and state.Ready.message or "Waiting for the controller" }
+        resource.customizations.health.temporal.io_WorkerResourceTemplate: |
+          local state = {}
+          for _, c in ipairs((obj.status or {}).conditions or {}) do state[c.type] = c end
+          if state.Stalled and state.Stalled.status == "True" then return { status = "Degraded", message = state.Stalled.message } end
+          if state.Ready and state.Ready.status == "True" then return { status = "Healthy", message = state.Ready.message } end
+          return { status = "Progressing", message = state.Ready and state.Ready.message or "Waiting for the controller" }
   - patch: |-
       apiVersion: v1
       kind: ConfigMap
