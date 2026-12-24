@@ -255,7 +255,8 @@ services:
     extends: { file: ../docker-compose.yml, service: ollama-init }
     container_name: !reset null
     profiles: [real-ai]
-    entrypoint: !override [ollama, pull, "gemma4:e2b-it-qat"]
+    # "pull" asks the internet also when the model is already here
+    entrypoint: !override [sh, -c, "ollama show gemma4:e2b-it-qat > /dev/null 2>&1 || ollama pull gemma4:e2b-it-qat"]
 
   # ── The only open address ─────────────────────────────────────
 
