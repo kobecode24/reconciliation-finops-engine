@@ -100,6 +100,10 @@ patches:
   - target: { kind: HTTPRoute }
     patch: |-
       - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "2" } }
+  # Except this one: Argo Rollouts starts no gateway before the route exists whose traffic it moves
+  - target: { kind: HTTPRoute, name: api }
+    patch: |-
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "1" } }
   - patch: |-
       apiVersion: k8s.keycloak.org/v2beta1
       kind: Keycloak

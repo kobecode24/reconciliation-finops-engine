@@ -59,6 +59,10 @@ patches:
   - target: { kind: HTTPRoute }
     patch: |-
       - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "2" } }
+  # Except this one: Argo Rollouts starts no gateway before the route exists whose traffic it moves
+  - target: { kind: HTTPRoute, name: api }
+    patch: |-
+      - { op: add, path: /metadata/annotations, value: { argocd.argoproj.io/sync-wave: "1" } }
   # The tools have addresses of their own, and their own /api. Everything else is still asked about
   - patch: |-
       apiVersion: security.istio.io/v1
