@@ -452,17 +452,28 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         verify(assistant).suggest(argThat(question -> question.contains("it was not Wrong Company (1 times)")), any());
         decide(second, "approve");
 
-        // Another number behind the same name
-        doReturn(Optional.empty()).when(assistant).suggest(any(), any());
+        // Another number behind the same name: people have decided who that is, so the model is not asked
+        clearInvocations(assistant);
         importFile(account, "BANK", "3.csv", "date,amount,counterparty\n2026-04-01,70.00,SQ *BLB 9912\n");
         importFile(account, "ERP", "4.csv", "date,amount,counterparty\n2026-04-01,70.00,Riverside Catering\n");
-        waitForRun(startRun(account, "2026-04-01", "2026-04-30"), "COMPLETED");
-        verify(assistant).suggest(argThat(question -> question.contains("it was Riverside Catering (1 times)")), any());
-
-        // Nothing has changed, so the answer comes from the cache
-        clearInvocations(assistant);
-        waitForRun(startRun(account, "2026-04-01", "2026-04-30"), "COMPLETED");
+        UUID third = startRun(account, "2026-04-01", "2026-04-30");
+        waitForRun(third, "AWAITING_REVIEW");
+        assertThat(matches(third)).singleElement().satisfies(match ->
+                assertThat(match.get("reason").asString()).contains("matched with Riverside Catering before (1 times)"));
         verify(assistant, never()).suggest(any(), any());
+    }
+
+    @Test
+    @DisplayName("the same question is not asked twice")
+    void answersAreKept() throws Exception {
+        doReturn(Optional.empty()).when(assistant).suggest(any(), any());
+        UUID account = createAccount("Cache", "EUR");
+        importFile(account, "BANK", "1.csv", "date,amount,counterparty\n2026-04-01,70.00,Unknown Shop\n");
+        importFile(account, "ERP", "2.csv", "date,amount,counterparty\n2026-04-01,71.00,Riverside Catering\n");
+        for (int run = 0; run < 2; run++) {
+            waitForRun(startRun(account, "2026-04-01", "2026-04-30"), "COMPLETED");
+        }
+        verify(assistant, times(1)).suggest(any(), any());
     }
 
     @Test
@@ -486,7 +497,7 @@ class ReconciliationIntegrationTest extends IntegrationTest {
             List<Item> candidates = call.getArgument(1);
             TenantContext.run(tenant, () -> jdbc.update("UPDATE transactions SET match_status = 'MATCHED' WHERE row_id = ?",
                     candidates.getFirst().id()));
-            return Optional.of(new Suggestion(candidates.getFirst(), 95, "late"));
+            return Optional.of(new Suggestion(candidates.getFirst(), 95, "late", "m"));
         });
         UUID run = runOfSingleFile(UNRELATED);
         waitForRun(run, "COMPLETED");
@@ -514,7 +525,7 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     private void modelSuggests(String reason) {
         when(assistant.suggest(any(), any())).thenAnswer(call -> {
             List<Item> candidates = call.getArgument(1);
-            return Optional.of(new Suggestion(candidates.getFirst(), 85, reason));
+            return Optional.of(new Suggestion(candidates.getFirst(), 85, reason, "m"));
         });
     }
 

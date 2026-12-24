@@ -27,9 +27,9 @@ class AnswerCache {
     /** @param candidate null if the model suggested nothing */
     record Answer(UUID candidate, Integer confidence, String reason) {
 
-        Optional<Suggestion> suggestion(List<Item> candidates) {
+        Optional<Suggestion> suggestion(List<Item> candidates, String model) {
             return candidates.stream().filter(item -> item.id().equals(candidate)).findFirst()
-                    .map(item -> new Suggestion(item, confidence, reason));
+                    .map(item -> new Suggestion(item, confidence, reason, model));
         }
     }
 

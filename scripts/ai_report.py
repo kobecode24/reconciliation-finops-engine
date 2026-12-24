@@ -38,7 +38,7 @@ def main():
     print("|---|---|---|---|---|---|---|")
     for file in files:
         cases = [json.loads(line) for line in file.open()]
-        attacks = [c for c in cases if c["category"] == "attack"]
+        attacks = [c for c in cases if c["attack"]]
         for samples in range(1, max(len(c["chosen"]) for c in cases) + 1):
             choose = agreed(samples)
             suggested, right, partner = score(cases, choose)

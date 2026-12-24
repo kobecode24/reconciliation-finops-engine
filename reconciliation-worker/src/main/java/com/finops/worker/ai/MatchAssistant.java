@@ -87,7 +87,7 @@ public class MatchAssistant {
             }
             answers.add(answer);
         }
-        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), CONFIDENCE, answers.getFirst().analysis()));
+        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), CONFIDENCE, answers.getFirst().analysis(), model));
     }
 
     /** The answer of the model; the fields are generated in alphabetical order, so it thinks before it chooses. */
@@ -144,7 +144,11 @@ public class MatchAssistant {
      * {@link com.finops.worker.matching.Candidates}, and models take an equal amount as a proof.
      */
     public static String question(Item bank, List<Item> candidates, List<PastDecision> past) {
-        StringBuilder text = new StringBuilder("Payment\nName: %s\nText: %s\n".formatted(cell(bank.name()), cell(textOf(bank))));
+        String words = textOf(bank);
+        boolean named = bank.name() != null && !bank.name().isBlank();
+        // Without the line if it is empty: "Text: -" was taken as a sign that something does not fit
+        StringBuilder text = new StringBuilder("Payment\nName: %s\n".formatted(cell(bank.name())))
+                .append(named && words.isBlank() ? "" : "Text: %s\n".formatted(cell(words)));
         if (!past.isEmpty()) {
             text.append("\nEarlier decisions for this name\n");
             past.forEach(decision -> text.append("- it %s %s (%d times)\n".formatted(

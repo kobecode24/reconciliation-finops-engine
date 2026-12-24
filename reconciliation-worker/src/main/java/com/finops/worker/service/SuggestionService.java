@@ -4,6 +4,7 @@ import com.finops.worker.ai.HiddenOrders;
 import com.finops.worker.ai.MatchAssistant;
 import com.finops.worker.ai.PastDecision;
 import com.finops.worker.ai.PastDecisions;
+import com.finops.worker.ai.Precedent;
 import com.finops.worker.ai.Suggestion;
 import com.finops.worker.domain.TimeOrderedId;
 import com.finops.worker.domain.entity.MatchGroup;
@@ -118,6 +119,11 @@ public class SuggestionService {
             count("no_candidates");
             return Optional.empty();
         }
+        Optional<Suggestion> precedent = Precedent.find(candidates, past);
+        if (precedent.isPresent()) {
+            count("known");
+            return precedent;
+        }
         if (HiddenOrders.suspected(bank, candidates)) {
             count("suspicious");
             log.warn("The text of item {} looks like an order to the model, so it is not asked", bank.id());
@@ -128,7 +134,7 @@ public class SuggestionService {
         Optional<AnswerCache.Answer> known = cache.find(everything, model);
         if (known.isPresent()) {
             count("cached");
-            return known.get().suggestion(candidates);
+            return known.get().suggestion(candidates, model);
         }
         Timer.Sample time = Timer.start(metrics);
         Optional<Suggestion> answer = assistant.orElseThrow().suggest(question, candidates);
@@ -163,11 +169,11 @@ public class SuggestionService {
                 .currency(bank.currency())
                 .confidence(suggestion.confidence())
                 .reason(suggestion.reason())
-                .model(model)
+                .model(suggestion.model())
                 .build();
         store.insert(Map.of(group, List.of(bank.id(), erp.id())));
         events.audit("MATCH_SUGGESTED", Action.CREATE, "MatchGroup", group.getId(), EventPublisher.SYSTEM, null,
-                Map.of("model", model, "confidence", group.getConfidence(), "transactions", List.of(bank.id(), erp.id())));
+                Map.of("source", suggestion.model() == null ? "earlier decisions" : suggestion.model(), "confidence", group.getConfidence(), "transactions", List.of(bank.id(), erp.id())));
     }
 
     private List<Item> openItems(UUID runId) {
