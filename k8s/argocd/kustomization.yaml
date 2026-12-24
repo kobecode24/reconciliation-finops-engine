@@ -22,6 +22,9 @@ patches:
         # During a release Argo Rollouts moves the traffic, and Argo CD must not move it back
         resource.customizations.ignoreDifferences.gateway.networking.k8s.io_HTTPRoute: |
           jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
+        # How many gateways run is decided by the HorizontalPodAutoscaler, not by the number in Git
+        resource.customizations.ignoreDifferences.argoproj.io_Rollout: |
+          jqPathExpressions: [".spec.replicas"]
         # Argo CD does not know these kinds. Without this a release of the worker that is stuck, or a login
         # without users, would look healthy
         resource.customizations.health.k8s.keycloak.org_KeycloakRealmImport: |
