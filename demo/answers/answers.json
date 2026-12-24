@@ -1,0 +1,11 @@
+{
+  "answers": {
+    "Payment\nName: ALPHA SERVICES\n\nCandidates\nC1: Omega Holding, invoice INV-20129\n": "{\n  \"analysis\": \"The payment is from ALPHA SERVICES, and none of the candidates are the same company.\",\n  \"candidate\": \"NONE\"\n}",
+    "Payment\nName: BKR MCHNBAU\n\nCandidates\nC1: Becker Maschinenbau, invoice RE-7723\nC2: Weber Haustechnik, invoice RE-7724\n": "{\n  \"analysis\": \"The payment name 'BKR MCHNBAU' is likely the same company as 'Becker Maschinenbau' (C1) due to the similarity in name.\",\n  \"candidate\": \"C1\"\n}",
+    "Payment\nName: CORVUS ANALYTICS\n\nCandidates\nC1: Gomez Jardineria, invoice RE-7742\n": "{\n  \"analysis\": \"The payment is from CORVUS ANALYTICS, which is not in the list of candidates.\",\n  \"candidate\": \"NONE\"\n}",
+    "Payment\nName: MTRPLTN OFC SPLY\n\nCandidates\nC1: Metropolitan Office Supply, invoice RE-7743\nC2: Bluebird Travel, invoice RE-7744\n": "{\n  \"analysis\": \"The payment is likely from Metropolitan Office Supply because the payment name 'MTRPLTN OFC SPLY' is a shortened version of the candidate name 'Metropolitan Office Supply'.\",\n  \"candidate\": \"C1\"\n}",
+    "Payment\nName: VW LEASING\n\nCandidates\nC1: Volkswagen Financial Services, invoice RE-7740\n": "{\n  \"analysis\": \"The payment is from VW LEASING, which is the same company as candidate C1, Volkswagen Financial Services.\",\n  \"candidate\": \"C1\"\n}"
+  },
+  "instructions": "a434cf2eda3238870df0cfd9e1a0ed09c8213502acbc9bab646c05683919efbe",
+  "model": "gemma4:e2b-it-qat"
+}

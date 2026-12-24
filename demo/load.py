@@ -53,7 +53,7 @@ SECOND_MONTH = [
     (16, "1450.00", "REDWOOD STAFFING", "INV-20127", [(19, "1550.00", "Redwood Staffing", "INV-20127")]),
     # The name says nothing, but in the first month a person decided who it is
     (15, "-698.40", "SQ *BLB 5210", None, [(16, "-698.40", "Riverside Catering", "RE-7738")]),
-    # Only the model can tell
+    # Only the model can tell who VW LEASING and MTRPLTN OFC SPLY are
     (13, "-486.20", "VW LEASING", None, [(14, "-486.20", "Volkswagen Financial Services", "RE-7740")]),
     (11, "-1480.00", "LH 2204418873", None, [(13, "-1480.00", "Deutsche Lufthansa", "RE-7741")]),
     (9, "-329.95", "MTRPLTN OFC SPLY", None, [(10, "-329.95", "Metropolitan Office Supply", "RE-7743")]),

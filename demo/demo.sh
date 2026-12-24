@@ -69,6 +69,13 @@ remove_data() {
     done
 }
 
+# "down -v" would also delete the language model and the certificates. "rm -v" takes only the nameless volumes
+remove_containers() {
+    docker compose --profile '*' rm -s -f -v
+    docker compose --profile '*' down --remove-orphans
+    remove_data
+}
+
 up() {
     [ ! -f .env ] || fail "This machine runs the public demo. Use: demo/demo.sh server"
     check_docker
@@ -99,8 +106,7 @@ END
 
 down() {
     [ ! -f .env ] || fail "This machine runs the public demo. To remove it: demo/demo.sh server-down"
-    docker compose --profile '*' down --remove-orphans
-    remove_data
+    remove_containers
 }
 
 record() {
@@ -183,8 +189,7 @@ nightly() {
 
 server_down() {
     [ -f .env ] || fail "There is no public demo on this machine."
-    docker compose --profile '*' down --remove-orphans
-    remove_data
+    remove_containers
     rm .env
     say "Removed. The certificates are still in the volume finops-demo_caddy_data."
 }

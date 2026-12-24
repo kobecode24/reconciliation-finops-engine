@@ -89,15 +89,20 @@ services:
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
     mem_limit: 768m
 
+  temporal-schema:
+    extends: { file: ../docker-compose.yml, service: temporal-schema }
+    container_name: !reset null
+
   temporal:
     extends: { file: ../docker-compose.yml, service: temporal }
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
-    healthcheck:
-      <<: *health
-      test: ["CMD-SHELL", "temporal --address $$(hostname -i):7233 operator namespace describe default"]
     mem_limit: 512m
+
+  temporal-namespace:
+    extends: { file: ../docker-compose.yml, service: temporal-namespace }
+    container_name: !reset null
 
   synthetic-api:
     extends: { file: ../docker-compose.yml, service: synthetic-api }
@@ -184,7 +189,7 @@ services:
     depends_on:
       postgres-roles: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
-      temporal: { condition: service_healthy }
+      temporal-namespace: { condition: service_completed_successfully }
       minio-init: { condition: service_completed_successfully }
       recorded-answers: { condition: service_healthy }
     mem_limit: 1g
