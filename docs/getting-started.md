@@ -29,7 +29,7 @@ Open <http://localhost:5173> and sign in. The password is the user name plus `12
 | User | Organization | May |
 |---|---|---|
 | `maker` | Acme | create accounts, upload, start reconciliations, propose matches, correct |
-| `analyst` | Acme | the same, but no new accounts |
+| `analyst` | Acme | the same, but no new accounts: the button **New** is there, but ends in an error message |
 | `checker` | Acme | approve, reject, settle open items, sign off |
 | `auditor` | Acme | read everything, including history and audit log |
 | `admin` | Acme | all of it, and change the matching rules |
@@ -97,8 +97,8 @@ usual names in German, Dutch, French, Spanish, Italian, Portuguese and Polish wo
 
 If the amounts have no sign, a column such as `Af Bij`, `Debit/Credit` or `Soll/Haben` says where the money went.
 
-**Careful with whole thousands.** Points and commas are understood in both ways, `1,000.50` and `1.000,50`. But an amount with only one of them and three digits behind it can mean two things: `1.500` is read as
-1.50 and `1,500` as 1500. Export amounts with two decimals, or enter the balances: then a wrong amount is noticed.
+Points and commas in amounts are understood both ways, `1,000.50` and `1.000,50`, but only one way in the same file. An amount like `1.500` or `1,500` can be 1500 or 1.5. Another amount in the same file,
+such as `1.234,56`, settles it. Without one within the next 10,000 rows the file is refused: export it with two decimals. Numbers that Excel stores as numbers are always clear.
 
 A date like 03/04/2026 means March 4th in one country and April 3rd in another. Another date in the same column, such as 25/04/2026, settles it. Without one the file is refused.
 
