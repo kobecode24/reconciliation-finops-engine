@@ -1,0 +1,4 @@
+# Monitoring for the cluster on your own machine: https://grafana.finops.localhost:8443
+resources:
+  - ../../../monitoring
+  - routes.yaml

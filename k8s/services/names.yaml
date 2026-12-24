@@ -1,0 +1,8 @@
+# Kustomize adds a check sum to the names of settings, so that a change restarts the pods. It has to know where the
+# types that are not part of Kubernetes use such a name
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - { kind: Rollout, path: spec/template/spec/containers/envFrom/configMapRef/name }
+      - { kind: WorkerDeployment, path: spec/deployment/template/spec/containers/envFrom/configMapRef/name }

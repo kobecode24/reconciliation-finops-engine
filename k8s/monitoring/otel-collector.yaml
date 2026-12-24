@@ -1,5 +1,5 @@
 # OpenTelemetry Collector — Trace pipeline with tail-based sampling
-# Pattern from Excelo: errors=100%, slow>1s=100%, normal=10%
+# Keeps every trace with an error or longer than a second, and a tenth of the others
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -29,7 +29,7 @@ data:
       resource:
         attributes:
           - key: cluster
-            value: finops-eks
+            value: finops
             action: upsert
           - key: environment
             value: production
@@ -95,6 +95,7 @@ spec:
       labels:
         app: otel-collector
     spec:
+      serviceAccountName: otel-collector
       containers:
         - name: otel-collector
           image: otel/opentelemetry-collector-contrib:0.147.0
@@ -147,3 +148,7 @@ spec:
       targetPort: 4318
       name: otlp-http
   type: ClusterIP
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: otel-collector, namespace: finops-monitoring }

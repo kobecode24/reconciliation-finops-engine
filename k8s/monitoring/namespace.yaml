@@ -1,6 +1,9 @@
 apiVersion: v1
 kind: Namespace
-metadata:
-  name: finops-monitoring
-  labels:
-    app.kubernetes.io/part-of: finops-engine
+metadata: { name: finops-monitoring, labels: { istio.io/dataplane-mode: ambient } }
+---
+# Metrics, logs and traces are encrypted on their way too
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: { name: default, namespace: finops-monitoring }
+spec: { mtls: { mode: STRICT } }

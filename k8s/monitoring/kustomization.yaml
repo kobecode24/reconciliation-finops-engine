@@ -8,8 +8,8 @@ resources:
   - alertmanager.yaml
   - grafana.yaml
   - otel-collector.yaml
+  - logs.yaml
   - loki.yaml
   - tempo.yaml
   - kube-state-metrics.yaml
-  - postgres-exporter.yaml
   - opencost.yaml

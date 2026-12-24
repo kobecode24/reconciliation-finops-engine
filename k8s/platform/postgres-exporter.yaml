@@ -1,0 +1,37 @@
+# Metrics of the database
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata: { name: postgres-monitoring }
+spec: { name: monitoring, login: true, inRoles: [pg_monitor], cluster: { name: postgres }, password: { mode: generate } }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: postgres-exporter }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres-exporter }
+spec:
+  selector: { app: postgres-exporter }
+  ports: [{ name: http, port: 9187 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres-exporter }
+spec:
+  selector: { matchLabels: { app: postgres-exporter } }
+  template:
+    metadata: { labels: { app: postgres-exporter } }
+    spec:
+      serviceAccountName: postgres-exporter
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres-exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+          env:
+            - { name: DATA_SOURCE_URI, value: "postgres-rw:5432/finops?sslmode=require" }
+            - { name: DATA_SOURCE_USER, value: monitoring }
+            - { name: DATA_SOURCE_PASS, valueFrom: { secretKeyRef: { name: postgres-monitoring-password, key: password } } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }

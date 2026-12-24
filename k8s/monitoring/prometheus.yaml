@@ -33,18 +33,40 @@ data:
           - source_labels: [__meta_kubernetes_pod_label_app]
             action: replace
             target_label: service
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: pod
+          # The version, so that a release can be measured: Argo Rollouts and Temporal's worker controller name it
+          - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash, __meta_kubernetes_pod_label_temporal_io_build_id]
+            action: replace
+            separator: ""
+            target_label: version
           - source_labels: [__meta_kubernetes_namespace]
             action: replace
             target_label: namespace
 
       - job_name: postgres
         static_configs:
-          - targets: ['postgres-exporter:9187']
+          - targets: ['postgres-exporter.finops:9187']
 
       - job_name: storage
         metrics_path: /minio/v2/metrics/cluster
         static_configs:
           - targets: ['minio.finops:9000']
+
+      # The public entry and the encrypted connections
+      - job_name: mesh
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [gateway, istio-system] }
+        relabel_configs:
+          - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape], action: keep, regex: "true" }
+          - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path], target_label: __metrics_path__, regex: (.+) }
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port, __meta_kubernetes_pod_ip]
+            target_label: __address__
+            regex: (.+);(.+)
+            replacement: $2:$1
+          - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
 
       # What the pods cost
       - job_name: opencost

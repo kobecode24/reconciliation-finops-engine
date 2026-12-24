@@ -1,0 +1,66 @@
+# Reads the log files of our pods on every machine and sends them to Loki
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: log-collector, namespace: finops-monitoring }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: log-collector, namespace: finops-monitoring }
+data:
+  config.yaml: |
+    receivers:
+      filelog:
+        include: [/var/log/pods/finops_*/*/*.log]
+        include_file_path: true
+        start_at: beginning
+        operators:
+          - { type: container } # takes namespace, pod and container from the path
+          - type: router
+            routes: [{ output: ours, expr: 'body startsWith "{" and body contains "@timestamp"' }]
+            default: plain
+          # The same steps as in monitoring/otel-collector/otel-config.yaml
+          - id: ours
+            type: json_parser
+            timestamp: { parse_from: 'attributes["@timestamp"]', layout_type: gotime, layout: "2006-01-02T15:04:05.999999999Z07:00" }
+            severity: { parse_from: attributes.level }
+          - { type: move, from: attributes.message, to: body }
+          - type: trace_parser
+            if: attributes.traceId != nil
+            trace_id: { parse_from: attributes.traceId }
+            span_id: { parse_from: attributes.spanId }
+          - { id: plain, type: noop }
+          - type: copy
+            from: resource["k8s.container.name"]
+            to: resource["service.name"]
+    processors:
+      memory_limiter: { check_interval: 5s, limit_mib: 120, spike_limit_mib: 30 }
+      batch: { send_batch_size: 1024, timeout: 5s }
+    exporters:
+      otlphttp/loki: { endpoint: "http://loki:3100/otlp" }
+    service:
+      telemetry: { logs: { level: warn }, metrics: { level: none } }
+      pipelines:
+        logs: { receivers: [filelog], processors: [memory_limiter, batch], exporters: [otlphttp/loki] }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: log-collector, namespace: finops-monitoring }
+spec:
+  selector: { matchLabels: { app: log-collector } }
+  template:
+    metadata: { labels: { app: log-collector } }
+    spec:
+      serviceAccountName: log-collector
+      automountServiceAccountToken: false
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.147.0
+          args: [--config=/etc/otel/config.yaml]
+          securityContext: { runAsUser: 0, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL], add: [DAC_READ_SEARCH] } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/otel }
+            - { name: logs, mountPath: /var/log/pods, readOnly: true }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 192Mi } }
+      volumes:
+        - { name: config, configMap: { name: log-collector } }
+        - { name: logs, hostPath: { path: /var/log/pods } }

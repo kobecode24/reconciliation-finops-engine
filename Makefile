@@ -3,7 +3,7 @@
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
 	docker compose up -d --build --wait postgres redis minio kafka mailpit keycloak temporal temporal-ui synthetic-api
-	docker compose up postgres-roles
+	docker compose up postgres-roles temporal-namespace
 
 down:
 	docker compose down

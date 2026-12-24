@@ -1,8 +1,5 @@
-## ═══════════════════════════════════════════════════════════════
-##  FinOps Reconciliation Engine — Local Development Stack
-##  Start: docker-compose up -d
-##  Stop:  docker-compose down -v
-## ═══════════════════════════════════════════════════════════════
+# Everything the services need, for development on your machine. Use "make up" and "make down", see
+# docs/getting-started.md. "docker compose down -v" also deletes the data
 services:
 
   # ── Data Layer ──────────────────────────────────────────────
@@ -18,7 +15,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finops_secret}
       # Read-only role for the AI tools, created by 00-init-roles.sh. The script only runs on
       # an empty volume: with an existing one, set the password with ALTER ROLE.
-    # ── T7-1: PostgreSQL Memory Tuning ────────────────────────────
     # Formulas (for 2GB container RAM):
     #   shared_buffers     = 25% of RAM = 512MB
     #   effective_cache_size = 75% of RAM = 1536MB (planner hint, not allocation)
@@ -45,7 +41,6 @@ services:
       - "wal_buffers=16MB"
       - "-c"
       - "checkpoint_completion_target=0.9"
-      # ── Change 29: Connection Lifecycle Safety ──────────────────────
       # Prevents stale connections from being discovered only during batch processing.
       - "-c"
       - "tcp_keepalives_idle=60"               # Send TCP keepalive after 60s idle (detects dead clients)
@@ -55,7 +50,6 @@ services:
       - "statement_timeout=600000"             # Kill queries running >10min (prevents runaway batches)
       - "-c"
       - "log_min_duration_statement=1000"      # Log queries taking >1s (slow query detection)
-      # ── Remediation: NVMe SSD + Ryzen 7 4800H parallel query tuning ──
       - "-c"
       - "effective_io_concurrency=200"           # NVMe SSD (default 1 = spinning disk)
       - "-c"
@@ -121,8 +115,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-finops_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_key}
       MINIO_PROMETHEUS_AUTH_TYPE: public    # /minio/v2/metrics/cluster
-      # ── Remediation: Prevent concurrent upload IOPS exhaustion ──
-      # Forensic: 500 VUs × 42MB PUT → EOF/i/o timeout errors from disk saturation
+      # More uploads at the same time make the disk so slow that they all fail
       MINIO_API_REQUESTS_MAX: 100
     volumes:
       - minio_data:/data
@@ -197,26 +190,54 @@ services:
 
   # ── Workflow Engine ─────────────────────────────────────────
 
-  temporal:
-    image: temporalio/auto-setup:1.29.3
-    container_name: finops-temporal
-    ports:
-      - "7233:7233"
-    environment:
+  # The tables of Temporal. Runs once, and again after an update
+  temporal-schema:
+    image: temporalio/admin-tools:1.33.0
+    container_name: finops-temporal-schema
+    entrypoint: [sh, /setup.sh]
+    command: schema
+    environment: &temporal-database
       DB: postgres12
       DB_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-finops}
       POSTGRES_PWD: ${POSTGRES_PASSWORD:-finops_secret}
       POSTGRES_SEEDS: postgres
-      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
-    volumes:
-      - ./monitoring/temporal/development-sql.yaml:/etc/temporal/config/dynamicconfig/development-sql.yaml
+    volumes: ["./docker/temporal/setup.sh:/setup.sh:ro"]
     depends_on:
       postgres:
         condition: service_healthy
 
+  temporal:
+    image: temporalio/server:1.33.0
+    container_name: finops-temporal
+    ports:
+      - "7233:7233"
+    environment:
+      <<: *temporal-database
+      BIND_ON_IP: 0.0.0.0
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/config/dynamicconfig/development-sql.yaml
+    volumes:
+      - ./monitoring/temporal/development-sql.yaml:/etc/temporal/config/dynamicconfig/development-sql.yaml:ro
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      interval: 3s
+      retries: 40
+
+  temporal-namespace:
+    image: temporalio/admin-tools:1.33.0
+    container_name: finops-temporal-namespace
+    entrypoint: [sh, /setup.sh]
+    command: namespace
+    volumes: ["./docker/temporal/setup.sh:/setup.sh:ro"]
+    depends_on:
+      temporal:
+        condition: service_healthy
+
   temporal-ui:
-    image: temporalio/ui:2.31.2
+    image: temporalio/ui:2.61.0
     container_name: finops-temporal-ui
     ports:
       - "8088:8080"
@@ -324,6 +345,7 @@ services:
     container_name: finops-dashboard
     environment:
       GATEWAY_URL: http://host.docker.internal:8080
+      OIDC_AUTHORITY: http://localhost:8180/realms/finops   # the login, as the browser sees it
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:5173:8080"]
     healthcheck:

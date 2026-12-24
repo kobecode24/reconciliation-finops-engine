@@ -2,6 +2,7 @@
 resources:
   - namespaces.yaml
   - postgres.yaml
+  - postgres-exporter.yaml
   - kafka.yaml
   - temporal.yaml
   - keycloak.yaml

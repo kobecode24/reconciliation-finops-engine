@@ -8,6 +8,7 @@ resources:
   - tools.yaml
   - realm.json
 
+configurations: [../../services/names.yaml]
 configMapGenerator:
   - name: global-config
     literals:
@@ -50,6 +51,12 @@ images:
   - { name: finops/minio, newName: finops-registry:5000/finops/minio, newTag: local }
 
 patches:
+  # A new copy of the database starts with a checkpoint, and nothing is confirmed before there are two copies
+  - patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata: { name: postgres }
+      spec: { postgresql: { parameters: { checkpoint_timeout: 1min } } }
   - patch: |-
       apiVersion: k8s.keycloak.org/v2beta1
       kind: Keycloak

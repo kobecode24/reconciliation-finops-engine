@@ -35,7 +35,7 @@ PODS = {
     "worker-operator": ("temporal-worker", {"app.kubernetes.io/name": "temporal-worker-controller"},
                         "temporal-worker-controller-service-account"),
     "prometheus": ("finops-monitoring", {"app": "prometheus"}, "prometheus"),
-    "postgres-exporter": ("finops-monitoring", {"app": "postgres-exporter"}, "postgres-exporter"),
+    "postgres-exporter": ("finops", {"app": "postgres-exporter"}, "postgres-exporter"),
     "otel-collector": ("finops-monitoring", {"app": "otel-collector"}, "otel-collector"),
 }
 SERVICES = ["api-gateway", "reconciliation-api", "reconciliation-worker", "audit-service", "notification-service"]
@@ -72,6 +72,7 @@ CALLS = {
     "temporal-ui": {8080: ["public-gateway"]},
     "keycloak": {8080: ["public-gateway", *CHECK_TOKENS, "keycloak-operator"], 9000: ["prometheus", "keycloak-operator"],
                  7800: ["keycloak"], 57800: ["keycloak"]},
+    "postgres-exporter": {9187: ["prometheus"]},
     "redis": {6379: ["api-gateway", "synthetic-api"]},
     "minio": {9000: ["public-gateway", "minio", "minio-setup", "postgres", "synthetic-api", "prometheus", *USE_FILES]},
     "mailpit": {1025: ["notification-service"], 8025: ["public-gateway"]},

@@ -224,7 +224,7 @@ spec:
       ports: [{ port: 5432 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
       ports: [{ port: 5432 }, { port: 15008 }]
-    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: postgres-exporter } } }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: postgres-exporter } } }]
       ports: [{ port: 5432 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
       ports: [{ port: 5432 }, { port: 8000 }, { port: 15008 }]
@@ -440,6 +440,20 @@ spec:
     - { ports: [{ port: 443 }, { port: 6443 }] } # Kubernetes
   policyTypes: [Egress]
 ---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres-exporter }
+spec:
+  podSelector: { matchLabels: { app: postgres-exporter } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 9187 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: { name: dashboard }
@@ -568,7 +582,7 @@ spec:
               - cluster.local/ns/finops/sa/audit-service
               - cluster.local/ns/finops/sa/temporal
               - cluster.local/ns/finops/sa/keycloak
-              - cluster.local/ns/finops-monitoring/sa/postgres-exporter
+              - cluster.local/ns/finops/sa/postgres-exporter
               - cluster.local/ns/finops/sa/postgres
               - cluster.local/ns/cnpg-system/sa/cnpg-manager
       to: [{ operation: { ports: ["5432"] } }]
@@ -777,3 +791,16 @@ spec:
             principals:
               - cluster.local/ns/gateway/sa/public-istio
       to: [{ operation: { ports: ["8025"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: postgres-exporter }
+spec:
+  selector: { matchLabels: { app: postgres-exporter } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["9187"] } }]
