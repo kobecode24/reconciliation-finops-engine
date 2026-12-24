@@ -110,8 +110,23 @@ final class StatementLayout {
         List<Row> rows = new ArrayList<>();
         Line last = null; // the last row, and the line above the current one that belongs to it
         Line above = null;
+        List<Label> labels = new ArrayList<>(); // of balances that are printed below them
 
         for (Line line : lines) {
+            for (Label label : List.copyOf(labels)) {
+                Optional<Number> below = label.valueIn(line);
+                if (below.isEmpty()) {
+                    continue;
+                }
+                labels.remove(label);
+                if (!label.opening()) {
+                    closing = below.get().signed();
+                } else if (opening == null) {
+                    opening = below.get().signed();
+                    balance = opening;
+                }
+            }
+            labels.addAll(labels(line));
             Map<Column, Word> headings = headings(line);
             if (headings.size() >= 2 || headings.size() == 1 && startsWithDateHeading(line)) {
                 columns = headings;
@@ -149,6 +164,41 @@ final class StatementLayout {
             }
         }
         return new StatementDraft(opening, closing, rows, pages, scanned, doubts(opening, closing, rows));
+    }
+
+    // ── Balances in a summary ─────────────────────────────────────────
+
+    /** The name of a balance without a number behind it. */
+    private record Label(boolean opening, Line line, Word word) {
+
+        /** @return the number right below the label, not one of a neighbour */
+        Optional<Number> valueIn(Line next) {
+            return numbers(next).stream()
+                    .filter(number -> {
+                        // The number is often printed larger than its label
+                        float height = Math.max(word.height(), number.word().height());
+                        return next.page() == line.page() && number.word().bottom() - word.bottom() < 4 * height
+                                && Math.abs(number.word().left() - word.left()) < 8 * height;
+                    })
+                    .min(Comparator.comparingDouble(number -> Math.abs(number.word().left() - word.left())));
+        }
+    }
+
+    private static List<Label> labels(Line line) {
+        if (!numbers(line).isEmpty()) {
+            return List.of();
+        }
+        List<Label> labels = new ArrayList<>();
+        for (int i = 0; i < line.words().size(); i++) {
+            String rest = plain(String.join(" ", line.words().subList(i, line.words().size()).stream().map(Word::text).toList()));
+            Word word = line.words().get(i);
+            if (OPENING.stream().anyMatch(rest::startsWith)) {
+                labels.add(new Label(true, line, word));
+            } else if (CLOSING.stream().anyMatch(rest::startsWith)) {
+                labels.add(new Label(false, line, word));
+            }
+        }
+        return labels;
     }
 
     private static List<String> doubts(BigDecimal opening, BigDecimal closing, List<Row> rows) {

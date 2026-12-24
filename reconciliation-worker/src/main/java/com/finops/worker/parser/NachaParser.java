@@ -3,17 +3,17 @@ package com.finops.worker.parser;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** NACHA ACH file (US): 94 characters per line, amounts in cents. */
+/**
+ * NACHA ACH file (US): 94 characters per line, amounts in cents. It has no balances, but totals of
+ * every batch and of the file, which show whether something is missing.
+ */
 @Component
 public class NachaParser implements StatementParser {
 
@@ -27,20 +27,27 @@ public class NachaParser implements StatementParser {
 
     @Override
     public void parse(BufferedInputStream input, StatementSink sink) throws IOException {
-        var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.US_ASCII));
+        var reader = new FixedWidthReader(input, WIDTH);
+        FixedWidthLine header = null;
         String company = null;
         LocalDate effectiveDate = null;
+        boolean correction = false;
         ParsedRow entry = null; // held back until its addenda records are read
+        Totals batch = null;
+        Totals file = new Totals();
+        boolean complete = false;
 
-        int number = 0;
-        for (String text; (text = reader.readLine()) != null; ) {
-            number++;
-            if (text.isBlank() || text.startsWith("99")) {
+        for (FixedWidthLine line; (line = reader.next()) != null; ) {
+            if (line.text().startsWith("99")) {
                 continue; // filler lines at the end of a block
             }
-            FixedWidthLine line = FixedWidthLine.of(number, text, WIDTH);
-            if (line.at(1) == '7' && entry != null) {
-                entry = withAddenda(entry, line.optional(4, 83));
+            if (line.at(1) == '7') {
+                file.records++;
+                if (batch == null) {
+                    throw new StatementFormatException(line.number(), "Addenda record outside of a batch");
+                }
+                batch.records++;
+                entry = entry == null ? null : withAddenda(entry, line.optional(4, 83));
                 continue;
             }
             if (entry != null) {
@@ -48,42 +55,80 @@ public class NachaParser implements StatementParser {
                 entry = null;
             }
             switch (line.at(1)) {
+                case '1' -> header = line;
                 case '5' -> {
-                    if ("IAT".equals(line.field(51, 53))) {
-                        throw new StatementFormatException(number, "International ACH batches (IAT) are not supported");
+                    requireEnd(batch, line.number());
+                    String type = line.field(51, 53);
+                    if ("IAT".equals(type) || "IATCOR".equals(line.field(5, 10))) {
+                        throw new StatementFormatException(line.number(), "International ACH batches (IAT) are not supported");
                     }
+                    if ("ADV".equals(type)) {
+                        throw new StatementFormatException(line.number(), "Accounting advices (ADV) are not supported");
+                    }
+                    correction = "COR".equals(type);
                     company = line.optional(5, 20);
-                    effectiveDate = line.date(70, 75, DATE);
+                    effectiveDate = date(header, line);
+                    batch = new Totals();
                 }
                 case '6' -> {
-                    if (effectiveDate == null) {
-                        throw new StatementFormatException(number, "Entry before the first batch header");
+                    if (batch == null) {
+                        throw new StatementFormatException(line.number(), "Entry outside of a batch");
                     }
-                    entry = entry(line, company, effectiveDate);
+                    batch.add(line);
+                    file.add(line);
+                    entry = entry(line, company, effectiveDate, correction);
                 }
-                default -> { } // file header and control records
+                case '8' -> {
+                    if (batch == null) {
+                        throw new StatementFormatException(line.number(), "End of a batch that did not start");
+                    }
+                    batch.check(line, "batch", line.field(5, 10), line.field(21, 32), line.field(33, 44));
+                    batch = null;
+                }
+                case '9' -> {
+                    requireEnd(batch, line.number());
+                    file.check(line, "file", line.field(14, 21), line.field(32, 43), line.field(44, 55));
+                    file = new Totals();
+                    complete = true;
+                }
+                default -> throw new StatementFormatException(line.number(), "Unknown record type '" + line.at(1) + "'");
             }
         }
-        if (entry != null) {
-            sink.row(entry);
+        if (!complete || batch != null || file.records > 0) {
+            throw new StatementFormatException("The file has no control record (type 9) at the end. It may be incomplete");
         }
     }
 
-    /** @return null for a prenote, a test entry without money */
-    private static ParsedRow entry(FixedWidthLine line, String company, LocalDate date) {
+    private static void requireEnd(Totals batch, int line) {
+        if (batch != null) {
+            throw new StatementFormatException(line, "The batch before has no control record (type 8)");
+        }
+    }
+
+    /** Returns often have no effective date; then the day the file was made is the closest. */
+    private static LocalDate date(FixedWidthLine header, FixedWidthLine batch) {
+        boolean missing = batch.field(70, 75).matches("0*");
+        return missing && header != null ? header.date(24, 29, DATE) : batch.date(70, 75, DATE);
+    }
+
+    /** The last digit of the transaction code is 1-4 for credits and 5-9 for debits. */
+    private static boolean isDebit(FixedWidthLine line) {
+        return line.at(3) >= '5';
+    }
+
+    /** @return null for a prenote (a test entry) and for a notification of change, which move no money */
+    private static ParsedRow entry(FixedWidthLine line, String company, LocalDate date, boolean correction) {
         BigDecimal amount = line.amount(30, 39, 2);
-        if (amount.signum() == 0) {
+        if (amount.signum() == 0 || correction) {
             return null;
         }
-        // Transaction code: the last digit is 1-4 for credits and 5-9 for debits
-        boolean debit = line.at(3) >= '5';
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put("transactionCode", line.field(2, 3));
         raw.put("routingNumber", line.field(4, 12));
         raw.put("accountNumber", line.field(13, 29));
         raw.put("individualId", line.field(40, 54));
         raw.put("companyName", company);
-        return new ParsedRow(line.number(), null, line.optional(80, 94), debit ? amount.negate() : amount,
+        return new ParsedRow(line.number(), null, line.optional(80, 94), isDebit(line) ? amount.negate() : amount,
                 "USD", date, line.optional(55, 76), company, raw);
     }
 
@@ -94,5 +139,35 @@ public class NachaParser implements StatementParser {
         String description = row.description() == null ? text : row.description() + " " + text;
         return new ParsedRow(row.line(), row.sourceType(), row.reference(), row.amount(), row.currency(),
                 row.date(), row.counterparty(), description, row.raw());
+    }
+
+    private static final class Totals {
+        private int records;
+        private BigDecimal debit = BigDecimal.ZERO;
+        private BigDecimal credit = BigDecimal.ZERO;
+
+        private void add(FixedWidthLine entry) {
+            records++;
+            BigDecimal amount = entry.amount(30, 39, 0);
+            if (isDebit(entry)) {
+                debit = debit.add(amount);
+            } else {
+                credit = credit.add(amount);
+            }
+        }
+
+        private void check(FixedWidthLine line, String part, String records, String debit, String credit) {
+            compare(line, part, "entries", this.records, records);
+            compare(line, part, "cents of debits", this.debit.longValueExact(), debit);
+            compare(line, part, "cents of credits", this.credit.longValueExact(), credit);
+        }
+
+        private static void compare(FixedWidthLine line, String part, String what, long found, String expected) {
+            // Some programs leave the totals empty
+            if (!expected.isEmpty() && (!expected.matches("\\d+") || Long.parseLong(expected) != found)) {
+                throw new StatementFormatException(line.number(),
+                        "The %s should have %s %s, but has %d. Lines may be missing".formatted(part, expected, what, found));
+            }
+        }
     }
 }

@@ -7,8 +7,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
-/** CSV with a header line, separated by comma, semicolon or tab. See {@link TableReader}. */
+/** CSV with a header line (after some lines about the account, if the bank writes them), separated by comma, semicolon or tab. See {@link TableReader}. */
 @Component
 @RequiredArgsConstructor
 public class CsvParser implements StatementParser {
@@ -30,19 +32,34 @@ public class CsvParser implements StatementParser {
 
         var csv = new com.univocity.parsers.csv.CsvParser(settings);
         try {
-            csv.beginParsing(new InputStreamReader(input, encodingDetector.detect(input)));
-            String[] header = csv.parseNext();
-            if (header == null) {
-                throw new StatementFormatException("The file is empty");
-            }
-            TableReader table = new TableReader(header);
+            Charset charset = encodingDetector.detect(input);
+            // The detector sees only the start of the file, and there may be no umlaut in it
+            csv.beginParsing(charset.equals(StandardCharsets.UTF_8) ? TextReader.open(input) : new InputStreamReader(input, charset));
+            TableReader table = header(csv, sink);
             for (String[] values; (values = csv.parseNext()) != null; ) {
-                sink.row(table.read((int) csv.getContext().currentLine(), values));
+                table.read((int) csv.getContext().currentLine(), values);
             }
+            table.finish();
         } catch (TextParsingException e) {
             throw new StatementFormatException((int) e.getLineIndex() + 1, "Not valid CSV");
         } finally {
             csv.stopParsing();
         }
+    }
+
+    private static TableReader header(com.univocity.parsers.csv.CsvParser csv, StatementSink sink) {
+        StatementFormatException problem = null;
+        for (int i = 0; i <= TableReader.MAX_LINES_BEFORE_HEADER; i++) {
+            String[] header = csv.parseNext();
+            if (header == null) {
+                break;
+            }
+            try {
+                return new TableReader(header, sink);
+            } catch (StatementFormatException e) {
+                problem = problem == null ? e : problem;
+            }
+        }
+        throw problem == null ? new StatementFormatException("The file is empty") : problem;
     }
 }

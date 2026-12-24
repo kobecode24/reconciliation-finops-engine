@@ -3,11 +3,8 @@ package com.finops.worker.parser;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,33 +26,40 @@ public class Cfonb120Parser implements StatementParser {
 
     @Override
     public void parse(BufferedInputStream input, StatementSink sink) throws IOException {
-        var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.ISO_8859_1));
+        var reader = new FixedWidthReader(input, WIDTH);
         ParsedRow movement = null; // held back until its details are read
-        int number = 0;
-        for (String text; (text = reader.readLine()) != null; ) {
-            number++;
-            if (text.isBlank()) {
-                continue;
-            }
-            FixedWidthLine line = FixedWidthLine.of(number, text, WIDTH);
+        boolean open = false;      // between the old and the new balance
+        for (FixedWidthLine line; (line = reader.next()) != null; ) {
             String type = line.field(1, 2);
             if ("05".equals(type) && movement != null) {
-                movement = withDetails(movement, line.optional(49, 118));
+                movement = withDetails(movement, line.field(46, 48), line.optional(49, 118));
                 continue;
             }
             if (movement != null) {
                 sink.row(movement);
                 movement = null;
             }
+            boolean first = "01".equals(type);
+            if (first == open) {
+                throw new StatementFormatException(line.number(), open
+                        ? "The statement before has no new balance (record 07). The file may be incomplete"
+                        : "Record '" + type + "' before the old balance (record 01)");
+            }
             switch (type) {
-                case "01" -> sink.opening(signedAmount(line));
+                case "01" -> {
+                    sink.opening(signedAmount(line));
+                    open = true;
+                }
                 case "04" -> movement = movement(line);
-                case "07" -> sink.closing(signedAmount(line));
-                default -> throw new StatementFormatException(number, "Unknown record type '" + type + "'");
+                case "07" -> {
+                    sink.closing(signedAmount(line));
+                    open = false;
+                }
+                default -> throw new StatementFormatException(line.number(), "Unknown record type '" + type + "'");
             }
         }
-        if (movement != null) {
-            sink.row(movement);
+        if (open) {
+            throw new StatementFormatException("The statement has no new balance (record 07). The file may be incomplete");
         }
     }
 
@@ -66,17 +70,31 @@ public class Cfonb120Parser implements StatementParser {
         raw.put("valueDate", line.field(43, 48));
         String label = line.optional(49, 79);
         String reference = line.optional(105, 120);
-        return new ParsedRow(line.number(), null, reference != null ? reference : line.optional(82, 88),
+        if (reference == null && !line.field(82, 88).matches("0*")) {
+            reference = line.field(82, 88);
+        }
+        return new ParsedRow(line.number(), null, reference,
                 signedAmount(line), line.optional(17, 19), line.date(35, 40, DATE), label, label, raw);
     }
 
-    private static ParsedRow withDetails(ParsedRow row, String details) {
+    /**
+     * The qualifier says what the details are: NPY and NBE are the names of the payer and the payee,
+     * RCN is the customer's reference with the purpose behind it. The rest is text.
+     */
+    private static ParsedRow withDetails(ParsedRow row, String qualifier, String details) {
         if (details == null) {
             return row;
         }
+        String reference = row.reference();
+        String counterparty = row.counterparty();
+        if (qualifier.equals(row.amount().signum() > 0 ? "NPY" : "NBE")) {
+            counterparty = details;
+        } else if (qualifier.equals("RCN") && reference == null) {
+            reference = details.substring(0, Math.min(details.length(), 35)).strip();
+        }
         String description = row.description() == null ? details : row.description() + " " + details;
-        return new ParsedRow(row.line(), null, row.reference(), row.amount(), row.currency(), row.date(),
-                row.counterparty(), description, row.raw());
+        return new ParsedRow(row.line(), null, reference, row.amount(), row.currency(), row.date(),
+                counterparty, description, row.raw());
     }
 
     /**

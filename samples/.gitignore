@@ -1,0 +1,5 @@
+# The root ignores all CSV files
+!*.csv
+downloaded/
+.cache/
+out/

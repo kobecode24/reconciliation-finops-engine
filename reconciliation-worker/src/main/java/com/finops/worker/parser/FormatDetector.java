@@ -53,6 +53,13 @@ public final class FormatDetector {
         }
         String padded = text.lines().findFirst().orElse("");
         String line = padded.stripTrailing();
+        // Headers that cannot be anything else, even with a comma in a name
+        if (line.matches("^\\d{3}00000 {9}[\\d ].{100,}$")) {
+            return "CNAB";
+        }
+        if (line.startsWith("101") && line.startsWith("094101", 34)) {
+            return "NACHA";
+        }
         if (line.startsWith("01REMESSA") || line.startsWith("02RETORNO")) {
             throw new StatementFormatException("CNAB 400 files are not supported, only CNAB 240");
         }
@@ -69,10 +76,11 @@ public final class FormatDetector {
             if (line.matches("^101[ \\d].{20,90}$")) {
                 return "NACHA";
             }
-            if (line.matches("^01\\d{5}.{70,113}$")) {
+            // Without line breaks, the next record follows right behind
+            if (line.matches("^01\\d{5}.{70,113}(0[1457].*)?$")) {
                 return "CFONB120";
             }
-            if (line.matches("^0 {17}.{20,102}$")) {
+            if (line.matches("^0(\\d{3}-\\d{3}| {7})[\\w -]{9} (\\d{2}[A-Z]{3} {7}.{26}.*|.{20,102})$")) {
                 return "ABA";
             }
         }

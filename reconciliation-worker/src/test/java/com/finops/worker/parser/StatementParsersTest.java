@@ -63,6 +63,31 @@ class StatementParsersTest {
             assertThat(result.amounts()).containsExactly("-5.00", "-5.00", "7.00");
         }
 
+        @Test
+        @DisplayName("25/04/2026 shows how 03/04/2026 before it has to be read")
+        void orderOfTheDates() {
+            assertThat(parse(parser, "date,amount\n03/04/2026,1\n2/4/26,2\n25/04/2026,3\n").rows).extracting(ParsedRow::date)
+                    .containsExactly(LocalDate.of(2026, 4, 3), LocalDate.of(2026, 4, 2), LocalDate.of(2026, 4, 25));
+            assertThat(parse(parser, "date,amount\n03/04/2026,1\n04/25/2026,2\n").rows).extracting(ParsedRow::date)
+                    .containsExactly(LocalDate.of(2026, 3, 4), LocalDate.of(2026, 4, 25));
+            assertThatThrownBy(() -> parse(parser, "date,amount\n25/04/2026,1\n04/25/2026,2\n"))
+                    .isInstanceOf(StatementFormatException.class).hasMessageStartingWith("Line 3: Invalid date");
+        }
+
+        @Test
+        void headerInTheLanguageOfTheBankAndFurtherDown() {
+            ParsedRow row = parse(parser, """
+                    Konto;1234567;;;
+                    ;;;;
+                    Buchungstag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck;Betrag;Währung
+                    02.03.26;Müller GmbH;Rechnung 1;-1.017,22;EUR
+                    ;;;;
+                    """).rows.getFirst();
+            assertThat(row).extracting(ParsedRow::counterparty, ParsedRow::description, ParsedRow::currency, ParsedRow::date)
+                    .containsExactly("Müller GmbH", "Rechnung 1", "EUR", LocalDate.of(2026, 3, 2));
+            assertThat(row.amount()).isEqualByComparingTo("-1017.22");
+        }
+
         @ParameterizedTest
         @CsvSource(delimiter = '|', value = {
                 "2026-03-01,abc,USD         | Line 3: Unable to parse amount",
@@ -174,7 +199,76 @@ class StatementParsersTest {
                     :61:260302C5,00NTRFB
                     :62F:C260302EUR115,00
                     """);
-            assertThat(result.events).containsExactly("open 100.00", "row 10.00", "row 5.00", "close 115.00");
+            assertThat(result.events).containsExactly(
+                    "open 100.00", "row 10.00", "close 110.00", "open 110.00", "row 5.00", "close 115.00");
+        }
+
+        @Test
+        void missingPage() {
+            assertRefused("""
+                    :60F:C260301EUR100,00
+                    :62M:C260302EUR100,00
+                    -
+                    :60M:C260302EUR110,00
+                    :62F:C260302EUR110,00
+                    """, "A page is missing");
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+                ":60F:C260301EUR1,00|no closing balance",
+                ":62F:C260301EUR1,00|Closing balance without an opening balance",
+                ":34F:EUR0,/:61:260302C1,00NTRFA|MT942"})
+        void incompleteStatement(String lines, String message) {
+            assertRefused(lines.replace('/', '\n'), message);
+        }
+
+        @Test
+        void whatBanksMakeOfTheMovementLine() {
+            Result result = parse(parser, """
+                    :60F:C260201EUR0,00
+                    :61:260227    DD1,00NMSCNONREF//
+                    :61:2602270227C2,00 NTRFNONREF//BANK-1
+                    :61:260227C3,00NOV NONREF
+                    :61:2602300301C4,00N024NONREF
+                    :61:260227C000000000005,00N0601234567890      T-MOBILE BV
+                    :86:FACTUUR 1
+                    :86:EN NOG WAT
+                    :62F:C260301EUR13,00
+                    """);
+            assertThat(result.amounts()).containsExactly("-1.00", "2.00", "3.00", "4.00", "5.00");
+            assertThat(result.rows).extracting(ParsedRow::reference)
+                    .containsExactly(null, "BANK-1", null, null, "1234567890");
+            assertThat(result.rows.get(3).date()).isEqualTo("2026-02-28"); // 30 days in every month
+            assertThat(result.rows.getLast().counterparty()).isEqualTo("T-MOBILE BV");
+            assertThat(result.rows.getLast().description()).isEqualTo("FACTUUR 1 EN NOG WAT");
+        }
+
+        @Test
+        void referenceAndNameInTheText() {
+            Result result = parse(parser, """
+                    :60F:C260201EUR0,00
+                    :61:260227C1,00NTRFNONREF//BANK-1
+                    :86:166?00GUTSCHRIFT?20EREF+INV-4?212 KREF+X1SVWZ+Rechnung?32Muster
+                    mann GmbH
+                    :61:260227C1,00NTRFKREF+
+                    :86:166?00GUTSCHRIFT?20EREF+NOTPROVIDED?21KREF+PAY-7?22SVWZ+Rest
+                    :26:37 Uhr
+                    :61:260227C1,00N051NONREF
+                    :NS:01Rechnung 12
+                    02vom Mai
+                    15Muster AG
+                    :62F:C260301EUR3,00
+                    """);
+            assertThat(result.rows).extracting(ParsedRow::reference).containsExactly("INV-42", "PAY-7", null);
+            assertThat(result.rows).extracting(ParsedRow::counterparty).containsExactly("Mustermann GmbH", null, "Muster AG");
+            assertThat(result.rows.get(1).description()).isEqualTo("EREF+NOTPROVIDEDKREF+PAY-7SVWZ+Rest:26:37 Uhr");
+            assertThat(result.rows.getLast().description()).isEqualTo("Rechnung 12 vom Mai");
+        }
+
+        private void assertRefused(String content, String message) {
+            assertThatThrownBy(() -> parse(parser, content))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining(message);
         }
 
         @ParameterizedTest
@@ -236,6 +330,63 @@ class StatementParsersTest {
             }
         }
 
+        /** One booking of 30.00 for two payments, and one of 5.00 that comes back. */
+        private String batch(String second) {
+            return """
+                    <Document><BkToCstmrStmt><Stmt>
+                      <Ntry><NtryRef>BOOKING</NtryRef><Amt Ccy="CHF">30.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>
+                        <BookgDt><Dt>2026-03-03</Dt></BookgDt>
+                        <NtryDtls>
+                          <TxDtls><Refs><EndToEndId>THEIRS</EndToEndId></Refs><Amt Ccy="CHF">10.00</Amt>
+                            <RltdPties><Dbtr><Nm>One</Nm></Dbtr></RltdPties>
+                            <RmtInf><Strd><CdtrRefInf><Ref>210000000003139471430009017</Ref></CdtrRefInf></Strd></RmtInf></TxDtls>
+                          <TxDtls><Refs><EndToEndId>E2E-2</EndToEndId></Refs>%s
+                            <RltdPties><Dbtr><Pty><Nm>Two</Nm></Pty></Dbtr></RltdPties></TxDtls>
+                        </NtryDtls></Ntry>
+                      <Ntry><Amt Ccy="CHF">5.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><RvslInd>true</RvslInd>
+                        <BookgDt><Dt>2026-03-03</Dt></BookgDt>
+                        <NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Ourselves</Nm></Dbtr><Cdtr><Nm>Supplier</Nm></Cdtr></RltdPties>
+                        </TxDtls></NtryDtls></Ntry>
+                    </Stmt></BkToCstmrStmt></Document>""".formatted(second);
+        }
+
+        @Test
+        void eachPaymentOfABatchIsARow() {
+            Result result = parse(parser, batch("<AmtDtls><TxAmt><Amt Ccy=\"CHF\">20.00</Amt></TxAmt></AmtDtls>"));
+            assertThat(result.amounts()).containsExactly("10.00", "20.00", "5.00");
+            assertThat(result.rows).extracting(ParsedRow::reference)
+                    .containsExactly("210000000003139471430009017", "E2E-2", null);
+            assertThat(result.rows).extracting(ParsedRow::counterparty).containsExactly("One", "Two", "Supplier");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "<Amt Ccy=\"CHF\">19.00</Amt>", "<Amt Ccy=\"EUR\">20.00</Amt>"})
+        void batchWithoutAllAmountsStaysOneRow(String second) {
+            Result result = parse(parser, batch(second));
+            assertThat(result.amounts()).containsExactly("30.00", "5.00");
+            assertThat(result.rows.getFirst().reference()).isEqualTo("BOOKING");
+            assertThat(result.rows.getFirst().counterparty()).isNull();
+            assertThat(result.rows.getFirst().description()).isEqualTo("210000000003139471430009017");
+        }
+
+        @ParameterizedTest
+        @CsvSource({"OPBD,CLBD,ITBD", "OPBD,ITBD,CLAV", "PRCD,CLBD,OPAV", "ITBD,CLBD,CLAV", "ITBD,ITBD,CLAV"})
+        void balancesOfAPage(String first, String second, String third) {
+            String balance = "<Bal><Tp><CdOrPrtry><Cd>%s</Cd></CdOrPrtry></Tp><Amt>%s</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>";
+            Result result = parse(parser, "<Document><Stmt>" + balance.formatted(first, "1") + balance.formatted(second, "2")
+                    + balance.formatted(third, "9") + "</Stmt></Document>");
+            assertThat(result.events).containsExactly("open 1", "close 2");
+        }
+
+        @Test
+        void missingEntries() {
+            String statement = "<Document><Stmt>%s<TxsSummry><TtlNtries><NbOfNtries>2</NbOfNtries></TtlNtries></TxsSummry></Stmt></Document>";
+            assertThatThrownBy(() -> parse(parser, statement.formatted("")))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining("should have 2 entries, but has 0");
+            // The others are in the next message
+            assertThat(parse(parser, statement.formatted("<StmtPgntn><PgNb>1</PgNb><LastPgInd>false</LastPgInd></StmtPgntn>")).rows).isEmpty();
+        }
+
         @Test
         void externalEntitiesAreNotRead() {
             assertThatThrownBy(() -> parse(parser, """
@@ -268,9 +419,9 @@ class StatementParsersTest {
                     88,and more/
                     16,475,10000,S,10000,0,0,BREF2,,Check/
                     16,195,2550,D,2,0,1000,1,1550,BREF3,CREF3/
-                    49,300000,4/
-                    98,0,1,8/
-                    99,0,1,10/
+                    49,305100,7/
+                    98,305100,1,9/
+                    99,305100,1,11/
                     """.replace("03,123456,,010,100000,,,015,/\n49,0,1/\n", ""));
 
             assertThat(result.amounts()).containsExactly("500.00", "-100.00", "25.50");
@@ -336,7 +487,7 @@ class StatementParsersTest {
                     line(240, 8, "3", 14, "A", 44, "Fornecedor ABC", 74, "PAG-1", 94, "02032026", 120, "000000005000000"),
                     line(240, 8, "3", 14, "B"),
                     line(240, 8, "3", 14, "J", 62, "Cedente", 145, "03032026", 153, "000000000001000", 183, "PAG-2"),
-                    line(240, 8, "3", 14, "J", 18, "52")));
+                    line(240, 8, "3", 14, "J", 18, "52"), line(240, 8, "9", 24, "000006")));
 
             assertThat(result.amounts()).containsExactly("-50000.00", "-10.00");
             assertThat(result.rows).extracting(ParsedRow::counterparty).containsExactly("Fornecedor ABC", "Cedente");
@@ -368,6 +519,24 @@ class StatementParsersTest {
         }
 
         @Test
+        void missingLines() {
+            String entry = line(94, 1, "622", 30, "0000050000", 80, "091000010000001");
+            String batchEnd = line(94, 1, "8200", 5, "000001", 21, "000000000000", 33, "000000050000");
+            String fileEnd = line(94, 1, "9000001", 14, "00000001", 32, "000000000000", 44, "000000050000");
+            assertThat(parse(parser, String.join("\n", batch, entry, batchEnd, fileEnd)).amounts()).containsExactly("500.00");
+            assertThat(parse(parser, batch + entry + batchEnd + fileEnd).amounts()).containsExactly("500.00"); // no line breaks
+            assertRefused("should have 000001 entries, but has 2", batch, entry, entry, batchEnd, fileEnd);
+            assertRefused("should have 000001 entries, but has 0", batch, batchEnd, fileEnd);
+            assertRefused("no control record (type 8)", batch, entry, fileEnd);
+            assertRefused("no control record (type 9)", batch, entry, batchEnd);
+        }
+
+        private void assertRefused(String message, String... lines) {
+            assertThatThrownBy(() -> parse(parser, String.join("\n", lines)))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining(message);
+        }
+
+        @Test
         void internationalBatchesAreRefused() {
             assertThatThrownBy(() -> parse(parser, line(94, 1, "5200", 51, "IAT", 70, "260302")))
                     .isInstanceOf(StatementFormatException.class).hasMessageContaining("IAT");
@@ -387,6 +556,73 @@ class StatementParsersTest {
             assertThat(result.amounts()).containsExactly("-123.45", "5.00");
             assertThat(result.rows).extracting(ParsedRow::reference).containsExactly("INV-1", "SUB-1");
             assertThat(result.rows.getFirst().counterparty()).isEqualTo("John Smith");
+        }
+    }
+
+    @Nested
+    class Totals {
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+                "49,5000,2/;98,5000,1,4/;99,5000,1,6/|should have 2 lines, but has 3",
+                "49,4000,3/;98,5000,1,5/;99,5000,1,7/|should have 4000 as total",
+                "98,5000,1,5/;99,5000,1,7/|no trailer (record 49)",
+                "49,5000,3/;98,5000,2,5/;99,5000,1,7/|should have 2 accounts",
+                "49,5000,3/;98,5000,1,5/;99,5000,1,8/|should have 8 lines, but has 7",
+                "49,5000,3/;98,5000,1,5/|no trailer (record 99)"})
+        void bai2(String end, String message) {
+            String file = "01,B,C,260305,0800,1,,,2/;02,C,B,1,260304,,USD,2/;03,1,,010,1000,,,,040,1000,,/;16,142,3000,Z,B,C,T/;";
+            assertThat(parse(new Bai2Parser(), (file + "49,5000,3/;98,5000,1,5/;99,5000,1,7/").replace(';', '\n')).amounts())
+                    .containsExactly("30.00");
+            assertThatThrownBy(() -> parse(new Bai2Parser(), (file + end).replace(';', '\n')))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining(message);
+        }
+
+        @Test
+        void bai2TestFile() {
+            assertThatThrownBy(() -> parse(new Bai2Parser(), "02,C,B,4,260304,,USD,2/"))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining("marked this file as a test");
+        }
+
+        @Test
+        void aba() {
+            String header = line(120, 1, "0", 19, "01CBA", 75, "020326");
+            String payment = line(120, 1, "1062-000", 19, "50", 21, "0000012345", 31, "John Smith");
+            String total = line(120, 1, "7999-999", 21, "0000012345", 31, "0000012345", 41, "0000000000", 75, "000001");
+            assertThat(parse(new AbaParser(), header + "\r" + payment + "\r" + total + "\rEnd-Of-File").amounts()).containsExactly("-123.45");
+            assertThatThrownBy(() -> parse(new AbaParser(), String.join("\n", header, payment, payment, total)))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining("should have 000001 records, but has 2");
+            assertThatThrownBy(() -> parse(new AbaParser(), String.join("\n", header, payment)))
+                    .isInstanceOf(StatementFormatException.class).hasMessageContaining("type 7");
+        }
+
+        @Test
+        void paidBoletos() {
+            String title = line(240, 1, "001", 8, "3", 14, "T", 16, "06", 38, "NOSSO-1", 59, "DOC-1", 149, "Cliente");
+            String money = line(240, 1, "001", 8, "3", 14, "U", 16, "06", 78, "000000000010000", 93, "000000000009900",
+                    138, "01032026", 146, "02032026");
+            String santander = line(240, 1, "033", 8, "3", 14, "T", 16, "17", 41, "NOSSO-2", 55, "DOC-2", 144, "Fulano");
+            String notPaid = title.replace("T 06", "T 02");
+            Result result = parse(new Cnab240Parser(), String.join("\n", title, money, santander, money, notPaid, money,
+                    line(240, 8, "9", 24, "000007")));
+            assertThat(result.amounts()).containsExactly("99.00", "99.00"); // the bank keeps its fee
+            assertThat(result.rows).extracting(ParsedRow::reference).containsExactly("DOC-1", "DOC-2");
+            assertThat(result.rows).extracting(ParsedRow::counterparty).containsExactly("Cliente", "Fulano");
+            assertThat(result.rows.getFirst().date()).isEqualTo("2026-03-02");
+        }
+
+        @Test
+        void bothEncodingsInOneFile() throws IOException {
+            var content = new ByteArrayOutputStream();
+            String row = "2026-03-01;1,00;Müller\n";
+            content.write("\uFEFFdate;amount;name\n".getBytes(StandardCharsets.UTF_8));
+            for (int i = 0; i < 1000; i++) {
+                content.write("2026-03-01;1,00;Miller\n".getBytes(StandardCharsets.UTF_8));
+            }
+            content.write(row.getBytes(StandardCharsets.UTF_8));
+            content.write(row.getBytes(StandardCharsets.ISO_8859_1));
+            Result result = parse(new CsvParser(new EncodingDetector()), content.toByteArray());
+            assertThat(result.rows).hasSize(1002);
+            assertThat(result.rows.subList(1000, 1002)).extracting(ParsedRow::counterparty).containsOnly("Müller");
         }
     }
 

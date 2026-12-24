@@ -34,24 +34,33 @@ public class XlsxParser implements StatementParser {
             if (!rows.hasNext()) {
                 throw new StatementFormatException("The file is empty");
             }
-            Row first = rows.next();
-            String[] header = new String[first.getCellCount()];
-            for (int i = 0; i < header.length; i++) {
-                header[i] = text(first, i);
+            TableReader table = null;
+            StatementFormatException problem = null;
+            String[] header = {};
+            for (int i = 0; table == null && i <= TableReader.MAX_LINES_BEFORE_HEADER && rows.hasNext(); i++) {
+                Row row = rows.next();
+                header = new String[row.getCellCount()];
+                for (int column = 0; column < header.length; column++) {
+                    header[column] = text(row, column);
+                }
+                try {
+                    table = new TableReader(header, sink);
+                } catch (StatementFormatException e) {
+                    problem = problem == null ? e : problem;
+                }
             }
-            TableReader table = new TableReader(header);
+            if (table == null) {
+                throw problem;
+            }
             while (rows.hasNext()) {
                 Row row = rows.next();
                 String[] values = new String[header.length];
-                boolean empty = true;
                 for (int i = 0; i < header.length; i++) {
                     values[i] = i == table.dateColumn() ? date(row, i) : text(row, i);
-                    empty &= values[i] == null || values[i].isBlank();
                 }
-                if (!empty) {
-                    sink.row(table.read(row.getRowNum(), values));
-                }
+                table.read(row.getRowNum(), values);
             }
+            table.finish();
         } catch (ExcelReaderException | IOException | UncheckedIOException e) {
             throw new StatementFormatException("Not a valid Excel file. It may be incomplete");
         }

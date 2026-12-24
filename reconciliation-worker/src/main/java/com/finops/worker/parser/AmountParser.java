@@ -52,7 +52,7 @@ final class AmountParser {
             return BigDecimal.ZERO;
         }
 
-        String cleaned = value.replaceAll("[$€£¥]", "").strip();
+        String cleaned = value.replaceAll("[$€£¥]", "").replace('\u2212', '-').strip();
         boolean negate = false;
 
         // ── Step 1: Handle sign indicators ─────────────────────────
@@ -97,49 +97,33 @@ final class AmountParser {
 
         // Remove spaces and apostrophes (used as grouping separators in FR/CH)
         // @implNote: We strip '\' purely due to JUnit 5 @CsvSource quirks (where \' translates to a physical backslash)
-        String normalized = cleaned.replace(" ", "").replace("'", "").replace("\\", "").replace("\u00A0", "");
+        String normalized = cleaned.replace(" ", "").replace("'", "").replace("\\", "").replace("\u00A0", "").replace("\u202F", "");
 
         int lastComma = normalized.lastIndexOf(',');
         int lastPeriod = normalized.lastIndexOf('.');
+        char last = lastComma > lastPeriod ? ',' : '.';
+        int position = Math.max(lastComma, lastPeriod);
 
         String numericStr;
-
-        if (lastComma < 0 && lastPeriod < 0) {
-            // Pure digits only (e.g. "50000" — BAI2 cents)
-            numericStr = normalized;
-        } else if (lastComma < 0) {
-            // Only periods exist — period is decimal (US/UK: 1000.50)
-            // But check if it's a thousands separator (e.g. "1.000.500")
-            long periodCount = normalized.chars().filter(c -> c == '.').count();
-            if (periodCount > 1) {
-                // Multiple periods = thousands separator, no decimal
-                numericStr = normalized.replace(".", "");
-            } else {
-                numericStr = normalized;  // Single period = decimal
-            }
-        } else if (lastPeriod < 0) {
-            // Only commas exist — determine role from position
-            long commaCount = normalized.chars().filter(c -> c == ',').count();
-            if (commaCount > 1) {
-                // Multiple commas = thousands separator (e.g. "1,000,500")
-                numericStr = normalized.replace(",", "");
-            } else {
-                // Single comma — check digits after: 3 = thousands, else decimal
-                String afterComma = normalized.substring(lastComma + 1);
-                if (afterComma.length() == 3 && isAllDigits(afterComma)) {
-                    // Likely thousands separator (e.g. "1,000")
-                    numericStr = normalized.replace(",", "");
-                } else {
-                    // Decimal separator (e.g. "1000,50" — EU format)
-                    numericStr = normalized.replace(",", ".");
-                }
-            }
-        } else if (lastComma > lastPeriod) {
-            // Comma appears AFTER period → comma is decimal (EU: 1.000,50)
-            numericStr = normalized.replace(".", "").replace(",", ".");
+        if (position < 0) {
+            numericStr = normalized; // digits only (e.g. "50000")
         } else {
-            // Period appears AFTER comma → period is decimal (US: 1,000.50)
-            numericStr = normalized.replace(",", "");
+            boolean both = lastComma >= 0 && lastPeriod >= 0;
+            boolean repeated = normalized.indexOf(last) != position;
+            // "1,000,500" and "1.000.500" have no decimals. A single comma with three digits behind it
+            // ("1,000") is likely a thousands separator as well.
+            boolean grouping = !both && (repeated || last == ',' && normalized.length() - position == 4);
+            String whole = grouping ? normalized : normalized.substring(0, position);
+            char separator = grouping ? last : last == ',' ? '.' : ',';
+            if (whole.indexOf(separator) >= 0) {
+                String group = separator == ',' ? "\\d{2,3}" : "\\d{3}"; // India writes 1,00,000
+                // Otherwise a typing error such as "12..34" would become 1234
+                if (!whole.matches("[+]?\\d{1,3}([" + separator + "]" + group + ")*[" + separator + "]\\d{3}")) {
+                    throw new IllegalArgumentException("Unable to parse amount: '" + value + "'");
+                }
+                whole = whole.replace(String.valueOf(separator), "");
+            }
+            numericStr = grouping ? whole : whole + "." + normalized.substring(position + 1);
         }
 
         // ── Step 3: Parse and apply sign ───────────────────────────
@@ -150,12 +134,5 @@ final class AmountParser {
             throw new IllegalArgumentException(
                     "Unable to parse amount: '" + value + "'", e);
         }
-    }
-
-    private static boolean isAllDigits(String s) {
-        for (char c : s.toCharArray()) {
-            if (!Character.isDigit(c)) return false;
-        }
-        return true;
     }
 }

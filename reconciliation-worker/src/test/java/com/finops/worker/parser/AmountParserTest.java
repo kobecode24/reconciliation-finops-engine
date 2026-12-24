@@ -1,5 +1,6 @@
 package com.finops.worker.parser;
 
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -135,5 +136,18 @@ class AmountParserTest {
     void testLargeAmountEU() {
         assertThat(AmountParser.parse("1.234.567,89"))
                 .isEqualByComparingTo(new BigDecimal("1234567.89"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12..34", "1.23.456,00", "1,23,45", "1234,567.00", "1,2345.00"})
+    @DisplayName("a typing error is refused, not read as another amount")
+    void wrongGroups(String value) {
+        assertThatThrownBy(() -> AmountParser.parse(value)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"1,00,000.50|100000.50", "1.234.567,8|1234567.8", "+31070,11|31070.11", "\u2212266,40|-266.40"})
+    void otherNotations(String value, BigDecimal expected) {
+        assertThat(AmountParser.parse(value)).isEqualByComparingTo(expected);
     }
 }
