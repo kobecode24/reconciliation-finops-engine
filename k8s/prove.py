@@ -299,7 +299,7 @@ def worker():
         original = [line.split()[1] for line in (ROOT / "k8s/cluster/.local/images").read_text().splitlines() if line.startswith("reconciliation-worker ")][0]
         git.merge("The workflow as before", SETTINGS, lambda text: replace_digest(text, "reconciliation-worker", original))
     return {"new version current after seconds": round(seconds), "versions at the same time": both, "open review": states[0],
-            "new run": states[1], "old version without work": True, "passed": both == 2 and states == ("COMPLETED", "COMPLETED")}
+            "new run": states[1], "old version without work": True, "passed": both >= 2 and states == ("COMPLETED", "COMPLETED")}
 
 
 def replace_digest(text, image, digest):

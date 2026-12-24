@@ -96,7 +96,8 @@ class Client:
     def request(self, method, path, body=None):
         if time.time() > self.until:
             self.renew()
-        return call(method, API + path, json.dumps(body or {}).encode() if method == "POST" else None, self.headers)
+        # Not too impatient: a request that worked, but was slow, would be sent twice
+        return call(method, API + path, json.dumps(body or {}).encode() if method == "POST" else None, self.headers, timeout=30)
 
     def post(self, path, body=None):
         return self.request("POST", path, body)
