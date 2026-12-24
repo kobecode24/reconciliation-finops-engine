@@ -43,6 +43,59 @@ def sql(query, attempts=60):
             time.sleep(2)
 
 
+def everything(kind):
+    """All objects of one or more kinds, in all namespaces."""
+    return json.loads(kubectl("get", kind, "-A", "-o", "json"))["items"]
+
+
+def not_healed():
+    """What has not recovered from the last failure yet. A second failure on top of it is more than the cluster promises to survive."""
+    missing = [f"machine {node['metadata']['name']}" for node in everything("nodes")
+               if not any(state["type"] == "Ready" and state["status"] == "True" for state in node["status"]["conditions"])]
+    for program in everything("deployments,statefulsets"):
+        wanted, ready = program["spec"].get("replicas", 1), program["status"].get("readyReplicas", 0)
+        if ready < wanted:
+            missing.append(f"{program['metadata']['name']} {ready} of {wanted}")
+    for database in everything("clusters.postgresql.cnpg.io"):
+        wanted, state = database["spec"]["instances"], database["status"]
+        if state.get("readyInstances") != wanted or state.get("phase") != "Cluster in healthy state":
+            missing.append(f"database {state.get('readyInstances', 0)} of {wanted}")
+    if missing:
+        return missing  # the rest cannot be asked yet
+
+    late = kubectl("exec", "finops-broker-0", "--", "env", "KAFKA_HEAP_OPTS=-Xmx128m", "bin/kafka-topics.sh", "--bootstrap-server",
+                   "localhost:9092", "--describe", "--under-replicated-partitions")
+    if late:
+        missing.append(f"Kafka: {len(late.splitlines())} partitions without all copies")
+    kubectl("exec", "minio-0", "--", "sh", "-ec", 'mc alias set here http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; '
+            "mc admin heal --recursive --quiet here")
+    disks = [set(kubectl("exec", f"minio-{server}", "--", "sh", "-ec", f"cd /data{disk}; find . -name .minio.sys -prune -o -name xl.meta -print").splitlines())
+             for server in range(3) for disk in range(2)]
+    if incomplete := set.union(*disks) - set.intersection(*disks):
+        missing.append(f"storage: {len(incomplete)} files without all copies")
+    errors = kubectl("logs", "-l", "app=temporal", "-c", "temporal", "--since=60s", "--tail=-1").count('"level":"error"')
+    if errors:
+        missing.append(f"Temporal: {errors} errors in the last minute")
+    return missing
+
+
+def wait_until_healed(seconds=1200):
+    begin, before = time.time(), None
+    while True:
+        try:
+            missing = not_healed()
+        except RuntimeError as error:
+            missing = [str(error).strip().splitlines()[-1]]
+        if not missing:
+            return round(time.time() - begin)
+        if time.time() - begin > seconds:
+            raise TimeoutError("still not healed: " + ", ".join(missing))
+        if missing != before:
+            print(f"  waiting until everything has healed: {', '.join(missing)}", flush=True)
+        before = missing
+        time.sleep(5)
+
+
 def node_of(pod):
     return kubectl("get", "pod", pod, "-o", "jsonpath={.spec.nodeName}")
 

@@ -12,7 +12,7 @@ resources:
   - access.yaml
 configMapGenerator:
   - name: temporal-scripts
-    files: [../../docker/temporal/setup.sh]
+    files: [../../docker/temporal/setup.sh, wait-for-others.sh]
   - name: temporal-settings
     literals: ["docker.yaml={}"] # what can change while it runs. All default values
   - name: opa-policies

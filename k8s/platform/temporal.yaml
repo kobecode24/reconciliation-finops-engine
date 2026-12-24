@@ -10,6 +10,15 @@ spec:
   selector: { app: temporal }
   ports: [{ name: grpc, port: 7233 }]
 ---
+# The address of every living pod of Temporal, for the start of another one
+apiVersion: v1
+kind: Service
+metadata: { name: temporal-members }
+spec:
+  clusterIP: None
+  selector: { app: temporal }
+  ports: [{ name: grpc, port: 7233 }]
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: temporal, annotations: { argocd.argoproj.io/sync-wave: "1" } }
@@ -24,11 +33,33 @@ spec:
       serviceAccountName: temporal
       automountServiceAccountToken: false
       enableServiceLinks: false # TEMPORAL_PORT would be taken for a setting
+      initContainers:
+        # A new pod looks for the others in the database, only once, and only counts signs of life younger than 20
+        # seconds. When the database has just moved to another machine, a living pod can have an older one. Then the new
+        # pod would found a group of its own, and both would take all the work away from each other, for ever
+        - name: wait-for-others
+          image: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
+          command: [bash, /scripts/wait-for-others.sh]
+          env:
+            - { name: PGHOST, value: postgres-rw }
+            - { name: PGDATABASE, value: temporal }
+            - { name: PGCONNECT_TIMEOUT, value: "3" }
+            - { name: PGOPTIONS, value: "-c statement_timeout=3000" }
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: username } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: password } }
+            - name: MY_ADDRESS
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
       containers:
         - name: temporal
           image: docker.io/temporalio/server:1.33.0
           env:
-            - { name: DB, value: postgres12 }
+            # The driver "postgres12" waits without limit for a database whose machine is dead (temporalio/temporal, issue 12246)
+            - { name: DB, value: postgres12_pgx }
             - { name: DB_PORT, value: "5432" }
             - { name: POSTGRES_SEEDS, value: postgres-rw }
             - name: POSTGRES_USER
@@ -47,7 +78,9 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 192Mi }
             limits: { cpu: "1", memory: 768Mi }
-      volumes: [{ name: settings, configMap: { name: temporal-settings } }]
+      volumes:
+        - { name: settings, configMap: { name: temporal-settings } }
+        - { name: scripts, configMap: { name: temporal-scripts } }
 ---
 apiVersion: batch/v1
 kind: Job

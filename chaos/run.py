@@ -4,7 +4,8 @@ lost or doubled. Results: docs/chaos-report.md
 
     chaos/run.py [worker kafka postgres machine network storage]
 
-Needs the cluster of "make cluster". Changes nothing outside of it.
+Before each failure it waits until everything has recovered from the one before. Needs the cluster of "make cluster".
+Changes nothing outside of it.
 """
 import json
 import subprocess
@@ -12,7 +13,7 @@ import sys
 import time
 import urllib.error
 
-from cluster import CONTEXT, Client, kubectl, node_of, primary, sql
+from cluster import Client, kubectl, node_of, primary, sql, wait_until_healed
 
 FILES, ROWS = 6, 20_000
 
@@ -153,6 +154,7 @@ def main():
     failed = 0
     for name in sys.argv[1:] or SCENARIOS:
         print(f"{name}: {SCENARIOS[name].__doc__.splitlines()[0]}", flush=True)
+        wait_until_healed()
         result = SCENARIOS[name]()
         failed += not result["passed"]
         print(json.dumps(result, indent=2), flush=True)

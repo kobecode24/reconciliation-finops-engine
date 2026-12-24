@@ -94,3 +94,39 @@ spec:
             - { name: MC_CONFIG_DIR, value: /tmp/mc }
           resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
           securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+# When a machine was away, the files of that time have too few copies, and MinIO only repairs a file when somebody
+# reads it. If then another machine fails, the file cannot be read. So this looks at all files
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: minio-repair }
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 540
+      template:
+        metadata: { labels: { app: minio-setup } } # the same rights
+        spec:
+          serviceAccountName: minio
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: repair
+              image: finops/minio
+              command: [sh, -ec]
+              args:
+                - |
+                  mc alias set storage http://minio:9000 "$USER" "$PASSWORD"
+                  mc admin heal --recursive --quiet storage
+              env:
+                - { name: USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
+                - { name: PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
+                - { name: MC_CONFIG_DIR, value: /tmp/mc }
+              resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
