@@ -16,6 +16,16 @@ server {
         expires 1y;
     }
 
+    # Settings of this installation, read when the container starts. One image fits every address.
+    # nginx drops the headers above as soon as a location has its own, so they are repeated
+    location = /config.js {
+        default_type application/javascript;
+        add_header Cache-Control no-store always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cross-Origin-Resource-Policy same-origin always;
+        return 200 'window.FINOPS_CONFIG = { oidcAuthority: "${OIDC_AUTHORITY}", oidcClientId: "${OIDC_CLIENT_ID}" }';
+    }
+
     location ~ ^/(api|ws)(/|$) {
         proxy_pass ${GATEWAY_URL};
         proxy_http_version 1.1;

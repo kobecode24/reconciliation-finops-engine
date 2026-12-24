@@ -2,8 +2,15 @@ export const API_BASE_URL = '/api/v1'
 /** SockJS starts with HTTP, so this is no ws:// address */
 export const WS_HTTP_URL = import.meta.env.VITE_WS_URL || `${window.location.origin}/ws`
 
-export const OIDC_AUTHORITY = import.meta.env.VITE_OIDC_AUTHORITY || 'http://localhost:8180/realms/finops'
-export const OIDC_CLIENT_ID = import.meta.env.VITE_OIDC_CLIENT_ID || 'finops-dashboard'
+declare global {
+    interface Window {
+        /** From /config.js, which the container writes when it starts. Empty in the development server */
+        FINOPS_CONFIG?: { oidcAuthority?: string; oidcClientId?: string }
+    }
+}
+
+export const OIDC_AUTHORITY = window.FINOPS_CONFIG?.oidcAuthority || import.meta.env.VITE_OIDC_AUTHORITY || 'http://localhost:8180/realms/finops'
+export const OIDC_CLIENT_ID = window.FINOPS_CONFIG?.oidcClientId || import.meta.env.VITE_OIDC_CLIENT_ID || 'finops-dashboard'
 export const OIDC_REDIRECT_URI = import.meta.env.VITE_OIDC_REDIRECT_URI || window.location.origin
 
 export const ROLES = {
