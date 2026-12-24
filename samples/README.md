@@ -23,6 +23,64 @@ The column `origin` in `expected.csv` says what a file is, as far as its source 
 - NACHA has only test files, and for Excel there are only the test files that `download.py` fetches.
 - We replaced names and account numbers that could belong to a private person with `X` and `9`, without changing the length.
 
+## The large case
+
+```bash
+python3 samples/large.py                    # everything, 915,066 rows, 47 seconds without the download
+python3 samples/large.py --rows 10000       # a quick look
+python3 samples/reconcile.py                # upload, reconcile, compare with expected.json
+```
+
+The files go to `samples/out/`, the download to `samples/.cache/`; git ignores both. Only Python 3.11 is needed.
+
+**The ledger is real.** It has the vendor payments of the City of Chicago
+([dataset s4vu-giwb](https://data.cityofchicago.org/d/s4vu-giwb)): date, voucher number, amount, vendor, department and
+contract as published. Four things are ours:
+
+- The city publishes payments older than about two years as one sum per vendor, contract and year. There are 120,353 of
+  them. They count as December 31st, with contract and year as reference.
+- It writes "Multiple" instead of a voucher number for some payments. They get a running number.
+- Payments are money out, so the amounts are negative. A dozen payments of zero are left out.
+- Payments after 2026-11-30 are left out, because the city adds new ones every day.
+
+**The bank statement is derived** from the ledger, with a fixed seed. No bank ever wrote it:
+
+| Rule | In the full case |
+|---|---|
+| 35% of the vendors get one transfer a day for all their vouchers, at most 20 in a line. The others get one check per voucher | 38,105 groups |
+| The bank books one to three days later, never on a weekend | all |
+| Names are in capitals, without accents and cut after 35 characters | all |
+| The voucher number is missing | 14,628 |
+| A small part of the amount is missing, up to 4 dollars | 446 |
+| A transfer for up to five vouchers names none of them | 91 |
+| Two digits of the amount are swapped | 585 |
+| The bank does not book a payment | 585 |
+| The bank books a payment twice | 585 |
+| The bank books the last payment only in the next period | 1 |
+| Bank fee once a month, which the ledger does not know | 79 |
+
+Mistakes are only made where no other payment could be confused with them. Otherwise the system would rightly
+ask a person, and `expected.json` could not say exactly what has to come out.
+
+**Measured** on 4 cores and 16 GB, all services on one machine, without the AI model:
+
+| Rows (ledger + bank) | Import | Matching | Heap of the worker | Result |
+|---|---|---|---|---|
+| 115,040 + 85,406 | 9 s | 24 s | 768 MB | as in `expected.json` |
+| 492,000 + 423,066 | 55 s | 159 s | 4 GB (1.5 GB in use) | as in `expected.json` |
+
+The number of matches of every rule and the number of open rows were compared too. `scripts/services.sh` gives the worker
+768 MB, which is not enough for the full case: the matching then fails for lack of memory.
+
+**Terms.** The portal says "See Terms of Use" and names no open licence, so nothing of it is in this repository. We could
+not open the terms from the machine where this was made: read them before you publish anything made from the data. The
+list also has names of private persons who got money from the city. Do not show it in public.
+
+The sum of the download is checked again on every use. If the city corrects old payments, the script says so and
+the numbers change a little; `expected.json` always fits the files next to it.
+
+We did not take the Czech bank data of PKDD'99 ("Berka", 1,056,320 transactions), because its licence is unclear.
+
 ## Files we may not copy
 
 ```bash
