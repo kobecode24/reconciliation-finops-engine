@@ -33,8 +33,8 @@ import java.util.stream.Stream;
  * Asks the language model which candidate a bank item belongs to. It only has to recognize the
  * company; everything that can be calculated is checked before.
  *
- * <p>The same question is asked several times. Models say "95% confident" also when they guess, but
- * a guess comes out differently each time, so only an answer that is repeated counts.
+ * <p>With {@code reconciliation.ai.samples} above 1, only an answer that is repeated counts. Models say "95%
+ * confident" also when they guess, but a guess comes out differently each time.
  */
 @Slf4j
 @Service
@@ -43,10 +43,10 @@ public class MatchAssistant {
 
     static final String NONE = "NONE";
     /**
-     * Not what the model says about itself, but what was measured: 108 of 110 suggestions were right, so
-     * with 95% certainty at least 94 of 100 are. See docs/ai-evaluation.md; measure again for another model.
+     * Not what the model says about itself, but what was measured: 124 of 128 suggestions were right, so
+     * with 95% certainty at least 92 of 100 are. See docs/ai-evaluation.md; measure again for another model.
      */
-    static final int CONFIDENCE = 94;
+    static final int CONFIDENCE = 92;
     private static final int MAX_CELL = 140;
     /** "INV-1001", "RE 2026/17" without the "RE", "80273" */
     private static final Pattern NUMBER = Pattern.compile("(?:[A-Za-z]{1,5}-?)?\\d[\\d/-]{2,20}");

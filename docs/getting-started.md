@@ -78,8 +78,8 @@ Browser ── 1. ask for an address ──► Gateway ── 3. "file is there"
    Five passes, from strict to tolerant: same reference, same amount, similar amount and name, one
    payment for several invoices, other currency. If two candidates fit equally well, a person decides.
 3. **Suggestions.** For what is left, code picks up to 8 candidates whose amount and date fit, and a
-   local language model says which company it is, if any. It has to give the same answer three times.
-   The result is only a proposal: a person decides, and the next question about that company mentions the decision.
+   local language model says which company it is, if any. If people have decided before who is behind a name, that is
+   looked up instead. The result is only a proposal: a person decides.
 4. **Open items.** What has no match gets a reason, a due date and an assignee, and is offered to the
    next run again.
 5. **Second person.** Nobody can approve their own proposal or a match in a file they uploaded.

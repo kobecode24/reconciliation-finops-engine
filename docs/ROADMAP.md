@@ -35,9 +35,11 @@ Phases 0 to 5 are built (✅ done, 🟡 something is open). What differs from th
 - **2.15:** Own check for real IBANs, card numbers, emails and SSNs instead of Presidio, which needs a language model.
 - **3.1, 3.2:** Code chooses at most 8 candidates whose amount, date and currency fit. The model only says which company it is,
   as one of the letters it was given, so it cannot invent an id.
-- **3.5:** No tool calls. Earlier decisions about a name are part of the question: one request less, and the model cannot
-  decide to skip them.
-- **3.6:** Models are always sure of themselves. Instead of asking for a confidence, the same question is asked three times.
+- **3.5, 3.8:** Earlier decisions are looked up by code. The model is only asked about names that nobody has decided on yet.
+- **3.6:** Models are always sure of themselves, so the confidence shown is the measured one. Asking several times and accepting only equal answers is
+  possible (`AI_SAMPLES`), but found hardly more errors and much less. Every suggestion goes to a person anyway.
+- **3.7:** Hidden orders are kept away from the model by code. 2 of 30 still got through, both in the name of the payer. They change nothing, because a
+  person decides.
 - **4.3:** Own tests with random data instead of jqwik. Since version 1.10 its documentation forbids the use with AI tools, and it
   does not support JUnit 6.
 - **4.4:** Pact for the events. For HTTP, the dashboard is compiled against the OpenAPI description of the services.

@@ -122,7 +122,7 @@ reconciliation:
     enabled: ${AI_ENABLED:true}
     max-items-per-run: ${AI_MAX_ANALYZE:100}
     min-materiality-amount: ${AI_MIN_AMOUNT:50.00}
-    samples: ${AI_SAMPLES:3}                         # how often a suggestion has to be confirmed by the model
+    samples: ${AI_SAMPLES:1}                         # how often a suggestion has to be confirmed by the model
     timeout: ${AI_TIMEOUT:2m}                       # for one answer; loading the model after a pause takes most of it
   sod:
     enabled: ${SOD_ENABLED:true}                     # false only for local tests with one user
