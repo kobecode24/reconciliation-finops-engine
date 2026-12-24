@@ -49,3 +49,13 @@ With that it found, and a test now covers:
 | Two accounts with the same name at the same moment: one got an internal error (found by the load test) | 409 |
 | Errors in the worker reached the browser as 403 instead of their own code | They keep their code |
 | The dashboard allowed scripts from everywhere and loaded fonts from Google | A strict content security policy, and the fonts are part of the dashboard |
+
+## Known limits
+
+- **The services hold the password of the owner of the tables**, because they run the migrations when they start: `reconciliation-api`, the worker and the audit service. Whoever takes over one of
+  these pods can get around the separation of organizations and the rule that nobody changes the audit log. A changed audit log would still differ from the digest that is stored once a day in a locked
+  bucket. Migrations in a job of their own would solve it.
+- **The rules for images are checked when a pod is created.** If somebody with rights in the cluster changes the image of a running pod, or adds a container to it for debugging, nothing checks it.
+  For the containers that run before the main one (init containers) only the origin and a fixed version are checked, not our signature.
+
+Both were found by reading the files, and nobody has tried them in a cluster.

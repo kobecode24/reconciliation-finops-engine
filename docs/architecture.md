@@ -42,7 +42,8 @@ can make it send one twice but never lose one, and the worker and the audit log 
 Only a notification can come twice.
 
 **Tenants.** The organization in the token decides what a user sees. PostgreSQL enforces it with row-level security: the services connect as `finops_app`, which owns no table, and every
-connection is told its tenant. A forgotten `WHERE` shows nothing instead of somebody else's data. Messages and workflows carry the tenant with them.
+connection is told its tenant. A forgotten `WHERE` shows nothing instead of somebody else's data. It protects against mistakes, not against somebody who has taken over a service
+([known limits](security-tests.md#known-limits)). Messages and workflows carry the tenant with them.
 
 **The audit log.** Every entry contains the hash of the one before it, and the database refuses changes. Once a day the newest hash goes to a locked bucket, which finds even a
 log that was rewritten as a whole. Months older than 13 move to that bucket and stay for seven years.

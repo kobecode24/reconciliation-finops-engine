@@ -29,6 +29,8 @@ Start with the [overview](http://localhost:3000/d/finops-overview). From there: 
 
 Prometheus could not reach the service for 2 minutes.
 
+In Kubernetes this alert only sees pods that exist and do not answer. If a service has no pod at all, nothing fires. `kubectl -n finops get pods` shows how many there are.
+
 1. Is it running? `docker ps`, or `cat logs/<service>.pid` with `make services`.
 2. Why did it stop? The last lines of its log. *OutOfMemory*: see [HighMemoryUsage](#highmemoryusage).
 3. Start it again. Nothing is lost: imports and runs continue where they were, and messages wait in Kafka.
