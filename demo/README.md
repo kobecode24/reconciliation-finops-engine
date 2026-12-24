@@ -103,6 +103,14 @@ Sources: [Oracle, Always Free resources](https://docs.oracle.com/en-us/iaas/Cont
 [Hetzner prices](https://cloudtally.eu/hetzner-cloud-prices), [comparison of 8 GB servers](https://vpsscouter.com/cheapest-vps/8gb-ram),
 [another one](https://stackrates.ai/vps/8gb-ram/).
 
+### Not tested yet
+
+Written on 24 December 2026. Remove a line when somebody has done it.
+
+- `make demo` on a normal machine from an empty Docker. The images were built from the same Dockerfiles, but one by one and not
+  by `docker compose build`.
+- The public demo with a real domain and a certificate of Let's Encrypt. It ran as `demo.localhost`.
+
 ## Record the answers again
 
 After a change of `load.py`, of the instructions in `match-assistant.txt` or of the model, on your own machine:
