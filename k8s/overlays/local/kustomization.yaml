@@ -34,6 +34,10 @@ configMapGenerator:
       # The model runs in a container next to the cluster, see "The AI model" in k8s/README.md
       - AI_ENABLED=true
       - OLLAMA_BASE_URL=http://finops-ollama:11434
+  # Normally Temporal looks every 3 minutes if an old version of the worker is still needed
+  - name: temporal-settings
+    behavior: replace
+    files: [docker.yaml=temporal-settings.yaml]
   - name: dashboard-config
     literals:
       - GATEWAY_URL=http://api-gateway:8080 # not used, the public gateway sends /api there itself

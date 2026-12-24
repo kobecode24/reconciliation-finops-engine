@@ -1,0 +1,2 @@
+matching.wv.VersionDrainageStatusRefreshInterval: [{ value: 5s }]
+matching.wv.VersionDrainageStatusVisibilityGracePeriod: [{ value: 5s }]

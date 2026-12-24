@@ -42,10 +42,12 @@ spec:
             - { name: SQL_VIS_MAX_IDLE_CONNS, value: "5" }
             - { name: PROMETHEUS_ENDPOINT, value: "0.0.0.0:9090" }
           ports: [{ name: grpc, containerPort: 7233 }, { name: metrics, containerPort: 9090 }]
+          volumeMounts: [{ name: settings, mountPath: /etc/temporal/config/dynamicconfig }]
           readinessProbe: { tcpSocket: { port: 7233 }, periodSeconds: 3 }
           resources:
             requests: { cpu: 100m, memory: 192Mi }
             limits: { cpu: "1", memory: 768Mi }
+      volumes: [{ name: settings, configMap: { name: temporal-settings } }]
 ---
 apiVersion: batch/v1
 kind: Job

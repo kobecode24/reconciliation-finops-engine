@@ -22,6 +22,8 @@ spec:
         - CREATE EXTENSION vector
         - CREATE ROLE finops_app
         - CREATE ROLE finops_ai_agent
+        - CREATE ROLE monitoring
+        - GRANT CONNECT ON DATABASE finops TO finops_app, finops_ai_agent, monitoring # by default only the owner may
         - GRANT USAGE ON SCHEMA public TO finops_app, finops_ai_agent
   affinity: { topologyKey: topology.kubernetes.io/zone, podAntiAffinityType: required }
   storage: { size: 5Gi }
