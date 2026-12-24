@@ -30,4 +30,8 @@ realm = json.loads((root / "keycloak/realm-export.json").read_text())
 write("local", realm)
 no_people = [user for user in realm["users"] if user["username"].startswith("service-account-")]
 organizations = [{**org, "members": []} for org in realm.get("organizations", [])]
-write("aws", {**realm, "users": no_people, "organizations": organizations})
+# On the internet only the page of Keycloak asks for passwords, and it leads back to our own address only
+clients = [{**client, "directAccessGrantsEnabled": False,
+            **{key: [address for address in client[key] if not address.startswith("http://localhost")]
+               for key in ("redirectUris", "webOrigins") if key in client}} for client in realm["clients"]]
+write("aws", {**realm, "clients": clients, "users": no_people, "organizations": organizations})

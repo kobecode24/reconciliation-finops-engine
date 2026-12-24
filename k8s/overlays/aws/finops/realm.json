@@ -125,16 +125,12 @@
           "bearerOnly": false,
           "protocol": "openid-connect",
           "standardFlowEnabled": true,
-          "directAccessGrantsEnabled": true,
+          "directAccessGrantsEnabled": false,
           "serviceAccountsEnabled": false,
           "redirectUris": [
-            "http://localhost:3000/*",
-            "http://localhost:5173/*",
             "${DASHBOARD_URL:https://finops.localhost:8443}/*"
           ],
           "webOrigins": [
-            "http://localhost:3000",
-            "http://localhost:5173",
             "${DASHBOARD_URL:https://finops.localhost:8443}"
           ],
           "defaultClientScopes": [
