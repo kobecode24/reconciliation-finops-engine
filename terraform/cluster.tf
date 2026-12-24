@@ -35,8 +35,9 @@ module "eks" {
   enable_irsa                   = false # pods get their roles through EKS Pod Identity, see access.tf
 
   addons = {
-    coredns    = {}
-    kube-proxy = {}
+    coredns        = {}
+    kube-proxy     = {}
+    metrics-server = {} # for the automatic number of pods
     vpc-cni = {
       before_compute = true
       # Addresses in blocks: without them a machine of this size takes only 29 pods

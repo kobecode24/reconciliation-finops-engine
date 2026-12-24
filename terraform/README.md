@@ -15,8 +15,8 @@
 | `bootstrap/` | Applied once before the rest: bucket for the state, login for GitHub Actions |
 
 PostgreSQL, Kafka, Keycloak, Temporal and Redis run in the cluster, with the same manifests as on your machine.
-Argo CD installs them, together with the AWS Load Balancer Controller, External Secrets, metrics-server and a
-storage class. Terraform stops where the cluster begins, so a plan never needs a running cluster.
+Argo CD installs them, together with the AWS Load Balancer Controller, External Secrets and a storage class.
+Terraform stops where the cluster begins, so a plan never needs a running cluster.
 
 `environments/demo.tfvars` is for one afternoon and can be destroyed with everything in it.
 `environments/production.tfvars` cannot: cluster and buckets are protected, and **nobody can delete the audit archive
@@ -37,7 +37,7 @@ read on 2026-12-24, in USD without tax and without free allowances.
 | NAT gateways with address | 0.05 (1) | 110 (3) |
 | Load balancer with 3 addresses | 0.04 | 32 |
 | Disks | 0.02 (200 GB) | 48 (600 GB) |
-| Keys, secret | 0.003 | 2 |
+| Keys, secrets | 0.004 | 3 |
 | Files, traffic, logs | | 19 (100 GB files, 100 GB through NAT, 200 GB between zones, 20 GB logs) |
 | **Sum** | **0.47** | **about 660** |
 
@@ -59,8 +59,8 @@ Run on 2026-12-24 with Terraform 1.17.3 and AWS provider 6.75.0:
 | `tflint` 0.66 with all Terraform rules and the AWS rules | nothing found |
 | `trivy config` 0.77, high and critical | nothing, with two exceptions that are explained in the code |
 | Bootstrap on a [fake AWS](tests/fake-aws/run.sh) (moto 5.2.7) | 14 resources, second plan empty, destroyed |
-| `demo` on the fake | 131 resources, second plan empty, destroyed together with a file in the locked archive, nothing left |
-| `production` on the fake | 144 resources, second plan empty |
+| `demo` on the fake | 134 resources, second plan empty, destroyed together with a file in the locked archive, nothing left |
+| `production` on the fake | 147 resources, second plan empty |
 
 The tests check: three zones, nothing public, no API that is open to everyone, encryption, 7 years of retention, which
 service account gets which rights, and that only this repository and its environment `aws` can log in. On the fake also:
@@ -117,6 +117,10 @@ api_allowed_cidrs  = ["203.0.113.7/32"]                       # curl https://che
 cluster_admin_arns = ["arn:aws:iam::111122223333:role/..."]
 dashboard_origins  = ["https://finops.your-domain.com"]
 ```
+
+For real mails and alerts in Slack add `external_logins = { mail_username = "...", mail_password = "...", slack_url = "..." }`.
+After a later change also count up `external_logins_version`. The workflow on GitHub does not know these logins and would
+reset them, so with them always apply from your own machine.
 
 **4. Plan and apply** (about 20 minutes).
 

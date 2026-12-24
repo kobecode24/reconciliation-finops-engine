@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "region" {
-  description = "AWS region. The services sign their S3 requests for us-east-1"
+  description = "AWS region"
   type        = string
   default     = "us-east-1"
 }
@@ -121,6 +121,23 @@ variable "archive_retention_years" {
   description = "Nothing in the audit archive can be deleted for this long"
   type        = number
   default     = 7
+}
+
+variable "external_logins" {
+  description = "Logins for mail and Slack. Empty switches them off. Never written to the state or to a plan"
+  type = object({
+    mail_username = optional(string, "")
+    mail_password = optional(string, "")
+    slack_url     = optional(string, "")
+  })
+  default   = {}
+  ephemeral = true
+}
+
+variable "external_logins_version" {
+  description = "Count up after a change of external_logins, because Terraform cannot see the change itself"
+  type        = number
+  default     = 1
 }
 
 variable "disposable" {

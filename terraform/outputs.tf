@@ -33,14 +33,14 @@ output "backups_bucket" {
   value       = aws_s3_bucket.this["backups"].id
 }
 
-output "s3_endpoint" {
-  description = "MINIO_ENDPOINT of the services"
-  value       = "https://s3.${var.region}.amazonaws.com"
+output "app_secret_name" {
+  description = "Generated passwords: redis-password, keycloak-audit-client-secret, grafana-admin-password"
+  value       = aws_secretsmanager_secret.app.name
 }
 
-output "app_secret_name" {
-  description = "Secret with the passwords, for the ExternalSecret"
-  value       = aws_secretsmanager_secret.app.name
+output "external_secret_name" {
+  description = "Logins from outside: mail-username, mail-password, slack-url. Empty by default"
+  value       = aws_secretsmanager_secret.external.name
 }
 
 output "kubeconfig_command" {
