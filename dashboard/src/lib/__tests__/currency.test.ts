@@ -1,7 +1,6 @@
 /**
  * IEEE 754 Safety + Document 5 Hardening — currency.ts
  *
- * SOC 2 Compliance: Processing Integrity (PI1.2-PI1.4)
  *
  * PROVES:
  * - big.js strict mode blocks number primitives (Big.strict = true)

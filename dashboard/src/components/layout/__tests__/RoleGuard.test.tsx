@@ -1,7 +1,6 @@
 /**
  * RoleGuard — RBAC Security Test
  *
- * SOC 2 Compliance: Security / Logical Access (CC6.0)
  *
  * PROVES: The RoleGuard correctly parses roles and denies access
  * when roles don't match. Also proves isLoading guard prevents
