@@ -16,7 +16,8 @@ KEDA asks Temporal every 10 seconds how many tasks are waiting, and starts more 
 
 - Measured in the local cluster: 40 files with 800,000 rows in 296 seconds, while the workers went from 2 to 6 on 3 machines.
 - One more operator. It only looks at our namespace and may read no passwords.
-- If KEDA or Temporal is away, the number of workers stays as it is.
+- If KEDA or Temporal is away, the number of workers should stay as it is: without a number, Kubernetes
+  [skips the scaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/). That is from the documentation, we have not tried it.
 
 ## What speaks against it
 
@@ -28,6 +29,6 @@ KEDA asks Temporal every 10 seconds how many tasks are waiting, and starts more 
 
 If the questions to the model moved to a service of their own. Then the rest of the work would keep the processors busy, and the simple rule would do.
 
-Sources: [KEDA: Temporal](https://keda.sh/docs/2.21/scalers/temporal/),
+Sources: [KEDA: Temporal](https://keda.sh/docs/2.21/scalers/temporal/), [KEDA: what happens without a number](https://keda.sh/docs/2.21/reference/scaledobject-spec/),
 [Temporal: scaling workers with KEDA](https://temporal.io/blog/announcing-keda-based-auto-scaling-for-temporal-workers),
 [Temporal: worker controller](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller)

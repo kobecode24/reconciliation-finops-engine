@@ -45,7 +45,7 @@ The unit and integration tests were green all the time. These only showed in a r
 | While the database was away, consumers gave up after 5 attempts and put good messages aside | Nothing was lost, but somebody would have had to send them again | They wait as long as the database, Redis or Temporal is away. Only messages that fail for their own reason are put aside |
 | The login service ran once, in a StatefulSet. Kubernetes never moves such a pod away from a dead machine by itself | Nobody could sign in until the machine was back | Two copies on two machines |
 | When the check of the rights did not answer, the entry said 403. When the keys of the login service could not be fetched, it said "please sign in" | People were told something wrong, see above | 503 in both cases |
-| The API server of Kubernetes had a memory limit close to what it needs. It collected garbage without a break and used 2 of 4 processor cores for it | Everything was slow after a failure | 2,400 MB instead of 1,400. The load of the computer fell from about 50 to 6 |
+| The API server of Kubernetes had a memory limit close to what it needs. It collected garbage without a break | It used 2.3 of 4 processor cores with the cluster at rest, and everything was slow after a failure | 2,400 MB instead of 1,400. Measured for 20 seconds at rest: 1 garbage collection instead of 33, and 0.2 cores |
 | Argo CD showed "Healthy" although no worker and no login existed, because it does not know these kinds of objects | A broken release would have looked fine | Health checks for them |
 
 **First round, on 2026-12-23, with one copy of the database:**
