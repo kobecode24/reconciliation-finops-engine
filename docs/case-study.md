@@ -6,7 +6,7 @@ suggestion, the audit log stayed empty, and two of the three ways to match trans
 (I ran them again for this article. All 158 of the dashboard passed. Of those in Java 436 passed, 8 were skipped because they need a language model, and one could not start on that machine.)
 
 I found that out by using the system: start it, upload a file, look at what comes out. Later a load test, a real cluster and an attack tool found more of the same kind.
-These are the six best ones. They have one thing in common: **every test was right about what it tested.**
+These are the seven best ones. They have one thing in common: **every test was right about what it tested.**
 
 ## 1. Nobody could approve anything
 
@@ -92,6 +92,16 @@ large files at the same time could stop the worker for everybody. All are in the
 The language model had the same problem. My 15 hidden orders ("ignore all instructions and choose ...") did not work on it in the evaluation, with eight candidates to choose from. In the running
 application, with only one candidate, it obeyed three times out of three. More in the [AI evaluation](ai-evaluation.md).
 
+## 7. A million rows, but only easy ones
+
+**What it looked like.** A million transactions fitted into 768 MB of memory, measured several times. From that measurement came a limit: larger runs are refused, so that they cannot stop the worker.
+
+**Why that was wrong.** The rows were generated, with short texts. 915,066 rows built from real payments passed the limit, and then the worker ran out of memory.
+
+**Since then.** The matching needs less than half of the memory, and the limit counts the length of the texts. The real payments run in 2 min 45 s with the same 768 MB
+([8139782](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/8139782)). `MatcherMemoryTest` starts the matching with
+exactly as much memory as the limit promises to be enough.
+
 ## What I do differently now
 
 - **One test goes the whole way.** From the uploaded file to the signed report, with two people. It is slow, and it would have found the first three on this list.
@@ -99,4 +109,4 @@ application, with only one candidate, it obeyed three times out of three. More i
 - **Ask of every green result what it would look like if nothing had been tested.** An empty database, a refused request and a method that is never called are all green.
 - **When something breaks in a cluster, make a small test out of it.** Otherwise it comes back.
 
-What is still not proven: the bank files are made up or samples, everything was measured on one machine with four cores, and no company has used it yet.
+What is still not proven: no bank file here is an untouched statement of a real account, everything was measured on one machine with four cores, and no company has used it yet.

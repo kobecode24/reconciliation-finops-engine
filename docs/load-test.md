@@ -72,15 +72,26 @@ goes into writing the results: a matched pair means three new rows and two chang
 ### Memory
 
 The first run with a million rows succeeded, the second one ran out of memory: all matches went to the database as one package.
-Now they are saved in portions. While a million transactions are being matched, 600 of the 768 MB are in use, so:
+Now they are saved in portions. And because one large run must not stop the worker for everybody:
 
 - All runs of a worker together may only use half of its heap; the others wait.
 - A larger run gets the memory for itself.
-- A run that can never fit is refused with the number that would fit, instead of stopping the worker for everybody. With 768 MB that
-  is about 1.2 million open transactions.
+- A run that can never fit is refused with a message.
 
-**That limit is too high for real data.** It counts 630 bytes for each transaction, measured with the simple rows of this test. A case built from
-[real payments](../samples/README.md) with 915,066 rows passes the check, but does not fit into 768 MB: the matching fails for lack of memory. With a heap of 4 GB it works, uses 1.5 GB and takes 159 seconds.
+How many fit depends on the length of their texts, which are counted: 550 bytes for each transaction plus its texts. With 768 MB that is about 1.3 million with 60 characters each.
+
+### Real payments
+
+`samples/reconcile.py`, with the worker at 768 MB as above. The ledger has real payments of a city, and the bank statement was derived from it
+([how it was made](../samples/README.md)). It is another data set than in the table above, so the two cannot be compared directly.
+
+| Transactions | Import | Matching | Together | Per second |
+|---|---|---|---|---|
+| 915,066 | 32 s | 133 s | **2 min 45 s** | 5,546 |
+
+Every match and every open item came out as expected. The first attempt failed for lack of memory, although a million generated rows had fitted: real texts are longer.
+The largest part was one set for each transaction while references are compared. Now these are numbers in arrays, and repeated names, dates and currencies are kept once.
+The matching alone, outside of the worker, failed with 900 MB before and works with 400 MB now, with the same matches. The table with the generated rows is from before this change.
 
 ## Repeat it
 
