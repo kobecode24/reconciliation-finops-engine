@@ -60,6 +60,11 @@ def not_healed():
         wanted, state = database["spec"]["instances"], database["status"]
         if state.get("readyInstances") != wanted or state.get("phase") != "Cluster in healthy state":
             missing.append(f"database {state.get('readyInstances', 0)} of {wanted}")
+    for application in everything("applications.argoproj.io"):
+        state = application.get("status", {})
+        found = [state.get("sync", {}).get("status"), state.get("health", {}).get("status")]
+        if found != ["Synced", "Healthy"]:
+            missing.append(f"application {application['metadata']['name']} {' '.join(map(str, found))}")
     if missing:
         return missing  # the rest cannot be asked yet
 
