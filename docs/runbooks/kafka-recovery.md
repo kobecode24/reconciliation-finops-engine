@@ -19,7 +19,7 @@ docker exec finops-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-ser
 
 ## Send dead letters again
 
-While the database or Temporal is away, consumers wait and try again, however long it takes. So after such a failure there is nothing to do here.
+While the database, Redis or Temporal is away, consumers wait and try again, however long it takes. So after such a failure there is nothing to do here.
 
 A message that failed five times for a reason of its own is in `<topic>-dlt`. After the cause is repaired, copy them back:
 

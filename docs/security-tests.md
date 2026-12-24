@@ -22,7 +22,7 @@ Measured on 2026-12-24 with [`k8s/prove.py`](../k8s/prove.py) in the local clust
 | Getting around the check at the entry: another host, upper case, encoded and double slashes, `..` in the path | none worked |
 | A right is taken away in Git | the call is refused 81 s after the merge, and no pod restarted |
 
-At first a call with a double slash was not checked at the entry, only in the service. The gateway now puts such paths in order before it asks.
+At first a call with a double slash was not checked at the entry, only in the service. The gateway now puts such paths in order before it asks, and `k8s/prove.py rights` tries six such ways every time.
 
 ## Scan of the running system
 

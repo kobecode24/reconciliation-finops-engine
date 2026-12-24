@@ -74,7 +74,7 @@ New uploads are refused before long, with *507* if the disk is full or *400* if 
 
 ## DeadLetterEvents
 
-A message failed five times for a reason of its own and was put aside, so that the ones behind it can go on. A database or a Temporal that is away does not cause this:
+A message failed five times for a reason of its own and was put aside, so that the ones behind it can go on. A database, Redis or Temporal that is away does not cause this:
 then the consumers wait.
 
 1. The reason is in the header `kafka_dlt-exception-message`:
