@@ -102,13 +102,16 @@ public class MatchAssistant {
             if (index < 0 || index >= candidates.size()) {
                 return Matcher.quoteReplacement(label.group());
             }
+            String open = Objects.requireNonNullElse(label.group("open"), "");
+            String close = Objects.requireNonNullElse(label.group("close"), "");
             String after = Objects.requireNonNullElse(label.group("after"), "");
-            if (label.group("open") != null && label.group("close") != null) {
+            if (!open.isEmpty() && !close.isEmpty()) {
                 return after; // 'Becker' (C1)
             }
             String name = Objects.requireNonNullElse(candidates.get(index).name(), "the item without a name");
             boolean nameFollows = reason.substring(label.end()).replaceFirst("^['\"]", "").startsWith(name);
-            return nameFollows ? "" : Matcher.quoteReplacement(name + after); // candidate C1, 'Becker'
+            // candidate C1, 'Becker'. A bracket around more than the label stays: (C1 or C2)
+            return Matcher.quoteReplacement(nameFollows && close.isEmpty() ? open : open + name + close + after);
         });
     }
 

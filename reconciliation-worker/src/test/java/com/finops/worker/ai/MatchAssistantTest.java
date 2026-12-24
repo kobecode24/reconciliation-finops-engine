@@ -56,6 +56,8 @@ class MatchAssistantTest {
             GE HEALTHCARE belongs to candidate C2.                                    | GE HEALTHCARE belongs to General Electric.
             C1 does not fit, and invoice INV-C2 is not named.                         | Hansen Shipping does not fit, and invoice INV-C2 is not named.
             It is C2: not C1, and there is no C7.                                     | It is General Electric: not Hansen Shipping, and there is no C7.
+            It is the same company (C2: General Electric) by its name.                | It is the same company (General Electric) by its name.
+            It is the better one of the two (C1 or C2).                               | It is the better one of the two (Hansen Shipping or General Electric).
             """)
     @DisplayName("the reason names the company, not the label that only the model knows")
     void readableReason(String answer, String reason) {
