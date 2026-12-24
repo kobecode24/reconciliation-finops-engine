@@ -1,0 +1,116 @@
+# The same system in AWS. What differs comes from ../settings.env, which the guide in terraform/README.md fills
+resources:
+  - ../../../platform
+  - ../../../services
+  - public.yaml
+  - secrets.yaml
+  - realm.json
+
+configurations: [../../../services/names.yaml]
+configMapGenerator:
+  - name: settings
+    envs: [../settings.env]
+  - name: global-config
+    literals:
+      - DASHBOARD_URL=https://DOMAIN
+      - CORS_ALLOWED_ORIGINS=https://DOMAIN
+      - KEYCLOAK_ISSUER_URI=https://DOMAIN/realms/finops
+      - KEYCLOAK_JWKS_URI=http://keycloak-service:8080/realms/finops/protocol/openid-connect/certs
+      - KEYCLOAK_URL=http://keycloak-service:8080
+      - WORKER_BASE_URL=http://reconciliation-api:8081
+      - AUDIT_BASE_URL=http://audit-service:8083
+      - NOTIFICATION_WS_URL=http://notification-service:8082
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-rw:5432/finops
+      - KAFKA_BOOTSTRAP_SERVERS=finops-kafka-bootstrap:9092
+      - TEMPORAL_TARGET=temporal:7233
+      - REDIS_HOST=redis
+      # Real S3, with the rights of the service account and without a key
+      - MINIO_ENDPOINT=
+      - MINIO_ROOT_USER=
+      - AWS_REGION=AWS_REGION
+      - MINIO_BUCKET=FILES_BUCKET
+      - AUDIT_BUCKET=ARCHIVE_BUCKET
+      - AUDIT_LOCK_MODE=ARCHIVE_LOCK_MODE
+      - MAIL_HOST=email-smtp.AWS_REGION.amazonaws.com
+      - MAIL_PORT=587
+      - API_DOCS_ENABLED=false
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318
+      - AI_ENABLED=false # needs a machine with a graphics card, see docs/ai-evaluation.md
+  - name: dashboard-config
+    literals:
+      - GATEWAY_URL=http://api-gateway:8080
+      - OIDC_AUTHORITY=https://DOMAIN/realms/finops
+      - CONNECT_ORIGINS=https://*.s3.AWS_REGION.amazonaws.com
+
+replacements:
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.DOMAIN }
+    targets:
+      - select: { kind: ConfigMap, name: global-config }
+        fieldPaths: [data.DASHBOARD_URL, data.CORS_ALLOWED_ORIGINS, data.KEYCLOAK_ISSUER_URI]
+        options: { delimiter: /, index: 2 }
+      - select: { kind: ConfigMap, name: dashboard-config }
+        fieldPaths: [data.OIDC_AUTHORITY]
+        options: { delimiter: /, index: 2 }
+      - select: { kind: Keycloak }
+        fieldPaths: [spec.hostname.hostname]
+        options: { delimiter: /, index: 2 }
+      - select: { kind: Gateway }
+        fieldPaths: ["spec.listeners.*.hostname"]
+      - select: { kind: Certificate }
+        fieldPaths: [spec.dnsNames.0]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.AWS_REGION }
+    targets:
+      - select: { kind: ConfigMap, name: global-config }
+        fieldPaths: [data.AWS_REGION]
+      - select: { kind: ConfigMap, name: global-config }
+        fieldPaths: [data.MAIL_HOST]
+        options: { delimiter: ., index: 1 }
+      - select: { kind: ConfigMap, name: dashboard-config }
+        fieldPaths: [data.CONNECT_ORIGINS]
+        options: { delimiter: ., index: 2 }
+      - select: { kind: SecretStore }
+        fieldPaths: [spec.provider.aws.region]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.FILES_BUCKET }
+    targets: [{ select: { kind: ConfigMap, name: global-config }, fieldPaths: [data.MINIO_BUCKET] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.ARCHIVE_BUCKET }
+    targets: [{ select: { kind: ConfigMap, name: global-config }, fieldPaths: [data.AUDIT_BUCKET] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.ARCHIVE_LOCK_MODE }
+    targets: [{ select: { kind: ConfigMap, name: global-config }, fieldPaths: [data.AUDIT_LOCK_MODE] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.BACKUPS_BUCKET }
+    targets:
+      - select: { kind: ObjectStore }
+        fieldPaths: [spec.configuration.destinationPath]
+        options: { delimiter: /, index: 2 }
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.APP_SECRET }
+    targets: [{ select: { kind: ExternalSecret, labelSelector: from=app }, fieldPaths: ["spec.data.*.remoteRef.key"] }]
+  - source: { kind: ConfigMap, name: settings, fieldPath: data.EXTERNAL_SECRET }
+    targets: [{ select: { kind: ExternalSecret, labelSelector: from=external }, fieldPaths: ["spec.data.*.remoteRef.key"] }]
+
+# CI writes the check sums of the released images here
+images:
+  - { name: finops/api-gateway, newName: ghcr.io/kobecode24/finops/api-gateway, newTag: main }
+  - { name: finops/reconciliation-worker, newName: ghcr.io/kobecode24/finops/reconciliation-worker, newTag: main }
+  - { name: finops/audit-service, newName: ghcr.io/kobecode24/finops/audit-service, newTag: main }
+  - { name: finops/notification-service, newName: ghcr.io/kobecode24/finops/notification-service, newTag: main }
+  - { name: finops/dashboard, newName: ghcr.io/kobecode24/finops/dashboard, newTag: main }
+
+patches:
+  - patch: |-
+      apiVersion: k8s.keycloak.org/v2beta1
+      kind: Keycloak
+      metadata: { name: keycloak }
+      spec: { hostname: { hostname: "https://DOMAIN" } }
+  - patch: |-
+      apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata: { name: backups }
+      spec: { configuration: { destinationPath: s3://BACKUPS_BUCKET/, s3Credentials: { inheritFromIAMRole: true } } }
+  - patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata: { name: postgres }
+      spec: { storage: { size: 50Gi } }
+  # One address for everything, so one certificate and one DNS entry are enough
+  - target: { kind: HTTPRoute, name: login }
+    patch: |-
+      - { op: replace, path: /spec/parentRefs/0/sectionName, value: app }
