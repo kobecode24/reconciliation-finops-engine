@@ -60,7 +60,7 @@ function Proposal({ match, canDecide }: { match: Match; canDecide: boolean }) {
             <article aria-label={unmatch ? 'Take apart' : RULE_NAMES[match.rule]} className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Badge tone={unmatch ? 'warn' : 'info'}>{unmatch ? 'Take apart' : RULE_NAMES[match.rule]}</Badge>
-                    {match.rule === 'AI' && <span className="text-muted-foreground">{match.confidence}% confident, {match.model}</span>}
+                    {match.rule === 'AI' && <span className="text-muted-foreground">{match.confidence}% confident, {match.model ?? 'from earlier decisions'}</span>}
                     {match.proposedBy && <span className="text-muted-foreground">by {userName(match.proposedBy)}</span>}
                     {match.discrepancy && <Badge tone="warn">Difference {formatCurrency(match.residual, match.currency)}</Badge>}
                     <Link to={`/runs/${match.runId}`} className="ml-auto text-xs text-primary hover:underline">{match.runName}</Link>
