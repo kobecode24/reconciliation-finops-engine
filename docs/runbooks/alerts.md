@@ -11,6 +11,12 @@ Every alert in Slack links to its section here. The commands are for Docker Comp
 Grafana is at <https://grafana.finops.localhost:8443> and the workflows are at <https://temporal.finops.localhost:8443>. `k8s/cluster.sh passwords` shows the passwords.
 
 **A machine is gone** (`kubectl get nodes`): the rest goes on by itself. Bring it back, and do not restart another one before the file storage has repaired its disks. It survives one machine, not two.
+A job looks for files with missing copies every 10 minutes and repairs them. To do it at once:
+
+```bash
+kubectl exec -n finops minio-0 -- sh -c 'mc alias set here http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; mc admin heal --recursive here'
+```
+
 Many answers with 503 mean that a part is away. A 403 means that somebody really has no right.
 
 There the worker has two parts: `reconciliation-api` answers people and reads messages from Kafka, `reconciliation-worker` runs the imports and reconciliations.
@@ -95,6 +101,19 @@ Events are stored but do not reach Kafka. No data is lost, but audit log and not
 1. Is Kafka running? `docker ps`.
 2. `SELECT topic, count(*), max(retry_count), max(last_error) FROM outbox_events GROUP BY topic;`
    Only one topic: it is missing or broken. The events of the others go on.
+
+## OutboxStuck
+
+One event has been waiting for more than 15 minutes.
+
+1. Which one, and why?
+
+   ```sql
+   SELECT id, topic, retry_count, last_error, length(payload::text), now() - created_at FROM outbox_events ORDER BY created_at LIMIT 5;
+   ```
+2. The error says that the message is too large: it will never fit into Kafka, whose limit is 1 MB. The others go on. The change itself is in the database, but this event is missing in
+   the audit log or did not reach a reader. Find out what made it so large.
+3. Kafka or the topic is away: it is sent by itself as soon as that works again.
 
 ## KafkaConsumerLag
 

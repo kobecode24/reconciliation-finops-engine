@@ -5,7 +5,7 @@ What happens to files that are being processed when a part of the system disappe
 one computer with 4 cores and 16 GB, together with the mesh, Argo CD, the monitoring and the language model.
 
 Each scenario uploads 6 files with 20,000 rows each, breaks something while they are being imported, uploads a 7th file while it is
-broken, and then counts in the database.
+broken, and then counts in the database. Before the next scenario it waits until everything has healed.
 
 | What breaks | All files done after | Rows | Doubled | In the audit log | Result |
 |---|---|---|---|---|---|
@@ -45,6 +45,9 @@ The unit and integration tests were green all the time. These only showed in a r
 | While the database was away, consumers gave up after 5 attempts and put good messages aside | Nothing was lost, but somebody would have had to send them again | They wait as long as the database, Redis or Temporal is away. Only messages that fail for their own reason are put aside |
 | The login service ran once, in a StatefulSet. Kubernetes never moves such a pod away from a dead machine by itself | Nobody could sign in until the machine was back | Two copies on two machines |
 | When the check of the rights did not answer, the entry said 403. When the keys of the login service could not be fetched, it said "please sign in" | People were told something wrong, see above | 503 in both cases |
+| A Temporal that starts looks for the others in the database, once, and [only counts signs of life of the last 20 seconds](https://github.com/temporalio/temporal/blob/v1.33.0/common/membership/ringpop/monitor.go). The database had just moved, so the sign of the living one was older, and the new one formed a group of its own | Both took the same 512 parts of the work from each other, 100 to 200 every minute, for ever. Work was handed out minutes late. This was the main reason for slow work after a failure | A new one waits until it can see every living one (`k8s/platform/wait-for-others.sh`). After the next failure they had 261 and 251, together 512 |
+| Temporal's older database driver can [wait for ever](https://github.com/temporalio/temporal/issues/12246) for a database on a dead machine | Temporal hangs | The newer driver, `postgres12_pgx` |
+| The file storage repairs a file with a missing copy only when somebody reads it | Hours after a failure, 25 of 320 files were still on 2 of 3 machines only. The next failure could have made them unreadable | A job looks at all files every 10 minutes, which takes 6 seconds for 321 files |
 | The API server of Kubernetes had a memory limit close to what it needs. It collected garbage without a break | It used 2.3 of 4 processor cores with the cluster at rest, and everything was slow after a failure | 2,400 MB instead of 1,400. Measured for 20 seconds at rest: 1 garbage collection instead of 33, and 0.2 cores |
 | Argo CD showed "Healthy" although no worker and no login existed, because it does not know these kinds of objects | A broken release would have looked fine | Health checks for them |
 
@@ -70,7 +73,7 @@ The unit and integration tests were green all the time. These only showed in a r
   data center in AWS should look like the loss of a machine here, but is not tested.
 - **One failure at a time.** The file storage of the local cluster keeps each file on 6 disks in 3 machines, and any 3 of them are enough to read it, so it survives one machine. When a second one was
   switched off a minute after the first came back, before the disks were repaired, files could not be read until it was back. Nothing was lost and all 7 files were imported by themselves,
-  but it took about 15 minutes. In AWS the files are in S3.
+  but it took about 15 minutes. Now the copies are repaired after at most about 10 minutes, and only then the next machine may fail. In AWS the files are in S3.
 - If the machine that fails also held one of the two public entries, some connections hang for about 40 seconds, until Kubernetes notices that it is gone.
 - The times are single measurements, not averages.
 
