@@ -265,14 +265,13 @@ def worker():
         for side, amount in (("BANK", "100.00"), ("ERP", "150.00")):
             batch = maker.upload(f"{side}.csv", f"date,amount,reference\n2026-03-01,{amount},INV-4711\n".encode(), account, side)
             maker.wait_for(f"/batches/{batch}", ("IMPORTED",))
-        run = maker.post("/runs", {"accountId": account, "periodStart": "2026-03-01", "periodEnd": "2026-03-31"})["id"]
+        run = maker.post("/runs", {"accountId": account, "from": "2026-03-01", "to": "2026-03-31"})["id"]
         maker.wait_for(f"/runs/{run}", ("AWAITING_REVIEW",))
         return run
 
     def finish(run):
-        for proposal in checker.get("/review/pending?size=200")["content"]:
-            if proposal["runId"] == run:
-                checker.post(f"/review/{proposal['id']}/approve", {"rationale": "Agreed with the supplier"})
+        for proposal in checker.get(f"/review/pending?runId={run}&size=10")["content"]:
+            checker.post(f"/review/{proposal['id']}/approve", {"note": "Agreed with the supplier"})
         return maker.wait_for(f"/runs/{run}", ("COMPLETED", "FAILED"))
 
     old, waiting = version(), start_run("Open review")

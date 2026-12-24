@@ -28,5 +28,6 @@ spec:
       syncPolicy:
         automated: { prune: true, selfHeal: true }
         syncOptions: [ServerSideApply=true, RespectIgnoreDifferences=true, SkipDryRunOnMissingResource=true]
-        # At the first start everything begins at once, and some have to wait for others
-        retry: { limit: 30, backoff: { duration: 10s, factor: 2, maxDuration: 1m } }
+        # At the first start everything begins at once, and some have to wait for others. A correction that is
+        # pushed meanwhile is used at the next attempt
+        retry: { limit: 30, refresh: true, backoff: { duration: 10s, factor: 2, maxDuration: 1m } }

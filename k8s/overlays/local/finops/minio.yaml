@@ -92,4 +92,5 @@ spec:
             - { name: USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
             - { name: PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
             - { name: MC_CONFIG_DIR, value: /tmp/mc }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
           securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }

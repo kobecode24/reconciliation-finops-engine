@@ -75,5 +75,6 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: username } }
             - name: POSTGRES_PWD
               valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: password } }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
           volumeMounts: [{ name: scripts, mountPath: /scripts }]
       volumes: [{ name: scripts, configMap: { name: temporal-scripts } }]
