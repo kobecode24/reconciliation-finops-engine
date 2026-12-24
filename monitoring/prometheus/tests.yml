@@ -78,3 +78,24 @@ tests:
       - expr: count(ALERTS{alertname="AvailabilityBudgetBurn",alertstate="firing",severity="critical"})
         eval_time: 60m
         exp_samples: [{ labels: "{}", value: 1 }]
+
+  - name: the first dead letter, whose counter did not exist before, and silence when nothing more comes
+    interval: 1m
+    input_series:
+      - { series: 'finops_dlq_received_total{service="audit-service",topic="finops.audit.events"}', values: "_x20 1x60" }
+      - { series: 'finops_dlq_received_total{service="audit-service",topic="old"}', values: "3x81" }
+    promql_expr_test:
+      - expr: count by (topic) (ALERTS{alertname="DeadLetterEvents",alertstate="firing"})
+        eval_time: 23m
+        exp_samples: [{ labels: '{topic="finops.audit.events"}', value: 1 }]
+      - { expr: 'count(ALERTS{alertname="DeadLetterEvents",alertstate="firing"})', eval_time: 45m, exp_samples: [] }
+
+  - name: the model is away for the first time
+    interval: 1m
+    input_series:
+      - { series: 'finops_ai_questions_total{service="reconciliation-worker",result="unreachable"}', values: "_x20 1x4 2x4 3x40" }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="LanguageModelUnreachable",alertstate="firing"})
+        eval_time: 37m
+        exp_samples: [{ labels: "{}", value: 1 }]
+      - { expr: 'count(ALERTS{alertname="LanguageModelUnreachable",alertstate="firing"})', eval_time: 60m, exp_samples: [] }

@@ -69,7 +69,10 @@ groups:
   - name: finops-messages
     rules:
       - alert: DeadLetterEvents
-        expr: sum by (topic) (increase(finops_dlq_received_total[10m])) > 0
+        # The counter appears with its first message, and Prometheus sees no increase in that. So a new one counts too
+        expr: |
+          sum by (topic) (increase(finops_dlq_received_total[10m])) > 0
+            or sum by (topic) (finops_dlq_received_total unless finops_dlq_received_total offset 10m) > 0
         labels: { severity: critical }
         annotations:
           summary: "A message of {{ $labels.topic }} could not be processed and is in its dead-letter topic"
@@ -117,7 +120,10 @@ groups:
           runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#importsstuck
 
       - alert: LanguageModelUnreachable
-        expr: sum(increase(finops_ai_questions_total{result="unreachable"}[15m])) > 0
+        # The second line for a counter that is new, see DeadLetterEvents
+        expr: |
+          sum(increase(finops_ai_questions_total{result="unreachable"}[15m])) > 0
+            or sum(finops_ai_questions_total{result="unreachable"} unless finops_ai_questions_total offset 15m) > 0
         for: 15m
         labels: { severity: info }
         annotations:
