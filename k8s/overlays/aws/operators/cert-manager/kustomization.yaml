@@ -1,0 +1,7 @@
+# Issues the certificates, here also those of Let's Encrypt. That one checks the domain through our public gateway, see
+# ../../finops/public.yaml, and cert-manager only looks at gateways when it is told to
+resources: [../../../../operators/cert-manager]
+patches:
+  - target: { kind: Deployment, name: cert-manager }
+    patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/args/-, value: --enable-gateway-api }

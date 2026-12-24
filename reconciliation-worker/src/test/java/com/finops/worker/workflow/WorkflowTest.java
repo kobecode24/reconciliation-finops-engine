@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 import org.mockito.InOrder;
 
 import java.time.Duration;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -113,6 +116,42 @@ class WorkflowTest {
         assertThatThrownBy(() -> workflow(RunWorkflow.class).reconcile(ITEM, null)).isInstanceOf(WorkflowFailedException.class);
         verify(runs, times(1)).match(any());
         verify(runs).markFailed(ITEM, "There are 5,000 open transactions");
+    }
+
+    @Test
+    @DisplayName("the database is away for longer than the matching waits: the run is still marked as failed, or it would block its account")
+    void longOutageDuringTheMatching() {
+        doThrow(new IllegalStateException("no database")).when(runs).match(any());
+        doAnswer(failing(3 * Retries.ATTEMPTS)).when(runs).markFailed(any(), any());
+        assertThatThrownBy(() -> workflow(RunWorkflow.class).reconcile(ITEM, null)).isInstanceOf(WorkflowFailedException.class);
+        verify(runs, times(3 * Retries.ATTEMPTS + 1)).markFailed(eq(ITEM), contains("Internal error"));
+    }
+
+    @Test
+    @DisplayName("the database is away for an hour during a review: the review goes on afterwards")
+    void longOutageDuringTheReview() {
+        AtomicInteger calls = new AtomicInteger();
+        doAnswer(call -> {
+            int number = calls.getAndIncrement();
+            if (number > 0 && number <= 5 * Retries.ATTEMPTS) {
+                throw new IllegalStateException("no database");
+            }
+            return number == 0 ? 1 : 0;
+        }).when(runs).countPendingProposals(any());
+        workflow(RunWorkflow.class).reconcile(ITEM, null);
+        verify(runs).complete(ITEM);
+        verify(runs, never()).markFailed(any(), any());
+    }
+
+    /** Works only after so many calls. */
+    private static Answer<Void> failing(int times) {
+        AtomicInteger calls = new AtomicInteger();
+        return call -> {
+            if (calls.getAndIncrement() < times) {
+                throw new IllegalStateException("no database");
+            }
+            return null;
+        };
     }
 
     @Test

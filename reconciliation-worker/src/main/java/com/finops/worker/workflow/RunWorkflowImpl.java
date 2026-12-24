@@ -24,6 +24,13 @@ public class RunWorkflowImpl implements RunWorkflow {
                     .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
+    /** Waiting and reporting a failure must not end because of an outage. */
+    private final RunActivities patientActivities = Workflow.newActivityStub(RunActivities.class,
+            ActivityOptions.newBuilder()
+                    .setStartToCloseTimeout(Duration.ofMinutes(1))
+                    .setRetryOptions(Retries.UNTIL_IT_WORKS)
+                    .build());
+
     private final RunActivities longActivities = Workflow.newActivityStub(RunActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
@@ -56,10 +63,10 @@ public class RunWorkflowImpl implements RunWorkflow {
             waitForDecisions(run);
             activities.complete(run);
         } catch (ActivityFailure e) {
-            activities.markFailed(run, Failures.message(e));
+            patientActivities.markFailed(run, Failures.message(e));
             throw e;
         }
-        remind(run, nextReminder(activities.remind(run, today())), 0);
+        remind(run, nextReminder(patientActivities.remind(run, today())), 0);
     }
 
     private void askModel(WorkItem run) {
@@ -72,14 +79,14 @@ public class RunWorkflowImpl implements RunWorkflow {
     }
 
     private void waitForDecisions(WorkItem run) {
-        int pending = activities.countPendingProposals(run);
+        int pending = patientActivities.countPendingProposals(run);
         if (pending > 0) {
             activities.requestReview(run, pending);
         }
         while (pending > 0) {
             pause(CHECK_INTERVAL);
             Versions.moveToNewest(run, RunProgress.REVIEW);
-            pending = activities.countPendingProposals(run);
+            pending = patientActivities.countPendingProposals(run);
         }
     }
 
@@ -98,7 +105,7 @@ public class RunWorkflowImpl implements RunWorkflow {
                 }
                 Versions.moveToNewest(run, new RunProgress(RunProgress.Step.REMINDERS, day, sent));
             }
-            day = nextReminder(activities.remind(run, today()));
+            day = nextReminder(patientActivities.remind(run, today()));
             sent++;
         }
     }

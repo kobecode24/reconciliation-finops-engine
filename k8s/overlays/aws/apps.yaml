@@ -11,6 +11,7 @@ spec:
         revision: main
         directories:
           - path: k8s/operators/*
+          - { path: k8s/operators/cert-manager, exclude: true } # AWS has its own version, also below
           - path: k8s/overlays/aws/operators/*
           - path: k8s/overlays/aws/*
           - { path: k8s/overlays/aws/operators, exclude: true }
@@ -20,7 +21,7 @@ spec:
       annotations:
         # Only a change in these folders concerns the application. Otherwise every merge would build all of them again
         argocd.argoproj.io/manifest-generate-paths: >-
-          {{ if hasPrefix "k8s/overlays" .path.path }}.;/k8s/platform;/k8s/services;/k8s/monitoring;/k8s/policies;/monitoring;/opa;/docker/temporal{{ else }}.;/k8s/components{{ end }}
+          {{ if hasPrefix "k8s/overlays" .path.path }}.;/k8s/platform;/k8s/services;/k8s/monitoring;/k8s/policies;/k8s/operators;/monitoring;/opa;/docker/temporal{{ else }}.;/k8s/components{{ end }}
     spec:
       project: default
       source: { repoURL: *repository, targetRevision: main, path: "{{ .path.path }}" }

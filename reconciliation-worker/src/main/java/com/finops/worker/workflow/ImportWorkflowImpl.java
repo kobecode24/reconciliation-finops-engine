@@ -19,6 +19,13 @@ public class ImportWorkflowImpl implements ImportWorkflow {
                     .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
+    /** Reporting a failure must not end because of an outage. */
+    private final ImportActivities patientActivities = Workflow.newActivityStub(ImportActivities.class,
+            ActivityOptions.newBuilder()
+                    .setStartToCloseTimeout(Duration.ofMinutes(1))
+                    .setRetryOptions(Retries.UNTIL_IT_WORKS)
+                    .build());
+
     private final ImportActivities longActivities = Workflow.newActivityStub(ImportActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
@@ -40,7 +47,7 @@ public class ImportWorkflowImpl implements ImportWorkflow {
             }
             activities.startRun(batch);
         } catch (ActivityFailure e) {
-            activities.markFailed(batch, Failures.message(e));
+            patientActivities.markFailed(batch, Failures.message(e));
             throw e;
         }
     }
