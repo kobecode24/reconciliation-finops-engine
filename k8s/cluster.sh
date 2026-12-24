@@ -40,13 +40,14 @@ build() {
         minio) file=docker/minio/Dockerfile folder=docker/minio ;;
         dashboard | data-synthesis-service) folder=$1 ;;
     esac
-    [ -n "${SKIP_BUILD:-}" ] || (cd "${SOURCE:-.}" && docker build -q -t "localhost:5001/finops/$1:$tag" -f "$file" "$folder" >/dev/null)
+    [ -n "${SKIP_BUILD:-}" ] || (cd "${SOURCE:-.}" && docker build -q -t "localhost:5001/finops/$1:$tag" -f "$file" "$folder" >/dev/null) || return
     local sum
     sum=$(docker push "localhost:5001/finops/$1:$tag" | grep -o 'sha256:[0-9a-f]*' | tail -1)
+    [ -n "$sum" ] || return
     # Kyverno reads the older format of signatures. No public log, because the key is only for this cluster
     docker run --rm --network kind --user "$(id -u)" -e COSIGN_PASSWORD= -v "$PWD/$mine:/keys:ro" "$cosign" sign --yes \
         --key /keys/cosign.key --allow-http-registry --use-signing-config=false --new-bundle-format=false \
-        --tlog-upload=false "finops-registry:5000/finops/$1@$sum" >/dev/null 2>&1
+        --tlog-upload=false "finops-registry:5000/finops/$1@$sum" >/dev/null 2>&1 || return
     echo "$sum"
 }
 
@@ -59,7 +60,7 @@ keys() {
 release_images() {
     for image in "$@"; do
         printf '  %s ' "$image"
-        sum=$(build "$image")
+        sum=$(build "$image") || { echo "could not be built, stored or signed" >&2; exit 1; }
         echo "$sum"
         touch "$mine/images"
         sed -i.bak "/^$image /d" "$mine/images" && rm "$mine/images.bak"
