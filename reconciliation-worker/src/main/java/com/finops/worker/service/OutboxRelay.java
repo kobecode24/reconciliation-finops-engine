@@ -4,12 +4,16 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -59,12 +63,9 @@ public class OutboxRelay {
                         FOR UPDATE SKIP LOCKED""")
                 .param("limit", BATCH_SIZE)
                 .query(Event.class).list();
-        List<CompletableFuture<?>> sent = events.stream()
-                .<CompletableFuture<?>>map(event ->
-                        trace.resume(event.traceParent(), "outbox send", () ->
-                                kafka.send(event.topic(), event.messageKey().toString(), event.payload()))
-                                .orTimeout(30, TimeUnit.SECONDS))
-                .toList();
+        Set<String> unreachable = new HashSet<>();
+        List<CompletableFuture<?>> sent = new ArrayList<>();
+        events.forEach(event -> sent.add(send(event, unreachable)));
         boolean failed = false;
         for (int i = 0; i < events.size(); i++) {
             Event event = events.get(i);
@@ -77,6 +78,24 @@ public class OutboxRelay {
             }
         }
         return !failed && events.size() == BATCH_SIZE;
+    }
+
+    /**
+     * A topic that does not exist, or has no broker, makes Kafka wait and then throw at once. Only its own
+     * events have to wait for it, and only the first one of a batch asks.
+     */
+    private CompletableFuture<?> send(Event event, Set<String> unreachable) {
+        if (unreachable.contains(event.topic())) {
+            return CompletableFuture.failedFuture(new KafkaException(event.topic() + " cannot be reached"));
+        }
+        try {
+            return trace.resume(event.traceParent(), "outbox send", () ->
+                            kafka.send(event.topic(), event.messageKey().toString(), event.payload()))
+                    .orTimeout(20, TimeUnit.SECONDS);
+        } catch (KafkaException e) {
+            unreachable.add(event.topic());
+            return CompletableFuture.failedFuture(e);
+        }
     }
 
     /** Waits twice as long after every failure. Events are never given up; the gauge shows a backlog. */

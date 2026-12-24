@@ -36,6 +36,8 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      fail-fast: true   # without its topics the service would run, but receive nothing. So it tries again
     template:
       observation-enabled: true   # the trace goes on in the messages
     listener:

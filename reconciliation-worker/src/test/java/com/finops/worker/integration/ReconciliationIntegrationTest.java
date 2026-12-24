@@ -776,6 +776,21 @@ class ReconciliationIntegrationTest extends IntegrationTest {
                 "SELECT count(*) FROM outbox_events WHERE payload ->> 'tenantId' = ?", Integer.class, tenant) == 0);
     }
 
+    @Test
+    @DisplayName("events for a topic that does not work wait, and hold up nobody else")
+    void outboxOnlyHoldsBackTheBrokenTopic() {
+        String event = "{\"tenantId\": \"%s\", \"eventType\": \"FINE\", \"actor\": \"x\"}".formatted(tenant);
+        for (String topic : List.of("no valid name", "no valid name", "finops.audit.events")) {
+            jdbc.update("INSERT INTO outbox_events (topic, message_key, payload) VALUES (?, gen_random_uuid(), ?::jsonb)",
+                    topic, event);
+        }
+        assertThat(auditEvents(1)).containsExactly("FINE by x");
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(jdbc.queryForList(
+                "SELECT retry_count > 0 AND last_error IS NOT NULL FROM outbox_events WHERE payload ->> 'tenantId' = ?",
+                Boolean.class, tenant)).containsExactly(true, true));
+        jdbc.update("DELETE FROM outbox_events WHERE payload ->> 'tenantId' = ?", tenant);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────
 
     private List<String> auditEvents(int count) {
