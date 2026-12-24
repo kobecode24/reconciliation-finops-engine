@@ -1,0 +1,78 @@
+# The platform
+
+The same files run everything in four "machines" on your own computer and in AWS. Only two folders differ:
+[`overlays/local`](overlays/local) and [`overlays/aws`](overlays/aws).
+
+```bash
+make cluster
+```
+
+You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl`, `git`, `openssl`, `python3`, 4 processor cores, 16 GB of memory and
+50 GB of disk. The first start takes about half an hour. It ends when everything is healthy, and prints the addresses and passwords.
+
+| | |
+|---|---|
+| Change something | edit it, then `k8s/cluster.sh publish` for settings, or `k8s/cluster.sh release dashboard` for a program |
+| Addresses and passwords again | `k8s/cluster.sh passwords` |
+| Remove everything | `make cluster-down` |
+
+**The language model** runs next to the cluster, as a container with the name `finops-ollama`. Without it the system works, and
+items that no rule can match simply stay open:
+
+```bash
+docker run -d --name finops-ollama --network kind -v ollama:/root/.ollama ollama/ollama
+```
+
+```bash
+docker exec finops-ollama ollama pull gemma4:e2b-it-qat
+```
+
+## What happens at a release
+
+1. `cluster.sh` builds the image, signs its check sum and writes that into the Git server of the cluster.
+2. [Argo CD](argocd) sees the merge and applies it. Nobody else changes the cluster, and what somebody changes by hand is put back.
+3. [Kyverno](policies) lets only images in that carry our signature.
+4. The gateway gets 20%, then 50% of the visitors on the new version. [Argo Rollouts](services/api-gateway.yaml) measures errors and
+   response times, and takes a bad version back.
+5. When everything else is healthy, the new [worker](services/reconciliation-worker.yaml) runs a check of its own and gets the new work. The old
+   version finishes what it began.
+
+## Who may talk to whom
+
+[`platform/access.py`](platform/access.py) is one table: who calls whom on which port. It writes both the network rules and the rules of the mesh
+([`access.yaml`](platform/access.yaml)). Everything that is not in the table is refused, and nothing in our namespace speaks without encryption.
+Every call from outside is also checked against [`opa/rights.yaml`](../opa/rights.yaml).
+
+## Prove it
+
+Each task of the plan has a proof that anybody can repeat. It changes the running cluster through pull requests and takes them back.
+
+```bash
+k8s/prove.py
+```
+
+```bash
+chaos/run.py
+```
+
+RESULTS
+
+Failures: [chaos report](../docs/chaos-report.md). Why it is built this way: [decision records](../docs/adr/README.md), 10 to 15.
+
+## In AWS
+
+[`terraform`](../terraform/README.md) creates the network, the cluster, the buckets and the roles. Then Argo CD applies
+[`overlays/aws`](overlays/aws) from GitHub. The databases are the same as here, run by operators in three zones.
+Fill in [`settings.env`](overlays/aws/settings.env) first; Terraform prints the values. The account number in it is not a secret, but it will be public
+in a public repository.
+
+**Not tested:** this has never run in a real account. What is checked is that every file can be built, and Terraform
+against a simulated AWS. The signatures of GitHub (`overlays/aws/policies`) need the first real release.
+
+## Limits of the local cluster
+
+- The four machines share one computer. If that one is busy, everything becomes slow together, so the times above are not those of a real cluster.
+- The certificate is made by the cluster, so the browser warns once per address.
+- [Calico](cluster/calico) enforces the network rules, because the network plugin of kind needs a kernel module that not every system has.
+  In AWS its own plugin does it.
+- The Git server and the mail server are only for trying it out.

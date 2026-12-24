@@ -61,12 +61,13 @@ patches:
       kind: AuthorizationPolicy
       metadata: { name: ask-opa, namespace: gateway }
       spec: { rules: [{ to: [{ operation: { paths: ["/api/*"], notHosts: ["*.finops.localhost:8443"] } }] }] }
-  # A new copy of the database starts with a checkpoint, and nothing is confirmed before there are two copies
+  # A new copy of the database starts with a checkpoint, and nothing is confirmed before there are two copies.
+  # All three copies share one disk here, so they keep less of their log
   - patch: |-
       apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
       metadata: { name: postgres }
-      spec: { postgresql: { parameters: { checkpoint_timeout: 1min } } }
+      spec: { postgresql: { parameters: { checkpoint_timeout: 1min, max_wal_size: 512MB } } }
   - patch: |-
       apiVersion: k8s.keycloak.org/v2beta1
       kind: Keycloak
