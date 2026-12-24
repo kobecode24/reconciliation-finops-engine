@@ -31,3 +31,20 @@ spec:
         - path: { type: PathPrefix, value: /realms/finops }
         - path: { type: PathPrefix, value: /resources }
       backendRefs: [{ name: keycloak-service, port: 8080 }]
+---
+# A machine that is suddenly gone does not answer any more. The entry leaves its programs out after two attempts, and
+# Kubernetes only notices after 40 seconds. Errors that a program answers do not count: Argo Rollouts measures those
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: { name: no-answer, namespace: gateway }
+spec:
+  host: "*.finops.svc.cluster.local"
+  trafficPolicy:
+    connectionPool: { tcp: { connectTimeout: 1s } }
+    outlierDetection:
+      splitExternalLocalOriginErrors: true
+      consecutiveLocalOriginFailures: 2
+      consecutive5xxErrors: 0
+      interval: 2s
+      baseEjectionTime: 15s
+      maxEjectionPercent: 50

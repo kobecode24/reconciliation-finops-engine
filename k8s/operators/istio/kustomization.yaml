@@ -31,8 +31,9 @@ helmCharts:
             envoyExtAuthzGrpc:
               service: opa.finops.svc.cluster.local
               port: 9191
-              timeout: 1s
+              timeout: 2s
               failOpen: false
+              statusOnError: "503" # nobody answered. The default, 403, would tell people that they have no right
   - <<: *chart
     name: cni
     releaseName: istio-cni
