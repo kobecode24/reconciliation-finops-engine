@@ -1,0 +1,21 @@
+# Who may call what from outside. The first line that fits decides, and what fits no line is refused.
+# In a path * stands for one part and ** for all that follow. An admin has all the other roles too.
+rights:
+  - { path: "/api/v1/health{,/**}", methods: [GET], roles: [everybody] }
+
+  - { path: "/api/v1/audit{,/**}", methods: [GET], roles: [auditor] }
+  - { path: "/api/v1/history/**", methods: [GET], roles: [auditor] }
+
+  # Everybody in an organization sees its files, runs and open items
+  - { path: "/api/v1/{accounts,batches,breaks,review,rules,runs,transactions,users}{,/**}", methods: [GET], roles: [maker, analyst, checker, auditor] }
+
+  # The second person decides
+  - { path: "/api/v1/review/**", methods: [POST], roles: [checker] }
+  - { path: "/api/v1/runs/*/sign-off", methods: [POST], roles: [checker] }
+  - { path: "/api/v1/breaks/*/close", methods: [POST], roles: [checker] }
+  - { path: "/api/v1/breaks/**", methods: [POST], roles: [maker, analyst, checker] }
+
+  - { path: "/api/v1/rules", methods: [POST], roles: [admin] }
+  - { path: "/api/v1/accounts", methods: [POST], roles: [maker] }
+  - { path: "/api/v1/{batches,rules,runs,transactions}{,/**}", methods: [POST], roles: [maker, analyst] }
+  - { path: "/api/v1/synthesize{,/**}", methods: [GET, POST], roles: [maker, analyst] }

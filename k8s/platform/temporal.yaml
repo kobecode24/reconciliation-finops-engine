@@ -1,0 +1,72 @@
+# Runs the workflows. All of its state is in the database, so a pod can go away at any time
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: temporal }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: temporal }
+spec:
+  selector: { app: temporal }
+  ports: [{ name: grpc, port: 7233 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: temporal }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: temporal } }
+  template:
+    metadata:
+      labels: { app: temporal }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9090" }
+    spec:
+      serviceAccountName: temporal
+      automountServiceAccountToken: false
+      enableServiceLinks: false # TEMPORAL_PORT would be taken for a setting
+      containers:
+        - name: temporal
+          image: docker.io/temporalio/server:1.33.0
+          env: &database
+            - { name: DB, value: postgres12 }
+            - { name: DB_PORT, value: "5432" }
+            - { name: POSTGRES_SEEDS, value: postgres-rw }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: username } }
+            - name: POSTGRES_PWD
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: password } }
+            - { name: NUM_HISTORY_SHARDS, value: "512" } # cannot be changed later
+            - { name: SQL_MAX_CONNS, value: "10" }
+            - { name: SQL_MAX_IDLE_CONNS, value: "10" }
+            - { name: SQL_VIS_MAX_CONNS, value: "5" }
+            - { name: SQL_VIS_MAX_IDLE_CONNS, value: "5" }
+            - { name: PROMETHEUS_ENDPOINT, value: "0.0.0.0:9090" }
+          ports: [{ name: grpc, containerPort: 7233 }, { name: metrics, containerPort: 9090 }]
+          readinessProbe: { tcpSocket: { port: 7233 }, periodSeconds: 3 }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: "1", memory: 768Mi }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: temporal-setup
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 20
+  template:
+    metadata: { labels: { app: temporal-setup } }
+    spec:
+      serviceAccountName: temporal
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      containers:
+        - name: setup
+          image: docker.io/temporalio/admin-tools:1.33.0
+          command: [sh, /scripts/setup.sh]
+          env: *database
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes: [{ name: scripts, configMap: { name: temporal-scripts } }]

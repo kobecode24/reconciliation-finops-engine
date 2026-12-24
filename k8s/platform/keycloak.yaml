@@ -1,0 +1,28 @@
+# Login. The realm comes from keycloak/realm-export.json, see keycloak/realm.py
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: keycloak }
+---
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata: { name: keycloak }
+spec:
+  instances: 1
+  db:
+    vendor: postgres
+    host: postgres-rw
+    database: keycloak
+    usernameSecret: { name: postgres-keycloak-password, key: username }
+    passwordSecret: { name: postgres-keycloak-password, key: password }
+    poolMaxSize: 15
+  # TLS ends at the public gateway, and from there on the mesh encrypts
+  http: { httpEnabled: true }
+  proxy: { headers: xforwarded }
+  hostname: { hostname: https://login.example.org }
+  ingress: { enabled: false }
+  networkPolicy: { enabled: false } # ours are in access.yaml
+  automountServiceAccountToken: false
+  unsupported: { podTemplate: { spec: { serviceAccountName: keycloak } } }
+  resources:
+    requests: { cpu: 200m, memory: 640Mi }
+    limits: { cpu: "2", memory: 1Gi }

@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: notification-service }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification-service }
+spec:
+  selector: { app: notification-service }
+  ports: [{ name: http, port: 8082 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification-service, labels: { app: notification-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification-service } }
+  template:
+    metadata:
+      labels: { app: notification-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8082", prometheus.io/path: /actuator/prometheus }
+    spec:
+      serviceAccountName: notification-service
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: notification-service } }
+      containers:
+        - name: notification-service
+          image: finops/notification-service
+          ports: [{ name: http, containerPort: 8082 }]
+          envFrom: [{ configMapRef: { name: global-config } }]
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            - { name: MAIL_USERNAME, valueFrom: { secretKeyRef: { name: mail, key: username, optional: true } } }
+            - { name: MAIL_PASSWORD, valueFrom: { secretKeyRef: { name: mail, key: password, optional: true } } }
+            - { name: SLACK_WEBHOOK_URL, valueFrom: { secretKeyRef: { name: slack, key: url, optional: true } } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            periodSeconds: 5
+            timeoutSeconds: 5

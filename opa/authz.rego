@@ -1,96 +1,53 @@
-# FinOps Reconciliation Engine — OPA Authorization Policy
-#
-# Role-based access control (RBAC) enforced at the API Gateway.
-# Roles are extracted from the Keycloak JWT `realm_access.roles` claim.
-#
-# Roles:
-#   finops-analyst  → upload batches, view own batches, trigger reconciliation
-#   finops-admin    → full access (composite: inherits analyst + auditor)
-#   finops-auditor  → read-only access to audit logs and batch results
-
+# The public gateway asks this about every call to /api, see k8s/platform/opa.yaml. The rights are in
+# rights.yaml. The services check the same rights once more, but there a change needs a release.
 package finops.authz
 
 import rego.v1
 
-default allow := false
+call := input.attributes.request.http
 
-# ── Role extraction ──────────────────────────────────────────
+path := split(call.path, "?")[0]
 
-roles := input.token.realm_access.roles
+# The first line that fits
+right := [line |
+	some line in data.rights
+	call.method in line.methods
+	glob.match(line.path, ["/"], path)
+][0]
 
-has_role(role) if {
-    some r in roles
-    r == role
-}
-
-is_analyst if has_role("finops-analyst")
-is_admin   if has_role("finops-admin")
-is_auditor if has_role("finops-auditor")
-
-# ── Batch Ingestion (upload) ────────────────────────────────
-# POST /api/v1/batches         → analyst, admin
-# POST /api/v1/batches/initiate → analyst, admin
+allow if "everybody" in right.roles
 
 allow if {
-    input.method == "POST"
-    startswith(input.path, "/api/v1/batches")
-    is_analyst
+	some role in array.concat(["admin"], right.roles)
+	concat("-", ["finops", role]) in claims.realm_access.roles
 }
 
-allow if {
-    input.method == "POST"
-    startswith(input.path, "/api/v1/batches")
-    is_admin
+decision := {"allowed": true} if allow
+
+else := refused(403, "Your role does not allow this") if claims
+
+else := refused(401, "Please sign in")
+
+refused(status, title) := {
+	"allowed": false,
+	"http_status": status,
+	"headers": {"content-type": "application/problem+json"},
+	"body": json.marshal({"status": status, "title": title}),
 }
 
-# ── Batch Query (read) ──────────────────────────────────────
-# GET /api/v1/batches/{id}     → analyst (own), admin (all), auditor (all)
-# GET /api/v1/batches          → analyst (own), admin (all), auditor (all)
-# GET /api/v1/batches/stats    → admin, auditor
-
-allow if {
-    input.method == "GET"
-    startswith(input.path, "/api/v1/batches")
-    is_analyst
+# Only a token that our Keycloak signed and that has not expired
+claims := payload if {
+	startswith(call.headers.authorization, "Bearer ")
+	token := substring(call.headers.authorization, 7, -1)
+	[valid, _, payload] := io.jwt.decode_verify(token, {"cert": keys(token), "iss": opa.runtime().env.KEYCLOAK_ISSUER_URI})
+	valid
 }
 
-allow if {
-    input.method == "GET"
-    startswith(input.path, "/api/v1/batches")
-    is_admin
-}
-
-allow if {
-    input.method == "GET"
-    startswith(input.path, "/api/v1/batches")
-    is_auditor
-}
-
-# ── Audit Logs (read-only) ──────────────────────────────────
-# GET /api/v1/audit/**         → admin, auditor
-
-allow if {
-    input.method == "GET"
-    startswith(input.path, "/api/v1/audit")
-    is_admin
-}
-
-allow if {
-    input.method == "GET"
-    startswith(input.path, "/api/v1/audit")
-    is_auditor
-}
-
-# ── Health (public) ─────────────────────────────────────────
-# GET /api/v1/health           → unauthenticated (no token needed)
-
-allow if {
-    input.method == "GET"
-    input.path == "/api/v1/health"
-}
-
-# ── Actuator (public) ───────────────────────────────────────
-
-allow if {
-    startswith(input.path, "/actuator")
-}
+# The public keys are kept for an hour. A new key has a new id, so it is fetched at once
+keys(token) := http.send({
+	"method": "GET",
+	"url": sprintf("%s?kid=%s", [opa.runtime().env.KEYCLOAK_JWKS_URI, urlquery.encode(io.jwt.decode(token)[0].kid)]),
+	"timeout": "2s",
+	"force_cache": true,
+	"force_cache_duration_seconds": 3600,
+}).raw_body

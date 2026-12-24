@@ -1,0 +1,359 @@
+{
+  "apiVersion": "k8s.keycloak.org/v2beta1",
+  "kind": "KeycloakRealmImport",
+  "metadata": {
+    "name": "finops"
+  },
+  "spec": {
+    "keycloakCRName": "keycloak",
+    "placeholders": {
+      "KEYCLOAK_AUDIT_CLIENT_SECRET": {
+        "secret": {
+          "name": "keycloak-audit-client",
+          "key": "password"
+        }
+      }
+    },
+    "realm": {
+      "id": "finops",
+      "realm": "finops",
+      "enabled": true,
+      "displayName": "FinOps Reconciliation Engine",
+      "displayNameHtml": "<b>FinOps</b> Reconciliation Engine",
+      "sslRequired": "external",
+      "registrationAllowed": false,
+      "loginWithEmailAllowed": true,
+      "duplicateEmailsAllowed": false,
+      "resetPasswordAllowed": true,
+      "bruteForceProtected": true,
+      "permanentLockout": false,
+      "maxFailureWaitSeconds": 900,
+      "failureFactor": 5,
+      "accessTokenLifespan": 3600,
+      "ssoSessionIdleTimeout": 1800,
+      "ssoSessionMaxLifespan": 36000,
+      "roles": {
+        "realm": [
+          {
+            "name": "finops-analyst",
+            "description": "Can upload batches, view batch status, trigger reconciliation",
+            "composite": false
+          },
+          {
+            "name": "finops-maker",
+            "description": "Can upload files and trigger reconciliation batches (four-eyes: maker side)",
+            "composite": false
+          },
+          {
+            "name": "finops-checker",
+            "description": "Can review, approve, or reject AI-suggested matches (four-eyes: checker side)",
+            "composite": false
+          },
+          {
+            "name": "finops-admin",
+            "description": "Full access: upload, review, manage users, view audit logs, system config",
+            "composite": true,
+            "composites": {
+              "realm": [
+                "finops-analyst",
+                "finops-auditor",
+                "finops-maker",
+                "finops-checker"
+              ]
+            }
+          },
+          {
+            "name": "finops-auditor",
+            "description": "Read-only access to audit logs, batch results, reconciliation reports",
+            "composite": false
+          }
+        ]
+      },
+      "clients": [
+        {
+          "clientId": "finops-api",
+          "name": "FinOps API Gateway",
+          "enabled": true,
+          "publicClient": false,
+          "bearerOnly": true,
+          "protocol": "openid-connect",
+          "standardFlowEnabled": false,
+          "directAccessGrantsEnabled": false,
+          "serviceAccountsEnabled": false,
+          "authorizationServicesEnabled": false,
+          "fullScopeAllowed": true,
+          "defaultClientScopes": [
+            "basic",
+            "profile",
+            "email",
+            "roles",
+            "organization"
+          ],
+          "protocolMappers": [
+            {
+              "name": "realm-roles-mapper",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-usermodel-realm-role-mapper",
+              "config": {
+                "claim.name": "realm_access.roles",
+                "jsonType.label": "String",
+                "multivalued": "true",
+                "id.token.claim": "true",
+                "access.token.claim": "true",
+                "userinfo.token.claim": "true"
+              }
+            }
+          ]
+        },
+        {
+          "clientId": "finops-dashboard",
+          "name": "FinOps React Dashboard",
+          "enabled": true,
+          "publicClient": true,
+          "bearerOnly": false,
+          "protocol": "openid-connect",
+          "standardFlowEnabled": true,
+          "directAccessGrantsEnabled": true,
+          "serviceAccountsEnabled": false,
+          "redirectUris": [
+            "http://localhost:3000/*",
+            "http://localhost:5173/*",
+            "${DASHBOARD_URL:https://finops.localhost:8443}/*"
+          ],
+          "webOrigins": [
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "${DASHBOARD_URL:https://finops.localhost:8443}"
+          ],
+          "defaultClientScopes": [
+            "basic",
+            "profile",
+            "email",
+            "roles",
+            "organization"
+          ]
+        },
+        {
+          "clientId": "finops-audit",
+          "name": "Audit service: reads login events",
+          "enabled": true,
+          "protocol": "openid-connect",
+          "publicClient": false,
+          "standardFlowEnabled": false,
+          "directAccessGrantsEnabled": false,
+          "serviceAccountsEnabled": true,
+          "secret": "${KEYCLOAK_AUDIT_CLIENT_SECRET}",
+          "defaultClientScopes": [
+            "basic",
+            "roles",
+            "kc-admin-api"
+          ]
+        }
+      ],
+      "users": [
+        {
+          "username": "analyst",
+          "email": "analyst@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Analyst",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "analyst123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-analyst"
+          ]
+        },
+        {
+          "username": "admin",
+          "email": "admin@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Admin",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "admin123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-admin"
+          ]
+        },
+        {
+          "username": "auditor",
+          "email": "auditor@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Auditor",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "auditor123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-auditor"
+          ]
+        },
+        {
+          "username": "maker",
+          "email": "maker@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Maker",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "maker123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-maker"
+          ]
+        },
+        {
+          "username": "checker",
+          "email": "checker@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Checker",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "checker123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-checker"
+          ]
+        },
+        {
+          "username": "globex-maker",
+          "email": "globex-maker@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Globex",
+          "lastName": "Maker",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "globex-maker123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-maker"
+          ]
+        },
+        {
+          "username": "globex-checker",
+          "email": "globex-checker@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Globex",
+          "lastName": "Checker",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "globex-checker123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-checker"
+          ]
+        },
+        {
+          "username": "service-account-finops-audit",
+          "enabled": true,
+          "serviceAccountClientId": "finops-audit",
+          "clientRoles": {
+            "realm-management": [
+              "view-events",
+              "view-users",
+              "view-organizations"
+            ]
+          }
+        }
+      ],
+      "organizationsEnabled": true,
+      "organizations": [
+        {
+          "name": "Acme Corporation",
+          "alias": "acme",
+          "enabled": true,
+          "domains": [
+            {
+              "name": "acme.example",
+              "verified": true
+            }
+          ],
+          "members": [
+            {
+              "username": "analyst",
+              "membershipType": "UNMANAGED"
+            },
+            {
+              "username": "admin",
+              "membershipType": "UNMANAGED"
+            },
+            {
+              "username": "auditor",
+              "membershipType": "UNMANAGED"
+            },
+            {
+              "username": "maker",
+              "membershipType": "UNMANAGED"
+            },
+            {
+              "username": "checker",
+              "membershipType": "UNMANAGED"
+            }
+          ]
+        },
+        {
+          "name": "Globex Corporation",
+          "alias": "globex",
+          "enabled": true,
+          "domains": [
+            {
+              "name": "globex.example",
+              "verified": true
+            }
+          ],
+          "members": [
+            {
+              "username": "globex-maker",
+              "membershipType": "UNMANAGED"
+            },
+            {
+              "username": "globex-checker",
+              "membershipType": "UNMANAGED"
+            }
+          ]
+        }
+      ],
+      "eventsEnabled": true,
+      "eventsExpiration": 604800,
+      "enabledEventTypes": [
+        "LOGIN",
+        "LOGIN_ERROR",
+        "LOGOUT"
+      ]
+    }
+  }
+}

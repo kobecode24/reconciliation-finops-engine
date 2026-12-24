@@ -1,0 +1,32 @@
+# Everything the services need, the same on a laptop and in AWS
+resources:
+  - namespaces.yaml
+  - postgres.yaml
+  - kafka.yaml
+  - temporal.yaml
+  - keycloak.yaml
+  - redis.yaml
+  - opa.yaml
+  - routes.yaml
+  - access.yaml
+configMapGenerator:
+  - name: temporal-scripts
+    files: [../../docker/temporal/setup.sh]
+  - name: opa-policies
+    files: [../../opa/authz.rego, ../../opa/rights.yaml]
+    options: { disableNameSuffixHash: true } # so that a change does not restart anything
+patches:
+  # The strictest pod rules of Kubernetes, and away from a dead machine after 30 seconds
+  - target: { kind: (Deployment|Job) }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext
+        value: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+          - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }

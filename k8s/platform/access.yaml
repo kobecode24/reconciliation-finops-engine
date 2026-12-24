@@ -1,0 +1,756 @@
+# Written by access.py. Change it there
+#
+# Nothing may talk to anything, except for what follows. DNS is open to all
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: default-deny }
+spec: {}
+---
+# Traffic that is not encrypted is refused
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: { name: default }
+spec: { mtls: { mode: STRICT } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: dashboard }
+spec:
+  podSelector: { matchLabels: { app: dashboard } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: api-gateway }
+spec:
+  podSelector: { matchLabels: { app: api-gateway } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 8081 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: audit-service } } }]
+      ports: [{ port: 8083 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 8082 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: synthetic-api } } }]
+      ports: [{ port: 8000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4318 }, { port: 15008 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: reconciliation-api }
+spec:
+  podSelector: { matchLabels: { app: reconciliation-api } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 8081 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8081 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4318 }, { port: 15008 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: reconciliation-worker }
+spec:
+  podSelector: { matchLabels: { app: reconciliation-worker } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8081 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4318 }, { port: 15008 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: audit-service }
+spec:
+  podSelector: { matchLabels: { app: audit-service } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 8083 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8083 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4318 }, { port: 15008 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: notification-service }
+spec:
+  podSelector: { matchLabels: { app: notification-service } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 8082 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8082 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: mailpit } } }]
+      ports: [{ port: 1025 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4318 }, { port: 15008 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }, { port: 587 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: synthetic-api }
+spec:
+  podSelector: { matchLabels: { app: synthetic-api } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 8000 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: opa }
+spec:
+  podSelector: { matchLabels: { app: opa } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 9191 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 8282 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: postgres }
+spec:
+  podSelector: { matchLabels: { cnpg.io/cluster: postgres } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-worker } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: audit-service } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal-setup } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: postgres-exporter } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 8000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cnpg-system } }, podSelector: { matchLabels: { app.kubernetes.io/name: cloudnative-pg } } }]
+      ports: [{ port: 5432 }, { port: 8000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 9187 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 8000 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - { ports: [{ port: 443 }, { port: 6443 }] } # Kubernetes
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] } }]
+      ports: [{ port: 443 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: kafka }
+spec:
+  podSelector: { matchLabels: { strimzi.io/name: finops-kafka } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-worker } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: audit-service } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: synthetic-api } } }]
+      ports: [{ port: 9092 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9090 }, { port: 9091 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: strimzi } }, podSelector: { matchLabels: { name: strimzi-cluster-operator } } }]
+      ports: [{ port: 8443 }, { port: 9090 }, { port: 9091 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
+      ports: [{ port: 9090 }, { port: 9091 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: temporal }
+spec:
+  podSelector: { matchLabels: { app: temporal } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-worker } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal-setup } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal-ui } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: temporal-worker } }, podSelector: { matchLabels: { app.kubernetes.io/name: temporal-worker-controller } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 6933 }, { port: 6934 }, { port: 6935 }, { port: 6939 }, { port: 7233 }, { port: 7234 }, { port: 7235 }, { port: 7239 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 9090 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 6933 }, { port: 6934 }, { port: 6935 }, { port: 6939 }, { port: 7233 }, { port: 7234 }, { port: 7235 }, { port: 7239 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: otel-collector } } }]
+      ports: [{ port: 4317 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: temporal-setup }
+spec:
+  podSelector: { matchLabels: { app: temporal-setup } }
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: temporal-ui }
+spec:
+  podSelector: { matchLabels: { app: temporal-ui } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: keycloak }
+spec:
+  podSelector: { matchLabels: { app: keycloak } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: audit-service } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: opa } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app.kubernetes.io/name: keycloak-operator } } }]
+      ports: [{ port: 8080 }, { port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 7800 }, { port: 15008 }, { port: 57800 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 7800 }, { port: 15008 }, { port: 57800 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: redis }
+spec:
+  podSelector: { matchLabels: { app: redis } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 6379 }, { port: 15008 }]
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: minio }
+spec:
+  podSelector: { matchLabels: { app: minio } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: synthetic-api } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-api } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: reconciliation-worker } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: audit-service } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: mailpit }
+spec:
+  podSelector: { matchLabels: { app: mailpit } }
+  ingress:
+    - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 1025 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
+      ports: [{ port: 8025 }, { port: 15008 }]
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: keycloak-operator }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: keycloak-operator } }
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 9000 }, { port: 15008 }]
+    - { ports: [{ port: 443 }, { port: 6443 }] } # Kubernetes
+  policyTypes: [Egress]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: dashboard }
+spec:
+  selector: { matchLabels: { app: dashboard } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+      to: [{ operation: { ports: ["8080"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: api-gateway }
+spec:
+  selector: { matchLabels: { app: api-gateway } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8080"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: reconciliation-api }
+spec:
+  selector: { matchLabels: { app: reconciliation-api } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8081"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: reconciliation-worker }
+spec:
+  selector: { matchLabels: { app: reconciliation-worker } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8081"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: audit-service }
+spec:
+  selector: { matchLabels: { app: audit-service } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8083"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: notification-service }
+spec:
+  selector: { matchLabels: { app: notification-service } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8082"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: synthetic-api }
+spec:
+  selector: { matchLabels: { app: synthetic-api } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+      to: [{ operation: { ports: ["8000"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: opa }
+spec:
+  selector: { matchLabels: { app: opa } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+      to: [{ operation: { ports: ["9191"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["8282"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: postgres }
+spec:
+  selector: { matchLabels: { cnpg.io/cluster: postgres } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/reconciliation-api
+              - cluster.local/ns/finops/sa/reconciliation-worker
+              - cluster.local/ns/finops/sa/audit-service
+              - cluster.local/ns/finops/sa/temporal
+              - cluster.local/ns/finops/sa/keycloak
+              - cluster.local/ns/finops-monitoring/sa/postgres-exporter
+              - cluster.local/ns/finops/sa/postgres
+              - cluster.local/ns/cnpg-system/sa/cnpg-manager
+      to: [{ operation: { ports: ["5432"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/cnpg-system/sa/cnpg-manager
+              - cluster.local/ns/finops/sa/postgres
+      to: [{ operation: { ports: ["8000"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["9187"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: kafka }
+spec:
+  selector: { matchLabels: { strimzi.io/name: finops-kafka } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops/sa/reconciliation-api
+              - cluster.local/ns/finops/sa/reconciliation-worker
+              - cluster.local/ns/finops/sa/audit-service
+              - cluster.local/ns/finops/sa/notification-service
+              - cluster.local/ns/finops/sa/synthetic-api
+      to: [{ operation: { ports: ["9092"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/finops-kafka
+              - cluster.local/ns/strimzi/sa/strimzi-cluster-operator
+      to: [{ operation: { ports: ["9090"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/finops-kafka
+              - cluster.local/ns/strimzi/sa/strimzi-cluster-operator
+      to: [{ operation: { ports: ["9091"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/strimzi/sa/strimzi-cluster-operator
+      to: [{ operation: { ports: ["8443"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: temporal }
+spec:
+  selector: { matchLabels: { app: temporal } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/reconciliation-api
+              - cluster.local/ns/finops/sa/reconciliation-worker
+              - cluster.local/ns/finops/sa/temporal
+              - cluster.local/ns/finops/sa/temporal-ui
+              - cluster.local/ns/temporal-worker/sa/temporal-worker-controller-service-account
+      to: [{ operation: { ports: ["7233"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["7234"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["7235"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["7239"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["6933"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["6934"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["6935"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/temporal
+      to: [{ operation: { ports: ["6939"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+      to: [{ operation: { ports: ["9090"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: temporal-ui }
+spec:
+  selector: { matchLabels: { app: temporal-ui } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+      to: [{ operation: { ports: ["8080"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: keycloak }
+spec:
+  selector: { matchLabels: { app: keycloak } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops/sa/reconciliation-api
+              - cluster.local/ns/finops/sa/audit-service
+              - cluster.local/ns/finops/sa/notification-service
+              - cluster.local/ns/finops/sa/opa
+              - cluster.local/ns/finops/sa/keycloak-operator
+      to: [{ operation: { ports: ["8080"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+              - cluster.local/ns/finops/sa/keycloak-operator
+      to: [{ operation: { ports: ["9000"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/keycloak
+      to: [{ operation: { ports: ["7800"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/keycloak
+      to: [{ operation: { ports: ["57800"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: redis }
+spec:
+  selector: { matchLabels: { app: redis } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/api-gateway
+      to: [{ operation: { ports: ["6379"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: minio }
+spec:
+  selector: { matchLabels: { app: minio } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+              - cluster.local/ns/finops/sa/minio
+              - cluster.local/ns/finops/sa/postgres
+              - cluster.local/ns/finops/sa/synthetic-api
+              - cluster.local/ns/finops-monitoring/sa/prometheus
+              - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops/sa/reconciliation-api
+              - cluster.local/ns/finops/sa/reconciliation-worker
+              - cluster.local/ns/finops/sa/audit-service
+      to: [{ operation: { ports: ["9000"] } }]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: mailpit }
+spec:
+  selector: { matchLabels: { app: mailpit } }
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/finops/sa/notification-service
+      to: [{ operation: { ports: ["1025"] } }]
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/public-istio
+      to: [{ operation: { ports: ["8025"] } }]

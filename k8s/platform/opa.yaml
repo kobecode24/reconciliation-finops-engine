@@ -1,0 +1,61 @@
+# Decides about every call from outside before it reaches a service. The rights are in opa/, and a
+# change there counts within a minute, without a release and without a restart.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: { name: ask-opa, namespace: gateway }
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: Gateway, name: public }]
+  action: CUSTOM
+  provider: { name: opa }
+  rules: [{ to: [{ operation: { paths: [/api/*] } }] }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: opa }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: opa }
+spec:
+  selector: { app: opa }
+  ports: [{ name: grpc, port: 9191 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: opa }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: opa } }
+  template:
+    metadata:
+      labels: { app: opa }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8282", prometheus.io/path: /metrics }
+    spec:
+      serviceAccountName: opa
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: opa } }
+      containers:
+        - name: opa
+          image: docker.io/openpolicyagent/opa:1.23.3-envoy
+          args:
+            - run
+            - --server
+            - --addr=localhost:8181
+            - --diagnostic-addr=0.0.0.0:8282
+            - --log-level=error
+            - --watch # reads the rights again when they change
+            - --set=plugins.envoy_ext_authz_grpc.addr=:9191
+            - --set=plugins.envoy_ext_authz_grpc.path=finops/authz/decision
+            - /policies
+          envFrom: [{ configMapRef: { name: global-config } }]
+          ports: [{ name: grpc, containerPort: 9191 }, { name: metrics, containerPort: 8282 }]
+          volumeMounts: [{ name: policies, mountPath: /policies }]
+          readinessProbe: { httpGet: { path: /health?plugins, port: 8282 }, periodSeconds: 3 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: "1", memory: 256Mi }
+      volumes: [{ name: policies, configMap: { name: opa-policies } }]

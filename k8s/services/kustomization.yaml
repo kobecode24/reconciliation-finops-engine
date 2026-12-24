@@ -1,7 +1,32 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
 resources:
   - api-gateway.yaml
+  - reconciliation-api.yaml
   - reconciliation-worker.yaml
-  - audit-notification.yaml
+  - audit-service.yaml
+  - notification-service.yaml
+  - dashboard.yaml
+  - disruptions.yaml
+patches:
+  # No root, no rights, no changes to its own files. And away from a dead machine after 30 seconds instead of 5 minutes
+  - target: { kind: (Deployment|Rollout) }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext
+        value: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+      - { op: add, path: /spec/template/spec/automountServiceAccountToken, value: false }
+      - { op: add, path: /spec/template/spec/enableServiceLinks, value: false }
+      - { op: add, path: /spec/template/spec/volumes, value: [{ name: tmp, emptyDir: {} }] }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts, value: [{ name: tmp, mountPath: /tmp }] }
+      - op: add
+        path: /spec/template/spec/tolerations
+        value:
+          - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+          - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+  - target: { kind: Deployment, name: dashboard }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: tmp, mountPath: /etc/nginx/conf.d, subPath: conf.d }

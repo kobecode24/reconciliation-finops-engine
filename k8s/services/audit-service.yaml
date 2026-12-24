@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: audit-service }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: audit-service }
+spec:
+  selector: { app: audit-service }
+  ports: [{ name: http, port: 8083 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: audit-service, labels: { app: audit-service } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: audit-service } }
+  template:
+    metadata:
+      labels: { app: audit-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8083", prometheus.io/path: /actuator/prometheus }
+    spec:
+      serviceAccountName: audit-service
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: audit-service } }
+      containers:
+        - name: audit-service
+          image: finops/audit-service
+          ports: [{ name: http, containerPort: 8083 }]
+          envFrom: [{ configMapRef: { name: global-config } }]
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            - { name: APP_DB_PASSWORD, valueFrom: { secretKeyRef: { name: postgres-app-user-password, key: password } } }
+            # The owner of the tables, only for the migrations at the start
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: postgres-app, key: username } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: postgres-app, key: password } } }
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user, optional: true } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password, optional: true } } }
+            - { name: KEYCLOAK_AUDIT_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: keycloak-audit-client, key: password } } }
+          resources:
+            requests: { cpu: 150m, memory: 384Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8083 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8083 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8083 }
+            periodSeconds: 5
+            timeoutSeconds: 5

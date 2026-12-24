@@ -1,0 +1,61 @@
+# The part of the worker that answers people, and starts a workflow when a file has arrived. The work
+# itself happens in reconciliation-worker, so a million rows do not slow anybody's page down
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: reconciliation-api }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: reconciliation-api }
+spec:
+  selector: { app: reconciliation-api }
+  ports: [{ name: http, port: 8081 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: reconciliation-api, labels: { app: reconciliation-api } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: reconciliation-api } }
+  template:
+    metadata:
+      labels: { app: reconciliation-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8081", prometheus.io/path: /actuator/prometheus }
+    spec:
+      serviceAccountName: reconciliation-api
+      topologySpreadConstraints:
+        - topologyKey: topology.kubernetes.io/zone
+          maxSkew: 1
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: reconciliation-api } }
+      containers:
+        - name: reconciliation-api
+          image: finops/reconciliation-worker
+          ports: [{ name: http, containerPort: 8081 }]
+          envFrom: [{ configMapRef: { name: global-config } }]
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: prod }
+            - { name: RECONCILIATION_WORKER_ENABLED, value: "false" }
+            - { name: APP_DB_PASSWORD, valueFrom: { secretKeyRef: { name: postgres-app-user-password, key: password } } }
+            # The owner of the tables, only for the migrations at the start
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: postgres-app, key: username } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: postgres-app, key: password } } }
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user, optional: true } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password, optional: true } } }
+            - { name: AI_DB_PASSWORD, valueFrom: { secretKeyRef: { name: postgres-ai-user-password, key: password } } }
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8081 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8081 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8081 }
+            periodSeconds: 5
+            timeoutSeconds: 5

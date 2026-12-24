@@ -1,88 +1,97 @@
-# OPA Authorization Policy Tests
-#
-# Run: opa test opa/ -v
-
+# opa test opa
 package finops.authz_test
 
-import rego.v1
 import data.finops.authz
+import rego.v1
 
-# ── Helper: build input ────────────────────────────────────
+ask(method, path) := {"attributes": {"request": {"http": {"method": method, "path": path, "headers": {}}}}}
 
-mock_input(method, path, roles) := {
-    "method": method,
-    "path": path,
-    "token": {
-        "realm_access": {
-            "roles": roles
-        }
-    }
+may(role, method, path) if {
+	authz.decision.allowed with input as ask(method, path) with authz.claims as {"realm_access": {"roles": [concat("-", ["finops", role])]}}
 }
 
-# ── Analyst tests ──────────────────────────────────────────
-
-test_analyst_can_upload if {
-    authz.allow with input as mock_input("POST", "/api/v1/batches", ["finops-analyst"])
+status(role, method, path) := code if {
+	code := authz.decision.http_status with input as ask(method, path) with authz.claims as {"realm_access": {"roles": [role]}}
 }
 
-test_analyst_can_initiate_presigned if {
-    authz.allow with input as mock_input("POST", "/api/v1/batches/initiate", ["finops-analyst"])
+test_a_maker_uploads_and_reconciles if {
+	may("maker", "POST", "/api/v1/batches/initiate")
+	may("maker", "POST", "/api/v1/batches/42/confirm")
+	may("maker", "POST", "/api/v1/runs")
+	may("maker", "POST", "/api/v1/accounts")
 }
 
-test_analyst_can_view_batches if {
-    authz.allow with input as mock_input("GET", "/api/v1/batches", ["finops-analyst"])
+test_a_maker_does_not_decide if {
+	not may("maker", "POST", "/api/v1/review/42/approve")
+	not may("maker", "POST", "/api/v1/runs/42/sign-off")
+	not may("maker", "POST", "/api/v1/breaks/42/close")
 }
 
-test_analyst_can_view_single_batch if {
-    authz.allow with input as mock_input("GET", "/api/v1/batches/550e8400-e29b-41d4-a716-446655440000", ["finops-analyst"])
+test_a_checker_decides_but_does_not_upload if {
+	may("checker", "POST", "/api/v1/review/42/approve")
+	may("checker", "POST", "/api/v1/review/bulk-approve")
+	may("checker", "POST", "/api/v1/runs/42/sign-off")
+	not may("checker", "POST", "/api/v1/batches/initiate")
+	not may("checker", "POST", "/api/v1/runs")
 }
 
-test_analyst_cannot_view_audit if {
-    not authz.allow with input as mock_input("GET", "/api/v1/audit", ["finops-analyst"])
+test_an_auditor_reads_everything_and_changes_nothing if {
+	every path in ["/api/v1/audit?page=0", "/api/v1/audit/verify", "/api/v1/history/42", "/api/v1/runs", "/api/v1/runs/42/report.pdf"] {
+		may("auditor", "GET", path)
+	}
+	every path in ["/api/v1/runs", "/api/v1/batches/initiate", "/api/v1/breaks/42/comments", "/api/v1/rules", "/api/v1/accounts"] {
+		not may("auditor", "POST", path)
+	}
 }
 
-# ── Admin tests ────────────────────────────────────────────
-
-test_admin_can_upload if {
-    authz.allow with input as mock_input("POST", "/api/v1/batches", ["finops-admin"])
+test_the_audit_log_is_only_for_auditors if {
+	every role in ["maker", "checker", "analyst"] {
+		not may(role, "GET", "/api/v1/audit")
+		not may(role, "GET", "/api/v1/history/42")
+	}
 }
 
-test_admin_can_view_audit if {
-    authz.allow with input as mock_input("GET", "/api/v1/audit", ["finops-admin"])
+test_only_an_admin_changes_the_rules if {
+	may("admin", "POST", "/api/v1/rules")
+	not may("maker", "POST", "/api/v1/rules")
+	may("maker", "POST", "/api/v1/rules/preview")
+	may("admin", "GET", "/api/v1/audit")
 }
 
-test_admin_can_view_batches if {
-    authz.allow with input as mock_input("GET", "/api/v1/batches/stats", ["finops-admin"])
+test_what_is_not_in_the_list_is_refused if {
+	not may("admin", "GET", "/api/v1/unknown")
+	not may("admin", "DELETE", "/api/v1/runs/42")
+	not may("admin", "GET", "/api/v2/runs")
 }
 
-# ── Auditor tests ──────────────────────────────────────────
-
-test_auditor_can_view_audit if {
-    authz.allow with input as mock_input("GET", "/api/v1/audit", ["finops-auditor"])
+test_everybody_may_ask_for_the_health if {
+	authz.decision.allowed with input as ask("GET", "/api/v1/health")
 }
 
-test_auditor_can_view_batches if {
-    authz.allow with input as mock_input("GET", "/api/v1/batches", ["finops-auditor"])
+test_without_a_token_it_is_401_and_without_the_right_403 if {
+	authz.decision.http_status == 401 with input as ask("GET", "/api/v1/runs")
+	status("offline_access", "GET", "/api/v1/runs") == 403
 }
 
-test_auditor_cannot_upload if {
-    not authz.allow with input as mock_input("POST", "/api/v1/batches", ["finops-auditor"])
-}
+# A real token, signed with a key that is not the one of our Keycloak, one from another address and an expired one
+key := {"kty": "oct", "kid": "1", "k": base64url.encode_no_pad("a secret that only this test knows")}
 
-# ── Unauthenticated tests ─────────────────────────────────
+signed(claims) := io.jwt.encode_sign({"alg": "HS256", "typ": "JWT", "kid": "1"}, claims, key)
 
-test_health_is_public if {
-    authz.allow with input as mock_input("GET", "/api/v1/health", [])
-}
+with_token(claims) := {"attributes": {"request": {"http": {
+	"method": "GET", "path": "/api/v1/runs",
+	"headers": {"authorization": concat(" ", ["Bearer", signed(claims)])},
+}}}}
 
-test_actuator_is_public if {
-    authz.allow with input as mock_input("GET", "/actuator/health", [])
-}
+person := {"iss": "https://login", "exp": 32503680000, "realm_access": {"roles": ["finops-maker"]}}
 
-test_no_role_cannot_upload if {
-    not authz.allow with input as mock_input("POST", "/api/v1/batches", [])
-}
+runtime := {"env": {"KEYCLOAK_ISSUER_URI": "https://login", "KEYCLOAK_JWKS_URI": "http://keys"}}
 
-test_no_role_cannot_view_batches if {
-    not authz.allow with input as mock_input("GET", "/api/v1/batches", [])
+test_only_valid_tokens_count if {
+	kept := {"raw_body": json.marshal({"keys": [key]})}
+	every claims in [object.union(person, {"iss": "https://elsewhere"}), object.union(person, {"exp": 1})] {
+		authz.decision.http_status == 401 with input as with_token(claims) with opa.runtime as runtime with http.send as kept
+	}
+	other := {"raw_body": json.marshal({"keys": [{"kty": "oct", "kid": "1", "k": base64url.encode_no_pad("another secret")}]})}
+	authz.decision.http_status == 401 with input as with_token(person) with opa.runtime as runtime with http.send as other
 }
