@@ -22,7 +22,15 @@ spec:
   ingress: { enabled: false }
   networkPolicy: { enabled: false } # ours are in access.yaml
   automountServiceAccountToken: false
-  unsupported: { podTemplate: { spec: { serviceAccountName: keycloak } } }
+  # The operator has no setting for this yet, but our namespace demands it
+  unsupported:
+    podTemplate:
+      spec:
+        serviceAccountName: keycloak
+        securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+        containers:
+          - name: keycloak
+            securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
   resources:
     requests: { cpu: 200m, memory: 640Mi }
     limits: { cpu: "2", memory: 1Gi }

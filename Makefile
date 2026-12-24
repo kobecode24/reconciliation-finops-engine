@@ -1,4 +1,13 @@
-.PHONY: up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down
+.PHONY: demo demo-down up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down
+
+# The whole system with sample data, only Docker is needed: http://localhost:8090, see demo/README.md
+# With the real language model instead of recorded answers: make demo AI=real
+demo:
+	demo/demo.sh up
+
+demo-down:
+	demo/demo.sh down
+
 
 # Databases, Kafka, Keycloak and so on, without the language model and the monitoring
 up:
