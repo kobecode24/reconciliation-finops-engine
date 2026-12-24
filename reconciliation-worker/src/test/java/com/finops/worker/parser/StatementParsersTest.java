@@ -64,6 +64,20 @@ class StatementParsersTest {
         }
 
         @Test
+        @DisplayName("amounts without a sign, and a column that says where the money went, as ING writes them")
+        void directionInAColumn() {
+            String file = """
+                    "Datum";"Naam / Omschrijving";"Rekening";"Tegenrekening";"Code";"Af Bij";"Bedrag (EUR)"
+                    "20260301";"Huur";"NL00INGB0000000000";"";"IC";"Af";"700,00"
+                    "20260302";"Klant";"NL00INGB0000000000";"";"OV";"Bij";"1.250,50"
+                    """;
+            assertThat(parse(parser, file).amounts()).containsExactly("-700.00", "1250.50");
+            assertThat(parse(parser, "date,amount,Debit/Credit\n2026-03-01,-5,D\n2026-03-01,5,CR\n").amounts()).containsExactly("-5", "5");
+            assertThatThrownBy(() -> parse(parser, file.replace("\"Bij\"", "\"\""))).isInstanceOf(StatementFormatException.class)
+                    .hasMessageContaining("'Af Bij' should say debit or credit");
+        }
+
+        @Test
         @DisplayName("25/04/2026 shows how 03/04/2026 before it has to be read")
         void orderOfTheDates() {
             assertThat(parse(parser, "date,amount\n03/04/2026,1\n2/4/26,2\n25/04/2026,3\n").rows).extracting(ParsedRow::date)

@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Reads rows of a table (CSV or Excel) by the names in its header line. The order of the columns
@@ -42,6 +43,15 @@ final class TableReader {
                     "transaktionsbeschreibung", "omschrijving", "omschrijving_1", "libelle", "concepto", "descrizione",
                     "descricao", "historico", "tytulem"));
 
+    /**
+     * Some banks write all amounts without a sign and say in a column of its own where the money went, for
+     * example ING in the Netherlands with "Af" and "Bij". Ignoring it would turn payments into receipts.
+     */
+    private static final List<String> DIRECTION = List.of("af_bij", "bij_af", "debit_credit", "credit_debit", "dr_cr", "cr_dr", "d_c", "c_d",
+            "debit_credit_indicator", "credit_debit_indicator", "soll_haben", "soll_haben_kennzeichen", "s_h");
+    private static final Set<String> OUT = Set.of("af", "d", "dr", "dbit", "debit", "debet", "s", "soll");
+    private static final Set<String> IN = Set.of("bij", "c", "cr", "crdt", "credit", "h", "haben");
+
     /** How many lines with the name of the bank or the account may stand before the header. */
     static final int MAX_LINES_BEFORE_HEADER = 20;
 
@@ -64,6 +74,8 @@ final class TableReader {
                 .filter(index -> index >= 0)
                 .findFirst()
                 .ifPresent(index -> indexes.put(column, index)));
+        DIRECTION.stream().map(names::indexOf).filter(index -> index >= 0).findFirst()
+                .ifPresent(index -> indexes.put("direction", index));
         boolean hasAmount = indexes.containsKey("amount")
                 || indexes.containsKey("debit") && indexes.containsKey("credit");
         if (!hasAmount || !indexes.containsKey("date")) {
@@ -126,7 +138,9 @@ final class TableReader {
 
     private BigDecimal amount(String[] values) {
         if (indexes.containsKey("amount")) {
-            return required(values, "amount");
+            BigDecimal amount = required(values, "amount");
+            // Some write the sign as well
+            return isOut(values) && amount.signum() > 0 ? amount.negate() : amount;
         }
         BigDecimal credit = optional(values, "credit");
         BigDecimal debit = optional(values, "debit");
@@ -136,6 +150,19 @@ final class TableReader {
         // Some systems write debits with a minus, some without
         return (credit == null ? BigDecimal.ZERO : credit)
                 .subtract(debit == null ? BigDecimal.ZERO : debit.abs());
+    }
+
+    private boolean isOut(String[] values) {
+        if (!indexes.containsKey("direction")) {
+            return false;
+        }
+        String direction = value(values, "direction");
+        String word = direction == null ? "" : direction.toLowerCase(Locale.ROOT);
+        if (!OUT.contains(word) && !IN.contains(word)) {
+            throw new IllegalArgumentException("The column '%s' should say debit or credit, but has '%s'"
+                    .formatted(header[indexes.get("direction")], word));
+        }
+        return OUT.contains(word);
     }
 
     private BigDecimal required(String[] values, String column) {
