@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import { ResetNote } from './ResetNote'
 import { ErrorBoundary } from './ErrorBoundary'
 import { useStore } from '@/store/useStore'
 import { cn } from '@/lib/utils'
@@ -26,6 +27,7 @@ export function AppLayout() {
                 )}
             >
                 <Header />
+                <ResetNote className="border-b border-border bg-muted px-6 py-2 text-sm text-muted-foreground" />
 
                 <main className="flex-1 overflow-y-auto p-6">
                     <ErrorBoundary resetKey={location.key}>

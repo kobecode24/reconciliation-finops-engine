@@ -14,6 +14,9 @@ ENV GATEWAY_URL=http://api-gateway:8080
 # The login, as the browser sees it
 ENV OIDC_AUTHORITY=http://localhost:8180/realms/finops
 ENV OIDC_CLIENT_ID=finops-dashboard
+# For a public demo: a user who may only read, whose password is the same as the name, and the time
+# of the daily reset in UTC, like 03:00. Both are shown to visitors
+ENV GUEST_LOGIN="" RESET_AT=""
 # Other servers the browser talks to: Keycloak and the file storage
 ENV CONNECT_ORIGINS="http://localhost:8180 http://localhost:9000"
 EXPOSE 8080

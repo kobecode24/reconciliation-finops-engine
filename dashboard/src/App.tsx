@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider, useAuth } from 'react-oidc-context'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { oidcConfig } from '@/lib/oidc-config'
+import { GUEST } from '@/lib/constants'
+import { ResetNote } from '@/components/layout/ResetNote'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { RunsPage } from '@/pages/RunsPage'
@@ -79,9 +81,25 @@ function AuthenticatedApp() {
           <p className="mb-8 text-sm text-muted-foreground">
             Sign in with your organizational account to access the dashboard
           </p>
+          {GUEST && (
+            <div className="mb-3">
+              <button
+                onClick={() => auth.signinRedirect({ login_hint: GUEST })}
+                className="w-full rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl active:scale-[0.98]"
+              >
+                Look around as guest
+              </button>
+              <p className="mt-2 text-sm text-foreground">
+                User name and password: <code className="font-mono font-semibold">{GUEST}</code>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">Guests see everything and change nothing.</p>
+              <ResetNote className="mt-1 text-xs text-muted-foreground" />
+            </div>
+          )}
           <button
             onClick={() => auth.signinRedirect()}
-            className="w-full rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl active:scale-[0.98]"
+            className={GUEST ? 'text-sm text-muted-foreground underline hover:text-foreground'
+              : 'w-full rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl active:scale-[0.98]'}
           >
             Sign in with Keycloak
           </button>

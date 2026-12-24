@@ -5,12 +5,15 @@ export const WS_HTTP_URL = import.meta.env.VITE_WS_URL || `${window.location.ori
 declare global {
     interface Window {
         /** From /config.js, which the container writes when it starts. Empty in the development server */
-        FINOPS_CONFIG?: { oidcAuthority?: string; oidcClientId?: string }
+        FINOPS_CONFIG?: { oidcAuthority?: string; oidcClientId?: string; guest?: string; resetAt?: string }
     }
 }
 
 export const OIDC_AUTHORITY = window.FINOPS_CONFIG?.oidcAuthority || import.meta.env.VITE_OIDC_AUTHORITY || 'http://localhost:8180/realms/finops'
 export const OIDC_CLIENT_ID = window.FINOPS_CONFIG?.oidcClientId || import.meta.env.VITE_OIDC_CLIENT_ID || 'finops-dashboard'
+/** Only on the public demo: a user who may only read, and the UTC time of the daily reset, like 03:00 */
+export const GUEST = window.FINOPS_CONFIG?.guest
+export const RESET_AT = window.FINOPS_CONFIG?.resetAt
 export const OIDC_REDIRECT_URI = import.meta.env.VITE_OIDC_REDIRECT_URI || window.location.origin
 
 export const ROLES = {
