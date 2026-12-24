@@ -41,7 +41,8 @@ test('from two files to a signed report, with two people', async ({ browser }) =
     await maker.getByLabel('From').fill('2026-03-01')
     await maker.getByLabel('To', { exact: true }).fill('2026-03-31')
     await maker.getByRole('button', { name: 'Start reconciliation' }).click()
-    await expect(maker.getByText('Needs review')).toBeVisible()
+    // With a language model on the same machine it takes a while until it has answered
+    await expect(maker.getByText('Needs review')).toBeVisible({ timeout: 60_000 })
     const run = maker.url()
 
     // The rules cannot know that Alpha and Omega are the same company
