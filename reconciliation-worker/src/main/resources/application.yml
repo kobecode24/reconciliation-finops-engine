@@ -86,10 +86,13 @@ spring:
       pool-name: finops-ai-readonly-pool
 
 temporal:
-  target: ${TEMPORAL_TARGET:localhost:7233}
+  target: ${TEMPORAL_ADDRESS:${TEMPORAL_TARGET:localhost:7233}}   # Temporal's worker controller sets the first one
   namespace: ${TEMPORAL_NAMESPACE:default}
   task-queue: reconciliation-queue
   worker:
+    # Set by the worker controller in the cluster: old versions finish what they started. Empty: one version does everything
+    deployment-name: ${TEMPORAL_DEPLOYMENT_NAME:}
+    build-id: ${TEMPORAL_WORKER_BUILD_ID:}
     max-concurrent-activities: ${TEMPORAL_MAX_ACTIVITIES:8}
     max-concurrent-workflows: ${TEMPORAL_MAX_WORKFLOWS:16}
 
