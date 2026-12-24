@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Reads rows of a table (CSV or Excel) by the names in its header line. The order of the columns
@@ -58,11 +59,18 @@ final class TableReader {
     private final String[] header;
     private final Map<String, Integer> indexes = new HashMap<>();
     private final StatementSink sink;
-    /** Rows with a date like 03/04/2026 wait until another date shows which number is the day. */
+    /** Rows with a date like 03/04/2026 or an amount like 1.500 wait until another one shows how to read them. */
     private final List<Waiting> waiting = new ArrayList<>();
+    private boolean waitsForDate;
+    private int waitForAmount; // number of rows since the first unclear amount
     private DateParser.Order order;
+    private Character decimalMark;
 
-    private record Waiting(int line, String[] values) {
+    /** Almost every file has an amount with decimals near the start, and rows that wait need memory. */
+    static final int MAX_WAIT_FOR_AMOUNT = 10_000;
+
+    /** @param numbers true for a cell that Excel stores as a number: it is never unclear, however it looks */
+    private record Waiting(int line, String[] values, boolean[] numbers) {
     }
 
     TableReader(String[] header, StatementSink sink) {
@@ -85,24 +93,55 @@ final class TableReader {
     }
 
     void read(int line, String[] values) {
+        read(line, values, new boolean[values.length]);
+    }
+
+    void read(int line, String[] values, boolean[] numbers) {
         if (Arrays.stream(values).allMatch(value -> value == null || value.isBlank())) {
             return;
         }
         if (order == null && value(values, "date") != null) {
             order = DateParser.order(value(values, "date"));
         }
-        if (order == null && (!waiting.isEmpty() || isAmbiguous(values))) {
-            waiting.add(new Waiting(line, values));
+        waitsForDate = order == null && (waitsForDate || isAmbiguous(values));
+        for (String amount : printedAmounts(values, numbers)) {
+            if (decimalMark == null) {
+                decimalMark = AmountParser.decimalMarkOf(amount);
+            }
+        }
+        waitForAmount = decimalMark == null && (waitForAmount > 0 || isUnclear(values, numbers)) ? waitForAmount + 1 : 0;
+        if ((waitsForDate || waitForAmount > 0) && waitForAmount <= MAX_WAIT_FOR_AMOUNT) {
+            waiting.add(new Waiting(line, values, numbers));
             return;
         }
         finish();
-        sink.row(row(line, values));
+        sink.row(row(line, values, numbers));
     }
 
     /** Has to be called after the last row. */
     void finish() {
-        waiting.forEach(row -> sink.row(row(row.line(), row.values())));
+        waiting.forEach(row -> sink.row(row(row.line(), row.values(), row.numbers())));
         waiting.clear();
+    }
+
+    /** The amounts of a row that are text. */
+    private List<String> printedAmounts(String[] values, boolean[] numbers) {
+        return (indexes.containsKey("amount") ? Stream.of("amount") : Stream.of("debit", "credit"))
+                .filter(column -> value(values, column) != null && !numbers[indexes.get(column)])
+                .map(column -> value(values, column)).toList();
+    }
+
+    private boolean isUnclear(String[] values, boolean[] numbers) {
+        return printedAmounts(values, numbers).stream().anyMatch(amount -> {
+            try {
+                AmountParser.parse(amount);
+                return false;
+            } catch (AmountParser.UnclearAmountException e) {
+                return true;
+            } catch (IllegalArgumentException e) {
+                return false; // reported when the row is read
+            }
+        });
     }
 
     private boolean isAmbiguous(String[] values) {
@@ -119,13 +158,13 @@ final class TableReader {
         }
     }
 
-    private ParsedRow row(int line, String[] values) {
+    private ParsedRow row(int line, String[] values, boolean[] numbers) {
         Map<String, Object> raw = new LinkedHashMap<>();
         for (int i = 0; i < Math.min(header.length, values.length); i++) {
             raw.put(header[i] == null ? "column_" + (i + 1) : header[i], values[i]);
         }
         try {
-            return new ParsedRow(line, value(values, "source"), value(values, "reference"), amount(values),
+            return new ParsedRow(line, value(values, "source"), value(values, "reference"), amount(values, numbers),
                     currency(values), date(values), value(values, "counterparty"), value(values, "description"), raw);
         } catch (IllegalArgumentException e) {
             throw new StatementFormatException(line, e.getMessage());
@@ -136,14 +175,14 @@ final class TableReader {
         return indexes.get("date");
     }
 
-    private BigDecimal amount(String[] values) {
+    private BigDecimal amount(String[] values, boolean[] numbers) {
         if (indexes.containsKey("amount")) {
-            BigDecimal amount = required(values, "amount");
+            BigDecimal amount = required(values, numbers, "amount");
             // Some write the sign as well
             return isOut(values) && amount.signum() > 0 ? amount.negate() : amount;
         }
-        BigDecimal credit = optional(values, "credit");
-        BigDecimal debit = optional(values, "debit");
+        BigDecimal credit = optional(values, numbers, "credit");
+        BigDecimal debit = optional(values, numbers, "debit");
         if (credit == null && debit == null) {
             throw new IllegalArgumentException("Both 'debit' and 'credit' are empty");
         }
@@ -165,17 +204,20 @@ final class TableReader {
         return OUT.contains(word);
     }
 
-    private BigDecimal required(String[] values, String column) {
-        BigDecimal amount = optional(values, column);
+    private BigDecimal required(String[] values, boolean[] numbers, String column) {
+        BigDecimal amount = optional(values, numbers, column);
         if (amount == null) {
             throw new IllegalArgumentException("The column '" + column + "' is empty");
         }
         return amount;
     }
 
-    private BigDecimal optional(String[] values, String column) {
+    private BigDecimal optional(String[] values, boolean[] numbers, String column) {
         String value = value(values, column);
-        return value == null ? null : AmountParser.parse(value);
+        if (value == null) {
+            return null;
+        }
+        return numbers[indexes.get(column)] ? new BigDecimal(value) : AmountParser.parse(value, decimalMark);
     }
 
     private LocalDate date(String[] values) {

@@ -89,6 +89,36 @@ class StatementParsersTest {
         }
 
         @Test
+        @DisplayName("1.234,56 shows how 1.500 before and after it has to be read, and nothing else is guessed")
+        void unclearAmounts() {
+            assertThat(parse(parser, "date;amount\n2026-03-01;1.500\n2026-03-01;7\n2026-03-01;1.234,56\n2026-03-01;-2.000\n").amounts())
+                    .containsExactly("1500", "7", "1234.56", "-2000");
+            assertThat(parse(parser, "date;debit;credit\n2026-03-01;1,500;\n2026-03-01;;12.50\n").amounts()).containsExactly("-1500", "12.50");
+            assertThatThrownBy(() -> parse(parser, "date;amount\n2026-03-01;7\n2026-03-01;1.500\n2026-03-01;250\n"))
+                    .isInstanceOf(StatementFormatException.class).hasMessageStartingWith("Line 3: The amount '1.500' can be read in two ways");
+            assertThatThrownBy(() -> parse(parser, "date;amount\n2026-03-01;12,50\n2026-03-01;12.50\n"))
+                    .isInstanceOf(StatementFormatException.class).hasMessageStartingWith("Line 3: The amount '12.50' has its decimals behind '.'");
+        }
+
+        @Test
+        @DisplayName("an unclear date and an unclear amount wait for each other")
+        void unclearDateAndAmount() {
+            Result result = parse(parser, "date;amount\n03/04/2026;1.500\n25/04/2026;7\n01/04/2026;0,50\n02/04/2026;8\n");
+            assertThat(result.amounts()).containsExactly("1500", "7", "0.50", "8");
+            assertThat(result.rows.getFirst().date()).isEqualTo("2026-04-03");
+        }
+
+        @Test
+        @DisplayName("a file does not wait for ever in the memory for an amount that shows the decimals")
+        void waitsOnlySoLong() {
+            String rows = "2026-03-01;7\n";
+            String start = "date;amount\n2026-03-01;1.500\n";
+            String end = "2026-03-01;0,50\n";
+            assertThat(parse(parser, start + rows.repeat(TableReader.MAX_WAIT_FOR_AMOUNT - 1) + end).rows).hasSize(TableReader.MAX_WAIT_FOR_AMOUNT + 1);
+            assertThatThrownBy(() -> parse(parser, start + rows.repeat(TableReader.MAX_WAIT_FOR_AMOUNT) + end)).hasMessageStartingWith("Line 2: The amount '1.500'");
+        }
+
+        @Test
         void headerInTheLanguageOfTheBankAndFurtherDown() {
             ParsedRow row = parse(parser, """
                     Konto;1234567;;;
@@ -156,6 +186,24 @@ class StatementParsersTest {
             assertThat(result.amounts()).containsExactly("1234.5", "-1000.00");
             assertThat(result.rows).extracting(ParsedRow::date)
                     .containsExactly(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 2));
+        }
+
+        @Test
+        @DisplayName("a number of Excel is never unclear, and says nothing about amounts that are text")
+        void numbersAndTexts() throws IOException {
+            var out = new ByteArrayOutputStream();
+            try (var workbook = new Workbook(out, "test", "1.0")) {
+                var sheet = workbook.newWorksheet("s");
+                sheet.value(0, 0, "date");
+                sheet.value(0, 1, "amount");
+                Object[] amounts = {1.125, "1.500", 12.5, "1.234,56"};
+                for (int i = 0; i < amounts.length; i++) {
+                    sheet.value(i + 1, 0, "2026-03-01");
+                    if (amounts[i] instanceof Double number) sheet.value(i + 1, 1, number);
+                    else sheet.value(i + 1, 1, (String) amounts[i]);
+                }
+            }
+            assertThat(parse(parser, out.toByteArray()).amounts()).containsExactly("1.125", "1500", "12.5", "1234.56");
         }
 
         @Test

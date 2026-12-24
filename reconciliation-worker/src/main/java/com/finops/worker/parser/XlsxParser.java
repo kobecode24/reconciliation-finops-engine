@@ -55,10 +55,12 @@ public class XlsxParser implements StatementParser {
             while (rows.hasNext()) {
                 Row row = rows.next();
                 String[] values = new String[header.length];
+                boolean[] numbers = new boolean[header.length];
                 for (int i = 0; i < header.length; i++) {
                     values[i] = i == table.dateColumn() ? date(row, i) : text(row, i);
+                    numbers[i] = row.getOptionalCell(i).map(cell -> cell.getType() == CellType.NUMBER).orElse(false);
                 }
-                table.read(row.getRowNum(), values);
+                table.read(row.getRowNum(), values, numbers);
             }
             table.finish();
         } catch (ExcelReaderException | IOException | UncheckedIOException e) {

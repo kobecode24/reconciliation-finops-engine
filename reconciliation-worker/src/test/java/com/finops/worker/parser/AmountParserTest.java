@@ -94,12 +94,27 @@ class AmountParserTest {
                 .isEqualByComparingTo(BigDecimal.ZERO);
     }
 
-    @Test
-    @DisplayName("Ambiguous single comma + 3 digits = US thousands (1,500 → 1500)")
-    void testAmbiguousSingleCommaThousands() {
-        // "1,500" — single comma with exactly 3 digits after → US thousands convention
-        assertThat(AmountParser.parse("1,500"))
-                .isEqualByComparingTo(new BigDecimal("1500"));
+    @ParameterizedTest
+    @ValueSource(strings = {"1.500", "1,500", "-12.345", "(999,999)", "1.500 DR", "+1.500"})
+    @DisplayName("an amount that can be 1500 or 1.5 is refused, unless the file has shown what is right")
+    void unclear(String value) {
+        assertThatThrownBy(() -> AmountParser.parse(value)).isInstanceOf(AmountParser.UnclearAmountException.class)
+                .hasMessageContaining(value).hasMessageContaining("two decimals");
+        char mark = value.contains(".") ? '.' : ',';
+        BigDecimal small = AmountParser.parse(value, mark);
+        BigDecimal large = AmountParser.parse(value, mark == '.' ? ',' : '.');
+        assertThat(large).isEqualByComparingTo(small.movePointRight(3));
+        assertThat(AmountParser.decimalMarkOf(value)).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"0.500|0.5|.", "0,500|0.5|,", "1234.500|1234.5|.", "1234,500|1234.5|,", "12,50|12.5|,", "1.234,56|1234.56|,",
+            "1.234.567|1234567|,", "1,234,567|1234567|.", "1 500,125|1500.125|,"})
+    @DisplayName("an amount that shows where its decimals are is clear")
+    void clear(String value, BigDecimal expected, char mark) {
+        assertThat(AmountParser.parse(value)).isEqualByComparingTo(expected);
+        assertThat(AmountParser.decimalMarkOf(value)).isEqualTo(mark);
+        assertThatThrownBy(() -> AmountParser.parse(value, mark == '.' ? ',' : '.')).hasMessageContaining("others in this file");
     }
 
     @Test
