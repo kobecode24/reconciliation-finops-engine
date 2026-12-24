@@ -65,6 +65,12 @@ check "security groups, all without a port that is open to the internet" "True 0
   --query "[length(SecurityGroups)>=\`2\`, length(SecurityGroups[].IpPermissions[] | [?contains(IpRanges[].CidrIp, '0.0.0.0/0') || contains(Ipv6Ranges[].CidrIpv6, '::/0')])]"
 check "retention of the archive" "7" s3api get-object-lock-configuration --bucket "$name-archive-123456789012" \
   --query 'ObjectLockConfiguration.Rule.DefaultRetention.Years'
+# The fake speaks HTTP without encryption, which the buckets must refuse
+echo test >"$work/file"
+if aws s3api put-object --bucket "$name-files-123456789012" --key test --body "$work/file" >/dev/null 2>&1; then
+  echo "WRONG a bucket took a file over an unencrypted connection"; exit 1
+fi
+echo "ok    unencrypted upload refused"
 passwords=$(aws secretsmanager get-secret-value --secret-id "finops/$environment/app" --query SecretString --output text)
 python3 -c 'import json, sys
 state = open("terraform.tfstate").read()
@@ -77,7 +83,12 @@ run plan plan -detailed-exitcode "${settings[@]}"
 [[ $environment == demo ]] || exit 0 # the settings of production refuse to be destroyed
 
 echo "== destroy, with a file in the locked archive"
-echo test >"$work/file"
+aws s3api delete-bucket-policy --bucket "$name-archive-123456789012" # it would refuse the file, see above
 aws s3api put-object --bucket "$name-archive-123456789012" --key test --body "$work/file" >/dev/null
+version=$(aws s3api list-object-versions --bucket "$name-archive-123456789012" --query 'Versions[0].VersionId' --output text)
+if aws s3api delete-object --bucket "$name-archive-123456789012" --key test --version-id "$version" >/dev/null 2>&1; then
+  echo "WRONG a file could be deleted from the archive"; exit 1
+fi
+echo "ok    deleting a file from the archive refused"
 run destroy destroy -auto-approve "${settings[@]}"
 ./leftovers.sh

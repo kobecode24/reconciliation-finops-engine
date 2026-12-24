@@ -13,7 +13,7 @@ from urllib.parse import unquote
 import moto.eks.models
 from moto.ec2.models.launch_templates import LaunchTemplate
 from moto.eks.responses import EKSResponse
-from moto.s3.models import s3_backends
+from moto.s3.models import S3Backend, s3_backends
 from moto.server import DomainDispatcherApplication, create_backend_app
 from werkzeug.serving import run_simple
 
@@ -41,6 +41,15 @@ def create_version_without_own_tags(self, data, description):
 
 EKSResponse.create_nodegroup = create_nodegroup_completely
 LaunchTemplate.create_version = create_version_without_own_tags
+
+
+def put_object_lock_configuration(self, bucket_name, lock_enabled, mode=None, days=None, years=None):
+    """moto refuses this as soon as the bucket has files. AWS allows it."""
+    bucket = self.get_bucket(bucket_name)
+    bucket.default_lock_mode, bucket.default_lock_days, bucket.default_lock_years = mode, days, years
+
+
+S3Backend.put_object_lock_configuration = put_object_lock_configuration
 
 
 def arn(kind, cluster, name):

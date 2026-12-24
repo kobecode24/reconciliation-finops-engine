@@ -1,12 +1,7 @@
-# Passwords that only machines use. They are created here and never written to the state or to a plan
+# Passwords that the parts of the system share. They are created here and never written to the state or to a
+# plan. The operator of PostgreSQL makes its own, and the ones for mail and Slack are added by hand
 locals {
-  generated_passwords = [
-    "db-owner-password",
-    "app-db-password",
-    "ai-db-password",
-    "redis-password",
-    "keycloak-audit-client-secret",
-  ]
+  generated_passwords = ["redis-password", "keycloak-audit-client-secret"]
 }
 
 ephemeral "random_password" "app" {
