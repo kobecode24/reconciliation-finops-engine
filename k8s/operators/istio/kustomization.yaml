@@ -11,13 +11,14 @@ helmCharts:
     includeCRDs: true
     valuesInline:
       defaultRevision: default
+      # Istio sets it to Fail once it is running. Without this Argo CD would see a difference for ever
+      base: { validationFailurePolicy: Fail }
   - <<: *chart
     name: istiod
     releaseName: istiod
     valuesInline:
       profile: ambient
       global: { hub: docker.io/istio, logging: { level: "default:warn" } }
-      # Istio sets it to Fail once it is running. Without this Argo CD would see a difference for ever
       base: { validationFailurePolicy: Fail }
       autoscaleEnabled: false
       resources: { requests: { cpu: 50m, memory: 128Mi } }
