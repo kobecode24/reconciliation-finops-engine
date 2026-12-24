@@ -5,6 +5,7 @@ The commands are for Docker Compose. For Kubernetes see [below](#in-kubernetes).
 ## What happens by itself
 
 The services try again until it is back. Imports and runs go on where they were, for about ten minutes; after that they are marked as failed and have to be started again.
+A run that waits for a review or sends reminders waits as long as it takes.
 A connection that gets no answer is given up after 60 seconds. Messages in Kafka wait until it is back, without a limit and without ending up as dead letters.
 
 Docker Compose has one database and no backup: if its volume is lost, the data is gone.

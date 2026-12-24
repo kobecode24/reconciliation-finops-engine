@@ -78,7 +78,8 @@ Now they are saved in portions. And because one large run must not stop the work
 - A larger run gets the memory for itself.
 - A run that can never fit is refused with a message.
 
-How many fit depends on the length of their texts, which are counted: 550 bytes for each transaction plus its texts. With 768 MB that is about 1.3 million with 60 characters each.
+How many fit depends on the length of their texts, which are counted: 550 bytes for each transaction plus its texts, one byte for each Latin letter and two for others,
+for example Greek or Chinese. With 768 MB that is about 1.3 million transactions with 60 Latin letters each.
 
 ### Real payments
 

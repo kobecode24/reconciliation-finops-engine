@@ -95,6 +95,11 @@ CSV and Excel need a header line with `date` and `amount` (or `debit` and `credi
 usual names in German, Dutch, French, Spanish, Italian, Portuguese and Polish work too, and up to 20 lines may stand above the header. A column `source_type` with
 `BANK` or `ERP` makes one file hold both sides.
 
+If the amounts have no sign, a column such as `Af Bij`, `Debit/Credit` or `Soll/Haben` says where the money went.
+
+**Careful with whole thousands.** Points and commas are understood in both ways, `1,000.50` and `1.000,50`. But an amount with only one of them and three digits behind it can mean two things: `1.500` is read as
+1.50 and `1,500` as 1500. Export amounts with two decimals, or enter the balances: then a wrong amount is noticed.
+
 A date like 03/04/2026 means March 4th in one country and April 3rd in another. Another date in the same column, such as 25/04/2026, settles it. Without one the file is refused.
 
 Files to try, many of them from banks and anonymized, and a large case built from real payments: [samples](../samples/README.md).
