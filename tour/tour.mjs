@@ -18,14 +18,17 @@ import { promisify } from 'node:util'
 import { Film, HEIGHT, WIDTH } from './film.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = dirname(HERE)
-const { chromium, expect } = createRequire(join(ROOT, 'dashboard/package.json'))('@playwright/test')
+const playwright = createRequire(join(ROOT, 'dashboard/package.json'))('@playwright/test')
+// Everything shares one computer, so some answers take a while
+const PATIENCE = 60_000
+const expect = playwright.expect.configure({ timeout: PATIENCE })
 const URL = 'https://finops.localhost:8443', LOGIN = 'https://login.finops.localhost:8443/realms/finops'
 const watch = process.argv.includes('--watch'), wanted = process.argv.slice(2).filter(name => !name.startsWith('--'))
 const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const number = value => Number(value).toLocaleString('en-US')
 
 const film = new Film(join(tmpdir(), 'finops-tour'))
-const browser = await chromium.launch({ headless: !watch, executablePath: process.env.CHROMIUM_PATH })
+const browser = await playwright.chromium.launch({ headless: !watch, executablePath: process.env.CHROMIUM_PATH })
 let page, words = ['', ''], step = '', posterAt
 
 // ── What one sees ────────────────────────────────────────────────────
@@ -93,6 +96,7 @@ const look = async (target, seconds) => { await target.scrollIntoViewIfNeeded();
 
 async function open(address, state) {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, bypassCSP: true, viewport: { width: WIDTH, height: HEIGHT }, storageState: state })
+    context.setDefaultTimeout(PATIENCE)
     const opened = await context.newPage()
     opened.on('load', () => { if (opened === page) void draw() })
     await opened.goto(address)
@@ -110,7 +114,7 @@ async function person(name) {
     await opened.locator('#kc-login').click()
     await opened.locator('#password').fill(`${name}123`)
     await opened.locator('#kc-login').click()
-    await expect(opened.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 60_000 })
+    await expect(opened.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
     return opened
 }
 
@@ -257,7 +261,7 @@ const scenes = {
         await inputs.nth(0).setInputFiles(file('bank.csv', ['date,amount,counterparty,reference', ...bank]))
         await inputs.nth(1).setInputFiles(file('ledger.csv', ['date,amount,counterparty,reference', ...books]))
         await say('Two files, one question', 'SWIFT MT940, camt.053, BAI2, NACHA, ABA, CFONB, CNAB, Excel, CSV and scanned PDF are read.')
-        await expect(page.getByText('Imported', { exact: true })).toHaveCount(2, { timeout: 90_000 })
+        await expect(page.getByText('Imported', { exact: true })).toHaveCount(2)
         await page.getByLabel('From').fill(day(30))
         await page.getByLabel('To', { exact: true }).fill(day(1))
         await sleep(1.5)
@@ -281,13 +285,14 @@ const scenes = {
         if (!(await ai.first().innerText()).includes('gemma')) throw new Error('This suggestion is not from the model')
         await say('The AI suggests, a second person decides', `The model found that ${riddle[0]} is ${riddle[1]}. Its answer is checked before it gets here.`)
         await look(ai.first(), 5)
-        await click(ai.first().getByRole('button', { name: 'Approve' }), 1.5)
-        for (let left = await page.getByRole('article').count(); left > 0; left--) {
-            await click(page.getByRole('article').first().getByRole('button', { name: 'Approve' }), 1)
+        const waiting = page.getByRole('article')
+        for (let left = await waiting.count(); left > 0; left--) {
+            await click((await ai.count() ? ai : waiting).first().getByRole('button', { name: 'Approve' }), 0)
+            await expect(waiting).toHaveCount(left - 1)
         }
         await expect(page.getByText('Nothing is waiting.')).toBeVisible()
         await page.goto(reconciliation)
-        await expect(page.getByRole('button', { name: 'Sign off' })).toBeVisible({ timeout: 60_000 })
+        await expect(page.getByRole('button', { name: 'Sign off' })).toBeVisible()
         await say('Signed off', 'From now on this reconciliation cannot be changed. The report is stored with its check sum.', 1)
         await click('Sign off')
         await click(page.getByRole('dialog').getByRole('button', { name: 'Sign off' }))
@@ -300,7 +305,7 @@ const scenes = {
         await menu('Audit log')
         await say('Who did what, provable for years', 'Every entry contains the check sum of the one before. Changing one breaks the chain.', 2)
         await click('Check integrity', 0.5)
-        await expect(page.getByRole('status')).toContainText('unchanged', { timeout: 60_000 })
+        await expect(page.getByRole('status')).toContainText('unchanged')
         await sleep(3.5)
     },
 
@@ -402,7 +407,13 @@ page = undefined
 for (const [i, name] of chosen.entries()) {
     step = `${i + 1} / ${chosen.length}`
     console.log(`${Math.round((Date.now() - began) / 1000)} s: ${name}`)
-    await scenes[name]()
+    try {
+        await scenes[name]()
+    } catch (error) {
+        await page?.screenshot({ path: join(tmpdir(), 'finops-tour-error.png') })
+        console.error(`The scene "${name}" failed, see ${join(tmpdir(), 'finops-tour-error.png')}\n${error.message}`)
+        process.exit(1)
+    }
 }
 film.speed(Infinity)
 if (!watch) {

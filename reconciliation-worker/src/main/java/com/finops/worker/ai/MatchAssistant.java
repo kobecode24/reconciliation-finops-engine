@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -50,6 +51,9 @@ public class MatchAssistant {
     private static final int MAX_CELL = 140;
     /** "INV-1001", "RE 2026/17" without the "RE", "80273" */
     private static final Pattern NUMBER = Pattern.compile("(?:[A-Za-z]{1,5}-?)?\\d[\\d/-]{2,20}");
+    /** "candidate C1, ", "(C1)", but not the C1 in "INV-C1" */
+    private static final Pattern LABEL = Pattern.compile(
+            "(?<open> ?\\()?(?:candidate )?(?<![\\w-])C(?<number>\\d)\\b(?<close>\\))?(?<after>[,:]? )?");
 
     private final ChatModel chat;
     private final JsonMapper json;
@@ -87,7 +91,25 @@ public class MatchAssistant {
             }
             answers.add(answer);
         }
-        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), CONFIDENCE, answers.getFirst().analysis(), model));
+        return Optional.of(new Suggestion(candidate(answers.getFirst(), candidates), CONFIDENCE,
+                readable(answers.getFirst().analysis(), candidates), model));
+    }
+
+    /** The model speaks of "candidate C1". People only see the company, so its name has to stand there. */
+    private static String readable(String reason, List<Item> candidates) {
+        return LABEL.matcher(reason).replaceAll(label -> {
+            int index = Integer.parseInt(label.group("number")) - 1;
+            if (index < 0 || index >= candidates.size()) {
+                return Matcher.quoteReplacement(label.group());
+            }
+            String after = Objects.requireNonNullElse(label.group("after"), "");
+            if (label.group("open") != null && label.group("close") != null) {
+                return after; // 'Becker' (C1)
+            }
+            String name = Objects.requireNonNullElse(candidates.get(index).name(), "the item without a name");
+            boolean nameFollows = reason.substring(label.end()).replaceFirst("^['\"]", "").startsWith(name);
+            return nameFollows ? "" : Matcher.quoteReplacement(name + after); // candidate C1, 'Becker'
+        });
     }
 
     /** The answer of the model; the fields are generated in alphabetical order, so it thinks before it chooses. */

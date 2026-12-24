@@ -103,6 +103,15 @@ describe('reconciliation', () => {
         await waitFor(() => expect(post).toHaveBeenCalledWith('/runs/r1/matches', { transactionIds: ['t-2', 't-1'], reason: 'renamed' }))
     })
 
+    it('shows the items as soon as the matching has found them', async () => {
+        serve({ '/runs/r1': { ...run, status: 'MATCHING', matched: 0, open: 0 }, '/breaks': pageOf(), '/runs/r1/matches': pageOf() })
+        open()
+        expect(await screen.findByText('Nothing is open.')).toBeVisible()
+        serve({ '/runs/r1': { ...run, status: 'MATCHING' } })
+        expect(await screen.findByText('Sigma', undefined, { timeout: 4_000 })).toBeVisible()
+        expect(screen.queryByText('No matches.')).toBeNull()
+    })
+
     it('can be signed off by a checker, but not by a maker or with pending proposals', async () => {
         serve()
         open()

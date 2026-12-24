@@ -4,6 +4,8 @@ import com.finops.worker.matching.Item;
 import com.finops.worker.matching.Side;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -45,6 +47,20 @@ class MatchAssistantTest {
             assertThat(suggestion.reason()).isEqualTo("because 1");
             assertThat(suggestion.confidence()).isBetween(80, 99);
         });
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+            It is the same company as candidate C2, 'General Electric', by its name.  | It is the same company as 'General Electric', by its name.
+            It is the same company as 'General Electric' (C2) by its name.            | It is the same company as 'General Electric' by its name.
+            GE HEALTHCARE belongs to candidate C2.                                    | GE HEALTHCARE belongs to General Electric.
+            C1 does not fit, and invoice INV-C2 is not named.                         | Hansen Shipping does not fit, and invoice INV-C2 is not named.
+            It is C2: not C1, and there is no C7.                                     | It is General Electric: not Hansen Shipping, and there is no C7.
+            """)
+    @DisplayName("the reason names the company, not the label that only the model knows")
+    void readableReason(String answer, String reason) {
+        when(model.call(any(Prompt.class))).thenReturn(response("{\"analysis\": \"%s\", \"candidate\": \"C2\"}".formatted(answer)));
+        assertThat(assistant.suggest("?", CANDIDATES)).hasValueSatisfying(suggestion -> assertThat(suggestion.reason()).isEqualTo(reason));
     }
 
     @Test

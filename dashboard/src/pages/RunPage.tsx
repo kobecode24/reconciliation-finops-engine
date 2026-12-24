@@ -11,6 +11,9 @@ import { formatCurrency } from '@/lib/currency'
 import { useUserName } from '@/hooks/useLookups'
 import { RULE_NAMES, formatTime } from '@/lib/format'
 
+/** Part of the keys of the lists, so that they are loaded again together with the numbers above them. */
+const progress = (run: RunDetail) => `${run.status} ${run.matched} ${run.pending} ${run.open}`
+
 export function RunPage() {
     const { runId = '' } = useParams()
     const { roles } = useAuth()
@@ -96,7 +99,7 @@ function OpenItems({ run, canPropose }: { run: RunDetail; canPropose: boolean })
     const [selected, setSelected] = useState<Map<string, Break>>(new Map())
     const [matching, setMatching] = useState(false)
     const query = useQuery({
-        queryKey: ['breaks', 'run', run.id, page], queryFn: () => listBreaks({ runId: run.id, page, size: 20 }), placeholderData: keepPreviousData,
+        queryKey: ['breaks', 'run', run.id, page, progress(run)], queryFn: () => listBreaks({ runId: run.id, page, size: 20 }), placeholderData: keepPreviousData,
     })
     const toggle = (item: Break) => setSelected((current) => {
         const next = new Map(current)
@@ -145,7 +148,7 @@ function Matches({ run, canPropose }: { run: RunDetail; canPropose: boolean }) {
     const [shown, setShown] = useState<Match>()
     const [unmatching, setUnmatching] = useState<Match>()
     const query = useQuery({
-        queryKey: ['matches', run.id, page], queryFn: () => listMatches(run.id, page), placeholderData: keepPreviousData,
+        queryKey: ['matches', run.id, page, progress(run)], queryFn: () => listMatches(run.id, page), placeholderData: keepPreviousData,
     })
     return (
         <Card title="Matches">
