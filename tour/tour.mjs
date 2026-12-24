@@ -5,7 +5,7 @@
  * and failures are the proofs of k8s/prove.py and chaos/run.py.
  *
  *     make tour                               everything, about 45 minutes
- *     node tour/tour.mjs books review         only some scenes. Each one is a video of its own in tour/scenes, and in the
+ *     node tour/tour.mjs load failure         only some scenes. Each one is a video of its own in tour/scenes, and in the
  *                                             end all of them are joined, so one that failed can be repeated alone
  *     node tour/tour.mjs --watch              in a visible browser, without a video
  */
@@ -422,29 +422,30 @@ const scenes = {
 const HEAVY = ['real', 'load', 'release', 'failure']
 const recover = () => run('python3', ['-c', 'import sys; sys.path.insert(0, "chaos"); import cluster; cluster.wait_until_healed()'], { cwd: ROOT })
 
-const all = Object.keys(scenes), chosen = wanted.length ? all.filter(name => wanted.includes(name)) : all
-if (chosen.includes('review') && !chosen.includes('books')) throw new Error('The scene "review" needs "books"')
+// "review" decides about the reconciliation of "books", so there are only both together
+if (wanted.includes('books') || wanted.includes('review')) wanted.push('books', 'review')
+const all = Object.keys(scenes), chosen = all.filter(name => !wanted.length || wanted.includes(name))
 const folder = join(HERE, 'scenes'), video = name => join(folder, `${name}.mp4`), still = name => join(folder, `${name}.png`)
 mkdirSync(folder, { recursive: true })
 const began = Date.now(), failed = []
 for (const name of chosen) {
-    if (HEAVY.includes(name)) await recover()
     console.log(`${Math.round((Date.now() - began) / 1000)} s: ${name}`)
     page = undefined
     words = ['', '']
     speed = 1
     step = `${all.indexOf(name) + 1} / ${all.length}`
-    picture = Date.now() / 1000 + 3
+    picture = undefined
     take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
     try {
+        if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
+        if (HEAVY.includes(name)) await recover()
         await scenes[name]()
-        if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture))} s of video`)
+        if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture ?? Date.now() / 1000))} s of video`)
     } catch (error) {
         failed.push(name)
         rmSync(video(name), { force: true })
         await page?.screenshot({ path: join(tmpdir(), `finops-tour-${name}.png`) }).catch(() => { /* it is gone */ })
         console.error(`   failed, see ${join(tmpdir(), `finops-tour-${name}.png`)}: ${error.message}`)
-        if (name === 'books') chosen.splice(chosen.indexOf('review'), chosen.includes('review') ? 1 : 0)
     }
 }
 await browser.close()
