@@ -67,10 +67,10 @@ ask a person, and `expected.json` could not say exactly what has to come out.
 | Rows (ledger + bank) | Import | Matching | Heap of the worker | Result |
 |---|---|---|---|---|
 | 115,040 + 85,406 | 9 s | 24 s | 768 MB | as in `expected.json` |
-| 492,000 + 423,066 | 55 s | 159 s | 4 GB (1.5 GB in use) | as in `expected.json` |
+| 492,000 + 423,066 | 32 s | 133 s | 768 MB | as in `expected.json` |
 
-The number of matches of every rule and the number of open rows were compared too. `scripts/services.sh` gives the worker
-768 MB, which is not enough for the full case: the matching then fails for lack of memory.
+Before this data, the matching kept about twice as much in memory, and the full case failed with 768 MB. Generated rows with
+short texts had not shown that.
 
 **Terms.** The portal says "See Terms of Use" and names no open licence, so nothing of it is in this repository. We could
 not open the terms from the machine where this was made: read them before you publish anything made from the data. The
