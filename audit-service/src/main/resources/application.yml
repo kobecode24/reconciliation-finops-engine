@@ -57,6 +57,7 @@ audit:
   storage:
     bucket: ${AUDIT_BUCKET:finops-audit}
     retention: 2557d         # 7 years
+    lock-mode: ${AUDIT_LOCK_MODE:GOVERNANCE}   # or COMPLIANCE
   digest:
     cron: 0 5 0 * * *
   retention:

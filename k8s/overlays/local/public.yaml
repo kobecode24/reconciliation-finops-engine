@@ -1,0 +1,90 @@
+# The only way in: https://finops.localhost:8443. Browsers know that *.localhost is your own machine
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: public, namespace: gateway }
+spec:
+  gatewayClassName: istio
+  infrastructure:
+    parametersRef: { group: "", kind: ConfigMap, name: public-settings }
+  listeners:
+    - &listener
+      name: app
+      hostname: finops.localhost
+      port: 443
+      protocol: HTTPS
+      tls: { mode: Terminate, certificateRefs: [{ name: public }] }
+      allowedRoutes: &ours { namespaces: { from: Selector, selector: { matchExpressions: [{ key: kubernetes.io/metadata.name, operator: In, values: [finops, finops-monitoring, argocd, gitea] }] } } }
+    - { <<: *listener, name: login, hostname: login.finops.localhost }
+    - { <<: *listener, name: files, hostname: files.finops.localhost }
+    # For you, not for the users: Grafana, Argo CD, the mail that was sent and so on
+    - { <<: *listener, name: tools, hostname: "*.finops.localhost" }
+---
+# A fixed port that kind passes on to your machine, see k8s/cluster/kind.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: public-settings, namespace: gateway }
+data:
+  service: |
+    spec:
+      type: NodePort
+      ports:
+        - { name: status-port, port: 15021, targetPort: 15021 }
+        - { name: https, port: 443, targetPort: 443, nodePort: 30443 }
+  deployment: |
+    spec:
+      replicas: 2
+      template:
+        spec:
+          topologySpreadConstraints:
+            - topologyKey: topology.kubernetes.io/zone
+              maxSkew: 1
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } }
+          containers:
+            - name: istio-proxy
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+---
+# Nobody outside of this cluster trusts this certificate, so the browser warns once
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: { name: self-made, namespace: gateway }
+spec: { selfSigned: {} }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: public, namespace: gateway }
+spec:
+  secretName: public
+  dnsNames: [finops.localhost, "*.finops.localhost"]
+  issuerRef: { name: self-made }
+---
+# The browser uploads files directly to the storage, with a signed link
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: files, namespace: finops }
+spec:
+  parentRefs: [{ name: public, namespace: gateway, sectionName: files }]
+  rules: [{ matches: [{ path: { type: PathPrefix, value: /finops-batches } }], backendRefs: [{ name: minio, port: 9000 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: login-admin, namespace: finops }
+spec:
+  parentRefs: [{ name: public, namespace: gateway, sectionName: login }]
+  rules: [{ backendRefs: [{ name: keycloak-service, port: 8080 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: mail, namespace: finops }
+spec:
+  parentRefs: [{ name: public, namespace: gateway, sectionName: tools }]
+  hostnames: [mail.finops.localhost]
+  rules: [{ backendRefs: [{ name: mailpit, port: 8025 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: temporal, namespace: finops }
+spec:
+  parentRefs: [{ name: public, namespace: gateway, sectionName: tools }]
+  hostnames: [temporal.finops.localhost]
+  rules: [{ backendRefs: [{ name: temporal-ui, port: 8080 }] }]

@@ -1,0 +1,94 @@
+# Shows the mails instead of sending them
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: mailpit }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mailpit }
+spec:
+  selector: { app: mailpit }
+  ports: [{ name: tcp-smtp, port: 1025 }, { name: http, port: 8025 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mailpit, labels: { part: tools } }
+spec:
+  selector: { matchLabels: { app: mailpit } }
+  template:
+    metadata: { labels: { app: mailpit } }
+    spec:
+      serviceAccountName: mailpit
+      containers:
+        - name: mailpit
+          image: docker.io/axllent/mailpit:v1.35.1
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { cpu: 200m, memory: 128Mi } }
+---
+# Shows the workflows
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: temporal-ui }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: temporal-ui }
+spec:
+  selector: { app: temporal-ui }
+  ports: [{ name: http, port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: temporal-ui, labels: { part: tools } }
+spec:
+  selector: { matchLabels: { app: temporal-ui } }
+  template:
+    metadata: { labels: { app: temporal-ui } }
+    spec:
+      serviceAccountName: temporal-ui
+      enableServiceLinks: false
+      containers:
+        - name: temporal-ui
+          image: docker.io/temporalio/ui:2.61.0
+          env: [{ name: TEMPORAL_ADDRESS, value: "temporal:7233" }]
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { cpu: 200m, memory: 128Mi } }
+---
+# Invents files for the button "Demo data"
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: synthetic-api }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: synthetic-api }
+spec:
+  selector: { app: synthetic-api }
+  ports: [{ name: http, port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: synthetic-api, labels: { part: tools } }
+spec:
+  selector: { matchLabels: { app: synthetic-api } }
+  template:
+    metadata: { labels: { app: synthetic-api } }
+    spec:
+      serviceAccountName: synthetic-api
+      enableServiceLinks: false
+      containers:
+        - name: synthetic-api
+          image: finops/data-synthesis-service
+          envFrom: [{ configMapRef: { name: global-config } }]
+          env:
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
+          readinessProbe: { tcpSocket: { port: 8000 }, periodSeconds: 5 }
+          resources: { requests: { cpu: 20m, memory: 96Mi }, limits: { cpu: 500m, memory: 384Mi } }
+---
+# The model runs next to the cluster, in Docker
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: model }
+spec:
+  podSelector: { matchLabels: { app: reconciliation-worker } }
+  policyTypes: [Egress]
+  egress: [{ to: [{ ipBlock: { cidr: 172.16.0.0/12 } }], ports: [{ port: 11434 }] }]

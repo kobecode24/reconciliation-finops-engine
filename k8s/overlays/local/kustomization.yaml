@@ -1,132 +1,77 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
-namespace: finops
-
-# The whole system in a cluster on your own machine, see "Kubernetes" in docs/getting-started.md
+# The whole system in a cluster on your own machine, see k8s/README.md
+# What names no namespace of its own goes to finops: Argo CD puts it there, see k8s/argocd/apps
 resources:
-  - ../../base
   - ../../platform
-
-# Passwords for your own machine only. Elsewhere this secret is created outside of the repository
-secretGenerator:
-  - name: finops-secrets
-    literals:
-      - db-owner-user=finops
-      - db-owner-password=finops_secret
-      - app-db-password=finops_app_secret
-      - ai-db-password=finops_ai_secret
-      - redis-password=redis_secret
-      - storage-access-key=finops_minio
-      - storage-secret-key=minio_secret_key
-      - keycloak-audit-client-secret=audit-secret
-      - mail-username=
-      - mail-password=
-
-patches:
-  # The databases run in this namespace too, and an update starts new pods before it stops the old ones
-  - target: { kind: ResourceQuota, name: finops-quota }
-    patch: |-
-      - { op: replace, path: /spec/hard/limits.cpu, value: "32" }
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: api-gateway
-        namespace: finops
-      spec:
-        replicas: 1
-        template:
-          spec:
-            containers:
-              - name: api-gateway
-                resources:
-                  requests:
-                    memory: 256Mi
-                    cpu: 100m # little is reserved, so that everything fits on one machine with 4 cores
-                  limits:
-                    memory: 512Mi
-                    cpu: 400m
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: reconciliation-worker
-        namespace: finops
-      spec:
-        replicas: 1
-        template:
-          spec:
-            containers:
-              - name: reconciliation-worker
-                resources:
-                  requests:
-                    memory: 384Mi
-                    cpu: 100m
-                  limits:
-                    memory: 1Gi
-                    cpu: 500m
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: audit-service
-        namespace: finops
-      spec:
-        replicas: 1
-        template:
-          spec:
-            containers:
-              - name: audit-service
-                resources: { requests: { cpu: 100m } }
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: notification-service
-        namespace: finops
-      spec:
-        replicas: 1
-        template:
-          spec:
-            containers:
-              - name: notification-service
-                resources: { requests: { cpu: 100m } }
+  - ../../services
+  - public.yaml
+  - minio.yaml
+  - tools.yaml
+  - realm.json
 
 configMapGenerator:
-  - name: postgres-scripts
-    files: [../../../docker/postgres/create-roles.sh]
-  - name: keycloak-realm
-    files: [../../../keycloak/realm-export.json]
   - name: global-config
     literals:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/finops
-      - TEMPORAL_TARGET=temporal:7233
-      - MINIO_ENDPOINT=http://minio:9000
-      - REDIS_HOST=redis
-      - MAIL_HOST=mailpit
-      - KEYCLOAK_ISSUER_URI=http://keycloak:8080/realms/finops
-      - KEYCLOAK_URL=http://keycloak:8080
-      - CORS_ALLOWED_ORIGINS=http://localhost:5173
-      - DASHBOARD_URL=http://localhost:5173
-      - WORKER_BASE_URL=http://reconciliation-worker:8081
+      - DASHBOARD_URL=https://finops.localhost:8443
+      - CORS_ALLOWED_ORIGINS=https://finops.localhost:8443
+      - KEYCLOAK_ISSUER_URI=https://login.finops.localhost:8443/realms/finops
+      - KEYCLOAK_JWKS_URI=http://keycloak-service:8080/realms/finops/protocol/openid-connect/certs
+      - KEYCLOAK_URL=http://keycloak-service:8080
+      - WORKER_BASE_URL=http://reconciliation-api:8081
       - AUDIT_BASE_URL=http://audit-service:8083
       - NOTIFICATION_WS_URL=http://notification-service:8082
-      - API_DOCS_ENABLED=true
+      - SYNTHESIS_BASE_URL=http://synthetic-api:8000
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-rw:5432/finops
+      - KAFKA_BOOTSTRAP_SERVERS=finops-kafka-bootstrap:9092
+      - KAFKA_BROKERS=finops-kafka-bootstrap:9092
+      - TEMPORAL_TARGET=temporal:7233
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_URL=http://minio:9000
+      - MINIO_PUBLIC_ENDPOINT=https://files.finops.localhost:8443
+      - MAIL_HOST=mailpit
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.finops-monitoring:4318
-      - AI_ENABLED=false
+      # The model runs in a container next to the cluster, see "The AI model" in k8s/README.md
+      - AI_ENABLED=true
+      - OLLAMA_BASE_URL=http://finops-ollama:11434
+  - name: dashboard-config
+    literals:
+      - GATEWAY_URL=http://api-gateway:8080 # not used, the public gateway sends /api there itself
+      - OIDC_AUTHORITY=https://login.finops.localhost:8443/realms/finops
+      - CONNECT_ORIGINS=https://login.finops.localhost:8443 https://files.finops.localhost:8443
 
+# k8s/cluster.sh builds, signs and pushes them, and writes their check sums here in the copy that Argo CD reads
 images:
-  - name: finops/api-gateway
-    newTag: local
-    newName: finops/api-gateway
-  - name: finops/reconciliation-worker
-    newTag: local
-    newName: finops/reconciliation-worker
-  - name: finops/audit-service
-    newTag: local
-    newName: finops/audit-service
-  - name: finops/notification-service
-    newTag: local
-    newName: finops/notification-service
+  - { name: finops/api-gateway, newName: finops-registry:5000/finops/api-gateway, newTag: local }
+  - { name: finops/reconciliation-worker, newName: finops-registry:5000/finops/reconciliation-worker, newTag: local }
+  - { name: finops/audit-service, newName: finops-registry:5000/finops/audit-service, newTag: local }
+  - { name: finops/notification-service, newName: finops-registry:5000/finops/notification-service, newTag: local }
+  - { name: finops/dashboard, newName: finops-registry:5000/finops/dashboard, newTag: local }
+  - { name: finops/data-synthesis-service, newName: finops-registry:5000/finops/data-synthesis-service, newTag: local }
+  - { name: finops/minio, newName: finops-registry:5000/finops/minio, newTag: local }
+
+patches:
+  - patch: |-
+      apiVersion: k8s.keycloak.org/v2beta1
+      kind: Keycloak
+      metadata: { name: keycloak }
+      spec: { hostname: { hostname: "https://login.finops.localhost:8443" } }
+  - patch: |-
+      apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata: { name: backups }
+      spec:
+        configuration:
+          endpointURL: http://minio:9000
+          s3Credentials:
+            accessKeyId: { name: storage, key: user }
+            secretAccessKey: { name: storage, key: password }
+  # The pods next to the services have to follow the strictest pod rules too
+  - target: { kind: Deployment, labelSelector: part=tools }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: { runAsNonRoot: true, runAsUser: 1001, seccompProfile: { type: RuntimeDefault } }
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext
+        value: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      - { op: add, path: /spec/template/spec/automountServiceAccountToken, value: false }

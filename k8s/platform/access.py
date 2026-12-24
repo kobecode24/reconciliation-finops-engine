@@ -27,6 +27,7 @@ PODS = {
     "keycloak": ("finops", {"app": "keycloak"}, "keycloak"),
     "redis": ("finops", {"app": "redis"}, "redis"),
     "minio": ("finops", {"app": "minio"}, "minio"),
+    "minio-setup": ("finops", {"app": "minio-setup"}, "minio"),
     "mailpit": ("finops", {"app": "mailpit"}, "mailpit"),
     "keycloak-operator": ("finops", {"app.kubernetes.io/name": "keycloak-operator"}, "keycloak-operator"),
     "postgres-operator": ("cnpg-system", {"app.kubernetes.io/name": "cloudnative-pg"}, "cnpg-manager"),
@@ -38,7 +39,7 @@ PODS = {
     "otel-collector": ("finops-monitoring", {"app": "otel-collector"}, "otel-collector"),
 }
 SERVICES = ["api-gateway", "reconciliation-api", "reconciliation-worker", "audit-service", "notification-service"]
-CHECK_TOKENS = ["api-gateway", "reconciliation-api", "audit-service", "notification-service", "opa"]
+CHECK_TOKENS = ["api-gateway", "reconciliation-api", "audit-service", "notification-service", "opa", "synthetic-api"]
 USE_FILES = ["api-gateway", "reconciliation-api", "reconciliation-worker", "audit-service"]
 
 # target: {port: callers}
@@ -71,13 +72,13 @@ CALLS = {
     "temporal-ui": {8080: ["public-gateway"]},
     "keycloak": {8080: ["public-gateway", *CHECK_TOKENS, "keycloak-operator"], 9000: ["prometheus", "keycloak-operator"],
                  7800: ["keycloak"], 57800: ["keycloak"]},
-    "redis": {6379: ["api-gateway"]},
-    "minio": {9000: ["public-gateway", "minio", "postgres", "synthetic-api", "prometheus", *USE_FILES]},
+    "redis": {6379: ["api-gateway", "synthetic-api"]},
+    "minio": {9000: ["public-gateway", "minio", "minio-setup", "postgres", "synthetic-api", "prometheus", *USE_FILES]},
     "mailpit": {1025: ["notification-service"], 8025: ["public-gateway"]},
     "otel-collector": {4318: SERVICES, 4317: ["temporal"]},
 }
 # These talk to Kubernetes itself, whose address differs in every cluster
-KUBERNETES = ["postgres", "keycloak-operator"]
+KUBERNETES = ["postgres", "kafka", "keycloak-operator"]
 # The internet, without the private networks: exchange rates and real S3, and mail and Slack
 INTERNET = {"reconciliation-api": [443], "reconciliation-worker": [443], "api-gateway": [443], "audit-service": [443],
             "postgres": [443], "notification-service": [443, 587]}

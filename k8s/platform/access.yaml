@@ -181,6 +181,10 @@ spec:
   egress:
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
       ports: [{ port: 9092 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: keycloak } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }, { port: 15008 }]
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
       ports: [{ port: 9000 }, { port: 15008 }]
   policyTypes: [Ingress, Egress]
@@ -264,6 +268,7 @@ spec:
   egress:
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { strimzi.io/name: finops-kafka } } }]
       ports: [{ port: 9090 }, { port: 9091 }, { port: 15008 }]
+    - { ports: [{ port: 443 }, { port: 6443 }] } # Kubernetes
   policyTypes: [Ingress, Egress]
 ---
 apiVersion: networking.k8s.io/v1
@@ -341,6 +346,8 @@ spec:
       ports: [{ port: 8080 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: opa } } }]
       ports: [{ port: 8080 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: synthetic-api } } }]
+      ports: [{ port: 8080 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app.kubernetes.io/name: keycloak-operator } } }]
       ports: [{ port: 8080 }, { port: 9000 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
@@ -363,6 +370,8 @@ spec:
     - { from: [{ ipBlock: { cidr: 169.254.7.127/32 } }] }
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: api-gateway } } }]
       ports: [{ port: 6379 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: synthetic-api } } }]
+      ports: [{ port: 6379 }, { port: 15008 }]
   policyTypes: [Ingress]
 ---
 apiVersion: networking.k8s.io/v1
@@ -375,6 +384,8 @@ spec:
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateway } }, podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: public } } }]
       ports: [{ port: 9000 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio-setup } } }]
       ports: [{ port: 9000 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
       ports: [{ port: 9000 }, { port: 15008 }]
@@ -394,6 +405,16 @@ spec:
     - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
       ports: [{ port: 9000 }, { port: 15008 }]
   policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: minio-setup }
+spec:
+  podSelector: { matchLabels: { app: minio-setup } }
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: minio } } }]
+      ports: [{ port: 9000 }, { port: 15008 }]
+  policyTypes: [Egress]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -684,6 +705,7 @@ spec:
               - cluster.local/ns/finops/sa/audit-service
               - cluster.local/ns/finops/sa/notification-service
               - cluster.local/ns/finops/sa/opa
+              - cluster.local/ns/finops/sa/synthetic-api
               - cluster.local/ns/finops/sa/keycloak-operator
       to: [{ operation: { ports: ["8080"] } }]
     - from:
@@ -714,6 +736,7 @@ spec:
         - source:
             principals:
               - cluster.local/ns/finops/sa/api-gateway
+              - cluster.local/ns/finops/sa/synthetic-api
       to: [{ operation: { ports: ["6379"] } }]
 ---
 apiVersion: security.istio.io/v1

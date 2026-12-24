@@ -27,7 +27,7 @@ spec:
       containers:
         - name: temporal
           image: docker.io/temporalio/server:1.33.0
-          env: &database
+          env:
             - { name: DB, value: postgres12 }
             - { name: DB_PORT, value: "5432" }
             - { name: POSTGRES_SEEDS, value: postgres-rw }
@@ -67,6 +67,11 @@ spec:
         - name: setup
           image: docker.io/temporalio/admin-tools:1.33.0
           command: [sh, /scripts/setup.sh]
-          env: *database
+          env:
+            - { name: POSTGRES_SEEDS, value: postgres-rw }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: username } }
+            - name: POSTGRES_PWD
+              valueFrom: { secretKeyRef: { name: postgres-temporal-password, key: password } }
           volumeMounts: [{ name: scripts, mountPath: /scripts }]
       volumes: [{ name: scripts, configMap: { name: temporal-scripts } }]

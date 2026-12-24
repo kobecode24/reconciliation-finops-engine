@@ -25,11 +25,15 @@ public class ObjectStore {
     private final S3Client s3;
     private final String bucket;
     private final Duration retention;
+    private final ObjectLockMode lockMode;
 
+    /** @param lockMode with COMPLIANCE not even an administrator can delete something early, with GOVERNANCE one can */
     public ObjectStore(Storage storage, @Value("${audit.storage.bucket}") String bucket,
-                       @Value("${audit.storage.retention}") Duration retention) {
+                       @Value("${audit.storage.retention}") Duration retention,
+                       @Value("${audit.storage.lock-mode}") ObjectLockMode lockMode) {
         this.bucket = bucket;
         this.retention = retention;
+        this.lockMode = lockMode;
         this.s3 = storage.connect(S3Client.builder()).build();
     }
 
@@ -41,7 +45,7 @@ public class ObjectStore {
             s3.createBucket(request -> request.bucket(bucket).objectLockEnabledForBucket(true));
         }
         s3.putObject(request -> request.bucket(bucket).key(key)
-                .objectLockMode(ObjectLockMode.GOVERNANCE)
+                .objectLockMode(lockMode)
                 .objectLockRetainUntilDate(Instant.now().plus(retention)), content);
     }
 

@@ -1,0 +1,95 @@
+# The file storage on your own machine: three servers with two disks each, and one of them may fail. In AWS this is S3
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: minio }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: minio }
+spec:
+  selector: { app: minio }
+  ports: [{ name: http, port: 9000 }]
+---
+# The servers find each other with this one, also before they are ready
+apiVersion: v1
+kind: Service
+metadata: { name: minio-servers }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: minio }
+  ports: [{ name: http, port: 9000 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: minio }
+spec:
+  serviceName: minio-servers
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: minio } }
+  template:
+    metadata: { labels: { app: minio } }
+    spec:
+      serviceAccountName: minio
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - { topologyKey: topology.kubernetes.io/zone, labelSelector: { matchLabels: { app: minio } } }
+      containers:
+        - name: minio
+          image: finops/minio
+          args: [server, "http://minio-{0...2}.minio-servers.finops.svc.cluster.local:9000/data{0...1}"]
+          env:
+            - { name: MINIO_ROOT_USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
+            - { name: MINIO_PROMETHEUS_AUTH_TYPE, value: public }
+            - { name: MC_CONFIG_DIR, value: /tmp/mc }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          ports: [{ name: http, containerPort: 9000 }]
+          readinessProbe: { httpGet: { path: /minio/health/ready, port: 9000 }, periodSeconds: 3 }
+          volumeMounts:
+            - { name: data0, mountPath: /data0 }
+            - { name: data1, mountPath: /data1 }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { cpu: "1", memory: 768Mi }
+      volumes: [{ name: tmp, emptyDir: {} }]
+  volumeClaimTemplates:
+    - metadata: { name: data0 }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+    - metadata: { name: data1 }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-setup
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 20
+  template:
+    metadata: { labels: { app: minio-setup } }
+    spec:
+      serviceAccountName: minio
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: buckets
+          image: finops/minio
+          command: [sh, -ec]
+          args:
+            - |
+              until mc alias set storage http://minio:9000 "$USER" "$PASSWORD"; do sleep 2; done
+              mc mb --ignore-existing storage/finops-batches storage/finops-backups
+          env:
+            - { name: USER, valueFrom: { secretKeyRef: { name: storage, key: user } } }
+            - { name: PASSWORD, valueFrom: { secretKeyRef: { name: storage, key: password } } }
+            - { name: MC_CONFIG_DIR, value: /tmp/mc }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
