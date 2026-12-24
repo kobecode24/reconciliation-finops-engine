@@ -28,7 +28,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 
 | | Result | How |
 |---|---|---|
-| Speed | 1,000,000 transactions in 3 min 21 s, with 768 MB of heap | [Load test](docs/load-test.md) |
+| Speed | 1,000,000 generated transactions in 3 min 21 s, with 768 MB of heap. Real ones need more memory | [Load test](docs/load-test.md) |
 | Users | 500 at the same time: no errors, P99 1.4 s. Before the fixes: 85% errors, 21.9 s | [Load test](docs/load-test.md) |
 | Failures | Worker, Kafka broker, database, network or storage fails: 5 of 5 survived, nothing lost or doubled | [Chaos report](docs/chaos-report.md) |
 | AI | 124 of 128 proposals right (97%), finds 84% of the matches that the rules cannot find | [AI evaluation](docs/ai-evaluation.md) |
