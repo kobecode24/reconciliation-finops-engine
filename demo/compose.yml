@@ -1,0 +1,294 @@
+# The demo on a laptop: everything runs in containers, and only one address is open. Start it with
+# "make demo". On a server compose.server.yml comes on top, see README.md.
+#
+# The databases are those of ../docker-compose.yml, with less memory and without open ports.
+name: finops-demo
+
+x-java: &java
+  restart: unless-stopped
+  environment: &java-environment
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+    DB_HOST: postgres
+    DB_PORT: 5432
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finops_secret}   # the owner of the tables, for the migrations
+    APP_DB_PASSWORD: ${APP_DB_PASSWORD:-finops_app_secret}
+    AI_DB_PASSWORD: ${AI_DB_PASSWORD:-finops_ai_secret}
+    KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    REDIS_HOST: redis
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secret}
+    MINIO_ENDPOINT: http://minio:9000
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_key}
+    # The first is the address in the tokens, the second the one the containers can reach
+    KEYCLOAK_ISSUER_URI: ${ORIGIN:-http://localhost:8090}/auth/realms/finops
+    KEYCLOAK_JWKS_URI: http://keycloak:8080/auth/realms/finops/protocol/openid-connect/certs
+    CORS_ALLOWED_ORIGINS: ${ORIGIN:-http://localhost:8090}
+    MANAGEMENT_TRACING_EXPORT_ENABLED: "false"   # nobody collects the traces here
+    LOGGING_LEVEL_COM_FINOPS: INFO
+
+# Empty: the password is the name plus "123", like in the rest of the project
+x-users: &users
+  ORIGIN: ${ORIGIN:-http://localhost:8090}
+  LOADER_SECRET: ${LOADER_SECRET:-loader-secret}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  MAKER_PASSWORD: ${MAKER_PASSWORD:-}
+  CHECKER_PASSWORD: ${CHECKER_PASSWORD:-}
+  GLOBEX_MAKER_PASSWORD: ${GLOBEX_MAKER_PASSWORD:-}
+  GLOBEX_CHECKER_PASSWORD: ${GLOBEX_CHECKER_PASSWORD:-}
+
+x-health: &health
+  interval: 5s
+  timeout: 5s
+  retries: 60
+  start_period: 10s
+
+services:
+
+  # ── Databases and so on ───────────────────────────────────────
+
+  postgres:
+    extends: { file: ../docker-compose.yml, service: postgres }
+    container_name: !reset null
+    ports: !reset []
+    command: !override [postgres, -c, shared_buffers=128MB, -c, max_connections=120]
+    restart: unless-stopped
+    mem_limit: 768m
+
+  postgres-roles:
+    extends: { file: ../docker-compose.yml, service: postgres-roles }
+    container_name: !reset null
+
+  redis:
+    extends: { file: ../docker-compose.yml, service: redis }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    mem_limit: 64m
+
+  minio:
+    extends: { file: ../docker-compose.yml, service: minio }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      GOMEMLIMIT: 256MiB
+    deploy: !reset null
+    mem_limit: 512m
+
+  minio-init:
+    extends: { file: ../docker-compose.yml, service: minio-init }
+    container_name: !reset null
+    environment:
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_key}
+
+  kafka:
+    extends: { file: ../docker-compose.yml, service: kafka }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    mem_limit: 768m
+
+  temporal:
+    extends: { file: ../docker-compose.yml, service: temporal }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "temporal --address $$(hostname -i):7233 operator namespace describe default"]
+    mem_limit: 512m
+
+  synthetic-api:
+    extends: { file: ../docker-compose.yml, service: synthetic-api }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      KEYCLOAK_ISSUER_URI: ${ORIGIN:-http://localhost:8090}/auth/realms/finops
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/auth/realms/finops/protocol/openid-connect/certs
+    mem_limit: 256m
+
+  # ── Login ─────────────────────────────────────────────────────
+
+  # The realm of the project with the address, the users and the passwords of this demo
+  realm:
+    image: python:3.13-slim-trixie
+    command: [python, /demo/realm.py]
+    environment:
+      <<: *users
+      GUEST: ${GUEST:-}
+    volumes:
+      - ./realm.py:/demo/realm.py:ro
+      - ../keycloak/realm-export.json:/demo/realm-export.json:ro
+      - realm:/realm
+
+  keycloak:
+    extends: { file: ../docker-compose.yml, service: keycloak }
+    container_name: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    command: !override [start, --import-realm]
+    environment:
+      KC_HOSTNAME: ${ORIGIN:-http://localhost:8090}/auth
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"        # HTTPS ends at the proxy in front
+      KC_PROXY_HEADERS: xforwarded
+      KC_CACHE: local
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx448m
+    volumes: !override
+      - realm:/opt/keycloak/data/import:ro
+    healthcheck: !override
+      <<: *health
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+    depends_on:
+      realm: { condition: service_completed_successfully }
+    mem_limit: 1g
+
+  # ── The four services ─────────────────────────────────────────
+
+  api-gateway:
+    <<: *java
+    image: finops/api-gateway:local
+    build: { context: .., dockerfile: api-gateway/Dockerfile }
+    environment:
+      <<: *java-environment
+      MINIO_PUBLIC_ENDPOINT: ${ORIGIN:-http://localhost:8090}
+      WORKER_BASE_URL: http://reconciliation-worker:8081
+      AUDIT_BASE_URL: http://audit-service:8083
+      NOTIFICATION_WS_URL: http://notification-service:8082
+      SYNTHESIS_BASE_URL: http://synthetic-api:8000
+      API_DOCS_ENABLED: "false"
+      APP_UPLOAD_MAX_SIZE: 5MB
+      RATE_LIMIT_PER_MINUTE: 3000    # per user, and all guests are the same one
+    healthcheck: { <<: *health, test: [CMD, wget, -qO-, "http://localhost:8080/actuator/health/readiness"] }
+    depends_on:
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+    mem_limit: 512m
+
+  reconciliation-worker:
+    <<: *java
+    image: finops/reconciliation-worker:local
+    build: { context: .., dockerfile: reconciliation-worker/Dockerfile }
+    environment:
+      <<: *java-environment
+      TEMPORAL_TARGET: temporal:7233
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://recorded-answers:11434}
+      # The dashboard and the audit log show this name next to every suggestion
+      AI_MODEL: ${AI_MODEL:-gemma4:e2b-it-qat (recorded)}
+      API_DOCS_ENABLED: "false"
+    healthcheck: { <<: *health, test: [CMD, wget, -qO-, "http://localhost:8081/actuator/health/readiness"] }
+    depends_on:
+      postgres-roles: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      temporal: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+      recorded-answers: { condition: service_healthy }
+    mem_limit: 1g
+
+  notification-service:
+    <<: *java
+    image: finops/notification-service:local
+    build: { context: .., dockerfile: notification-service/Dockerfile }
+    environment:
+      <<: *java-environment
+      EMAIL_ENABLED: "false"
+      DASHBOARD_URL: ${ORIGIN:-http://localhost:8090}
+    healthcheck: { <<: *health, test: [CMD, wget, -qO-, "http://localhost:8082/actuator/health/readiness"] }
+    depends_on:
+      kafka: { condition: service_healthy }
+    mem_limit: 448m
+
+  audit-service:
+    <<: *java
+    image: finops/audit-service:local
+    build: { context: .., dockerfile: audit-service/Dockerfile }
+    environment:
+      <<: *java-environment
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      KEYCLOAK_AUDIT_CLIENT_SECRET: ${KEYCLOAK_AUDIT_CLIENT_SECRET:-audit-secret}
+      API_DOCS_ENABLED: "false"
+    healthcheck: { <<: *health, test: [CMD, wget, -qO-, "http://localhost:8083/actuator/health/readiness"] }
+    depends_on:
+      postgres-roles: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+    mem_limit: 640m
+
+  # Answers like the language model, from a list of recorded answers
+  recorded-answers:
+    image: python:3.13-slim-trixie
+    command: [python, /answers/server.py]
+    user: "${RECORD_USER:-1000}"
+    restart: unless-stopped
+    environment:
+      RECORD_FROM: ${RECORD_FROM:-}   # only for "demo.sh record"
+      RECORD_MODEL: gemma4:e2b-it-qat
+    volumes:
+      - ./answers:/answers
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:11434/api/version')"]
+    mem_limit: 64m
+
+  # The real model instead of the recorded answers: make demo AI=real
+  ollama:
+    extends: { file: ../docker-compose.yml, service: ollama }
+    container_name: !reset null
+    ports: !reset []
+    profiles: [real-ai]
+    volumes: !override
+      - ollama_models:/root/.ollama
+
+  ollama-init:
+    extends: { file: ../docker-compose.yml, service: ollama-init }
+    container_name: !reset null
+    profiles: [real-ai]
+    entrypoint: !override [ollama, pull, "gemma4:e2b-it-qat"]
+
+  # ── The only open address ─────────────────────────────────────
+
+  # The dashboard. Its web server also passes on the login and the uploads, see edge.locations.template
+  dashboard:
+    image: finops/dashboard:local
+    build: ../dashboard
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+      OIDC_AUTHORITY: ${ORIGIN:-http://localhost:8090}/auth/realms/finops
+      CONNECT_ORIGINS: ""            # everything has the same address
+      GUEST_LOGIN: ${GUEST:-}
+      RESET_AT: ${RESET_AT:-}
+    ports: ["127.0.0.1:${DEMO_PORT:-8090}:8080"]
+    volumes:
+      - ./edge.locations.template:/etc/nginx/templates/edge.locations.template:ro
+      - ./limits.conf:/etc/nginx/conf.d/limits.conf:ro
+    healthcheck: { <<: *health, test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/"] }
+    depends_on:
+      api-gateway: { condition: service_healthy }
+      reconciliation-worker: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+      audit-service: { condition: service_healthy }
+      synthetic-api: { condition: service_healthy }
+    mem_limit: 64m
+
+  # Uploads the sample files and decides about them, as the users maker and checker would. Runs once
+  load:
+    image: python:3.13-slim-trixie
+    command: [python, -u, /demo/load.py]
+    user: "1000"
+    profiles: [load]
+    environment: *users
+    volumes:
+      - ./load.py:/demo/load.py:ro
+
+volumes:
+  postgres_data:
+  kafka_data:
+  minio_data:
+  realm:
+  ollama_models:

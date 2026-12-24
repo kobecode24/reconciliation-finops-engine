@@ -1,0 +1,30 @@
+# Added to the web server of the dashboard, so that the demo needs only one address.
+# The names are looked up again after 10 seconds, because a container can get another address
+resolver 127.0.0.11 valid=10s;
+client_max_body_size 1m;
+
+# Only the login of the application. The administration of Keycloak and the page where users manage
+# their account cannot be reached from outside
+location ~ ^/auth/(realms/finops/(protocol|login-actions|\.well-known)|resources)/ {
+    set $keycloak http://keycloak:8080;
+    proxy_pass $keycloak;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme_outside;
+    # Keycloak writes the address of the visitor into the audit log, where every guest could read it
+    proxy_set_header X-Forwarded-For "";
+    proxy_buffer_size 32k;
+    proxy_buffers 8 32k;
+}
+location /auth/ {
+    return 404;
+}
+
+# Uploads with a signed address
+location /finops-batches/ {
+    limit_except PUT { deny all; }
+    client_max_body_size 5m;
+    proxy_request_buffering off;
+    set $storage http://minio:9000;
+    proxy_pass $storage;
+    proxy_set_header Host $http_host;
+}

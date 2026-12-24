@@ -1,0 +1,26 @@
+{
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			read_body 60s
+		}
+	}
+}
+
+# For a name that ends with .localhost Caddy signs the certificate itself
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security max-age=31536000
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy dashboard:8080
+
+	# During the reset at night
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Retry-After 180
+		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="20"><title>FinOps demo</title><body style="font-family:sans-serif;max-width:32rem;margin:20vh auto;padding:0 1rem"><h1>One moment</h1><p>The demo is being set back to its sample data, which takes a few minutes. This page tries again by itself.</p></body></html>` 503
+	}
+}
