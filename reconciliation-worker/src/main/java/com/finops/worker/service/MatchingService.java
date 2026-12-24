@@ -43,10 +43,15 @@ public class MatchingService {
                    t.counterparty, t.description
             FROM transactions t
             """;
-    /** Long texts need more memory than everything else in a transaction. */
+    /**
+     * Long texts need more memory than everything else in a transaction. Java keeps a text with one byte
+     * for each character, but with two if a single one of them is not Latin, for example Greek or Chinese.
+     */
     private static final String SIZE = """
-            SELECT count(*) AS items, coalesce(sum(length(concat(t.transaction_ref, t.counterparty, t.description))), 0) AS characters
+            SELECT count(*) AS items,
+                   coalesce(sum(length(x.text) * CASE WHEN x.text ~ '[^\\u0001-\\u00ff]' THEN 2 ELSE 1 END), 0) AS text_bytes
             FROM transactions t
+            CROSS JOIN LATERAL (SELECT concat(t.transaction_ref, t.counterparty, t.description) AS text) x
             """;
 
     private final RunRepository runs;

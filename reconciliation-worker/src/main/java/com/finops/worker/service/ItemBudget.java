@@ -24,10 +24,10 @@ public class ItemBudget {
     /** Permits are kilobytes, because their number is an int. */
     private static final int UNIT = 1024;
 
-    /** @param characters length of all texts of the items together */
-    public record Size(long items, long characters) {
+    /** @param textBytes what all texts of the items need together */
+    public record Size(long items, long textBytes) {
         long bytes() {
-            return items * BYTES_PER_ITEM + characters;
+            return items * BYTES_PER_ITEM + textBytes;
         }
     }
 
