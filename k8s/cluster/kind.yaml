@@ -20,9 +20,11 @@ kubeadmConfigPatches:
   - |
     kind: ClusterConfiguration
     apiServer:
-      extraEnvs: # collects its garbage earlier, otherwise it takes 2 GB for the many kinds of the operators
-        - { name: GOGC, value: "30" }
-        - { name: GOMEMLIMIT, value: 1400MiB }
+      # Collects its garbage earlier, which saves memory. Not much earlier: with a limit close to what it really needs
+      # (about 1 GB for the many kinds of the operators) it did nothing else, and used two of four processor cores
+      extraEnvs:
+        - { name: GOGC, value: "50" }
+        - { name: GOMEMLIMIT, value: 2400MiB }
   - |
     kind: KubeletConfiguration
     failCgroupV1: false # Docker on older systems, for example some WSL2 installations
