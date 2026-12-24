@@ -14,6 +14,10 @@
 | `data-synthesis-service` | 8000 | makes demo files whose right answer is known. Python, only for tests and demos |
 | `dashboard` | 5173 | React |
 
+In Kubernetes the worker runs as two parts from the same program: `reconciliation-api` answers people and reads events, `reconciliation-worker` only runs workflows, one
+deployment per version ([why](adr/0013-pinned-workflow-versions.md)). There everything comes in through one address, and
+[the rights are checked at the entry too](adr/0015-rights-checked-twice.md).
+
 `common/` is code that the services share: tenants, tokens and dead-letter topics.
 
 ## From the file to the signed report

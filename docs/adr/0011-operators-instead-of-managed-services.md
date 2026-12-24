@@ -18,7 +18,9 @@ AWS. Files stay in S3 there, because MinIO speaks the same language.
 - Three operators more, which need updates themselves.
 - We are responsible for what AWS would do: backups and proof that they can be restored, updates, disk space, monitoring.
 - The Keycloak operator does not manage a database. Keycloak uses the PostgreSQL that is there anyway.
-- PostgreSQL needs three machines in three data centers for its three copies. CloudNativePG recommends machines of their own for databases.
+- PostgreSQL has three copies in three data centers. A change counts once it is on two of them, so losing one machine loses no data. The price is that every
+  change waits for a second machine, and that nothing can be written when only one copy is left.
+- CloudNativePG recommends machines of their own for databases. Here they share them with the services.
 
 ## What speaks against it
 

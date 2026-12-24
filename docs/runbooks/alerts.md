@@ -1,7 +1,14 @@
 # What to do when an alert fires
 
-Every alert in Slack links to its section here. The commands are for Docker Compose; in Kubernetes use
-`kubectl -n finops logs deploy/<service>` and `kubectl -n finops rollout restart deploy/<service>`.
+Every alert in Slack links to its section here. The commands are for Docker Compose. In Kubernetes:
+
+| | |
+|---|---|
+| Log | `kubectl -n finops logs -l app=<service> --tail 200` |
+| Restart | `kubectl -n finops delete pod -l app=<service>`, new ones start by themselves |
+| Change something | in Git. Argo CD reverts what is changed by hand |
+
+There the worker has two parts: `reconciliation-api` answers people and reads messages from Kafka, `reconciliation-worker` runs the imports and reconciliations.
 
 Start with the [overview](http://localhost:3000/d/finops-overview). From there: error in the
 [services](http://localhost:3000/d/finops-services), then *Explore → Loki*
@@ -58,7 +65,8 @@ See [database failover](database-failover.md). The services connect again by the
 
 New uploads are refused with *507* before long. Files that are being processed are not affected.
 
-1. How much is left? `docker exec finops-minio df -h /data`, in Kubernetes `kubectl -n finops exec minio-0 -- df -h /data`.
+1. How much is left? `docker exec finops-minio df -h /data`, in a local cluster `kubectl -n finops exec minio-0 -- df -h /data`, also for `minio-1` and
+   `minio-2`. In AWS the files are in S3, which does not fill up.
 2. Make the volume larger. Do not delete files of the bucket `finops-audit`: they have to be kept for seven years and are locked.
 3. The uploaded files in `finops-batches` are only needed to import them again. How long they are kept is a decision of the business.
 

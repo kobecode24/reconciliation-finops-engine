@@ -15,7 +15,8 @@ work to the new one, and removes the old one when its last workflow is done.
 ## Consequences
 
 - Workflow code can change without `if (version)` branches in it.
-- A new version first gets a small share of the new workflows. Going back means sending new work to the old version again.
+- A new version gets all new work at once. The controller could also start with a small share. Going back means sending new work to the old version again.
+- Only the workflows are split into versions. The part of the worker that answers people (`reconciliation-api`) is released like the other services.
 - During that time two or more versions run and need memory.
 - All versions share one database. A migration must leave everything in place that an older version still uses.
 - Not only the workflow: the steps (activities) of an old workflow also run on the old version.

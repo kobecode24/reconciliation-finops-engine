@@ -1,11 +1,11 @@
 # Kafka recovery
 
 Messages can always be sent again: every consumer ignores what it already knows. The commands are for Docker Compose;
-in Kubernetes put `kubectl -n finops exec kafka-0 --` in front instead of `docker exec finops-kafka`.
+in Kubernetes put `kubectl -n finops exec finops-broker-0 --` in front instead of `docker exec finops-kafka`. Other pods reach Kafka at `finops-kafka-bootstrap:9092`.
 
 | Consumer group | Reads | Service |
 |---|---|---|
-| `reconciliation-group` | `finops.batch.ingestion`, `finops.run.requests`, `synthesis.files.generated` | reconciliation-worker |
+| `reconciliation-group` | `finops.batch.ingestion`, `finops.run.requests`, `synthesis.files.generated` | reconciliation-worker, in Kubernetes `reconciliation-api` |
 | `audit-group` | `finops.audit.events` | audit-service |
 | `notification-websocket`, `notification-email`, `notification-slack` | `finops.notification.events` | notification-service |
 

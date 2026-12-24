@@ -19,8 +19,9 @@ would change our mind.
 | [12](0012-argo-cd.md) | Argo CD applies what is in Git, nobody applies by hand | Accepted |
 | [13](0013-pinned-workflow-versions.md) | A workflow stays on the version it started with | Accepted |
 | [14](0014-two-layers-of-network-rules.md) | Two layers of network rules | Accepted |
+| [15](0015-rights-checked-twice.md) | Rights are checked twice, at the entry and in the services | Accepted |
 
-Records 10 to 14 are decisions for the Kubernetes platform. What of it is built and proven is in the [roadmap](../ROADMAP.md), phase 6,
+Records 10 to 15 are decisions for the Kubernetes platform. What of it is built and proven is in the [roadmap](../ROADMAP.md), phase 6,
 and how to repeat it in [k8s/README.md](../../k8s/README.md).
 
 A new decision gets the next number. An old record is not rewritten when we change our mind: it is marked as replaced and links to the new one.

@@ -1,6 +1,6 @@
 # The database is gone
 
-The commands are for Docker Compose; in Kubernetes put `kubectl -n finops exec` and the name of the PostgreSQL pod in front instead of `docker exec finops-postgres`.
+The commands are for Docker Compose. For Kubernetes see [below](#in-kubernetes).
 
 ## What happens by itself
 
@@ -29,7 +29,7 @@ A service was killed during its migration and left the lock behind. First make s
 docker exec finops-postgres psql -U finops -c "UPDATE databasechangeloglock SET locked = false, lockgranted = NULL, lockedby = NULL WHERE id = 1"
 ```
 
-The worker and the audit service share this lock. The row 1000 belongs to Keycloak, which keeps its data in the same database.
+The worker and the audit service share this lock. The row 1000 belongs to Keycloak, which uses the same database in Docker Compose.
 
 ## After it is back
 
@@ -47,3 +47,35 @@ The worker and the audit service share this lock. The row 1000 belongs to Keyclo
 4. Is the audit log complete? *Audit* in the dashboard, **Check integrity**.
 
 No free connections although the database is running: [DatabasePoolExhausted](alerts.md#databasepoolexhausted).
+
+## In Kubernetes
+
+CloudNativePG runs three copies, `postgres-1` to `postgres-3`, each in another zone. The services write to the address `postgres-rw`, which always leads to the current main copy.
+
+If the main copy is lost, the operator makes another one the main copy. A change counts once it is on two of the three, so nothing confirmed is lost. With only one copy left, nothing can be written until a
+second one is back.
+
+Which one is the main copy, and are all three healthy?
+
+```bash
+kubectl -n finops get cluster postgres
+```
+
+```bash
+kubectl -n finops get pods -l cnpg.io/cluster=postgres -L cnpg.io/instanceRole
+```
+
+For the SQL above, use the pod with the role `primary`, for example:
+
+```bash
+kubectl -n finops exec -c postgres postgres-1 -- psql finops -c "SELECT count(*) FROM outbox_events"
+```
+
+**Backups** go to the bucket `finops-backups` through the Barman Cloud plugin: a full copy every night at 2:00 UTC, and all changes in between. They are kept for 14 days. When was the last one?
+
+```bash
+kubectl -n finops get backups
+```
+
+A backup is never restored over the running database. Create a new cluster from it (`bootstrap.recovery`), check it, and then let the services use that one:
+[CloudNativePG: recovery](https://cloudnative-pg.io/docs/1.25/recovery/).
