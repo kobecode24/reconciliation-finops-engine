@@ -17,8 +17,9 @@ going back.
 - The CI needs no access to the cluster.
 - A cluster can be built again from the repository. The local one starts from nothing in 20 minutes.
 - Measured there: a merge is live after 50 seconds, and a change by hand is put back after 14 seconds.
-- The first start needs an order: first data, rules and settings, then programs, then workers and public addresses. Without it the start stood still, because the workers waited for
-  tables that a program behind them in the line creates.
+- The first start needs an order: first data, rules and settings, then programs together with the address of the gateway, then workers and the other public addresses. Without it the start stood still, because the workers waited for
+  tables that a program behind them in the line creates. Later it stood still again, because the gateway and its public route waited for each other. Nothing reports such a circle,
+  only a start from nothing finds it.
 - It says "Healthy" about kinds of objects that it does not know. It needs a check for each of them, or a broken release looks fine.
 - Secrets do not belong into Git, so they need a way of their own. Argo CD's documentation advises to let the cluster fetch them.
 - Fields that another controller changes, such as the number of pods, have to be excluded. Otherwise the two fight.
