@@ -11,6 +11,7 @@ import http.cookiejar
 import json
 import re
 import secrets
+import socket
 import ssl
 import sys
 import urllib.error
@@ -24,6 +25,9 @@ REALM = f"{ORIGIN}/auth/realms/finops"
 TLS = ssl.create_default_context()
 if "--insecure" in sys.argv:
     TLS.check_hostname, TLS.verify_mode = False, ssl.CERT_NONE
+if urllib.parse.urlsplit(ORIGIN).hostname.endswith(".localhost"):  # browsers know these names, Python does not
+    lookup = socket.getaddrinfo
+    socket.getaddrinfo = lambda host, *rest, **more: lookup("127.0.0.1", *rest, **more)
 NOBODY = "00000000-0000-4000-8000-000000000000"
 failures = []
 
@@ -58,25 +62,21 @@ class Browser:
                  "code_challenge": challenge, "code_challenge_method": "S256", **more}
         return self.call("GET", f"{REALM}/protocol/openid-connect/auth?{urllib.parse.urlencode(query)}")
 
-    def login(self, password: str) -> str | None:
-        """:return: the code for the token, or None if the login was refused"""
-        _, headers, page = self.login_page()
+    def login(self, password: str, **more) -> str:
+        """:return: the address Keycloak leads to after the login, empty if it asks for something else"""
+        _, headers, page = self.login_page(**more)
         for form in ({"username": GUEST}, {"username": GUEST, "password": password}):
             action = re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page)
             if not action:
                 break
             _, headers, page = self.call("POST", unescape(action[1]), form)
-        return code(headers)
+        return headers.get("Location") or ""
 
-    def token(self, code: str) -> dict:
+    def token(self, location: str) -> dict:
+        code = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)["code"][0]
         return json.loads(self.call("POST", f"{REALM}/protocol/openid-connect/token", {
             "grant_type": "authorization_code", "client_id": "finops-dashboard", "redirect_uri": ORIGIN,
             "code": code, "code_verifier": self.verifier})[2])
-
-
-def code(headers) -> str | None:
-    query = urllib.parse.urlsplit(headers.get("Location") or "").query
-    return urllib.parse.parse_qs(query).get("code", [None])[0]
 
 
 def check(what: str, good: bool, detail: object = "", word: str = "refused") -> None:
@@ -159,19 +159,18 @@ for path in ("admin/", "admin/realms/finops/users", "realms/master/", "realms/ma
     check(f"GET {path}", status == 404, status)
 for action in ("UPDATE_PASSWORD", "UPDATE_PROFILE", "UPDATE_EMAIL", "CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES",
                "webauthn-register", "webauthn-register-passwordless", "delete_account", "delete_credential"):
-    status, headers, page = browser.login_page(kc_action=action)
-    location = headers.get("Location") or ""
-    # Keycloak leads straight back to the dashboard instead of asking for something new
-    check(f"login with kc_action={action}", status == 302 and location.startswith(ORIGIN + "?"), status)
+    # With every password that Keycloak asks for. In the end it must lead back to the dashboard with an error
+    location = Browser().login(GUEST, kc_action=action)
+    check(f"login with kc_action={action}", location.startswith(ORIGIN) and "kc_action_status=error" in location)
 status, _, text = browser.call("POST", f"{REALM}/protocol/openid-connect/token", {
     "grant_type": "password", "client_id": "finops-dashboard", "username": GUEST, "password": GUEST})
 check("token without the login page", status in (400, 401), status)
 
 print("Others cannot lock the guest out")
 for _ in range(12):
-    if Browser().login("wrong"):
+    if "code=" in Browser().login("wrong"):
         failures.append("a wrong password was accepted")
-check("login after 12 wrong passwords", bool(Browser().login(GUEST)), "", "works")
+check("login after 12 wrong passwords", "code=" in Browser().login(GUEST), "", "works")
 
 print(f"\n{len(failures)} problems" + "".join(f"\n  {failure}" for failure in failures))
 sys.exit(bool(failures))

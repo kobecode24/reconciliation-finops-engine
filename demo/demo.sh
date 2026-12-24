@@ -13,7 +13,7 @@ cd "$(dirname "$0")"
 
 IMAGES="minio synthetic-api api-gateway reconciliation-worker audit-service notification-service dashboard"
 # Not the certificates of Caddy and not the language model
-DATA="finops-demo_postgres_data finops-demo_kafka_data finops-demo_minio_data finops-demo_realm"
+DATA="finops-demo_postgres_data finops-demo_kafka_data finops-demo_minio_data finops-demo_realm finops-demo_complete"
 PARTS=13
 LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
@@ -168,12 +168,15 @@ reset() {
     remove_data
     start
     load
+    docker volume create finops-demo_complete > /dev/null   # a note for "nightly"
     say "Reset at $(date -u '+%Y-%m-%d %H:%M') UTC, took $(($(date +%s) - began)) seconds"
 }
 
 nightly() {
     hour=${RESET_AT%:*} minute=${RESET_AT#*:}
     offset=$((${hour#0} * 3600 + ${minute#0} * 60))
+    # The server was switched off during a reset
+    docker volume inspect finops-demo_complete > /dev/null 2>&1 || "./$(basename "$0")" reset || true
     while true; do
         now=$(date +%s)
         next=$((now / 86400 * 86400 + offset))

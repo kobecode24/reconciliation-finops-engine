@@ -163,6 +163,8 @@ services:
       AUDIT_BASE_URL: http://audit-service:8083
       NOTIFICATION_WS_URL: http://notification-service:8082
       SYNTHESIS_BASE_URL: http://synthetic-api:8000
+      # Otherwise the page (https) and the gateway (http) look like two addresses, and it refuses the WebSocket
+      SERVER_FORWARD_HEADERS_STRATEGY: native
       API_DOCS_ENABLED: "false"
       APP_UPLOAD_MAX_SIZE: 5MB
       RATE_LIMIT_PER_MINUTE: 3000    # per user, and all guests are the same one

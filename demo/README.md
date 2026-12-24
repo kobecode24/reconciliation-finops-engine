@@ -69,7 +69,36 @@ demo/check_guest.py https://demo.example.com
 the sample data again. Only the certificates stay. Visitors see a note while it runs. Another time: `RESET_AT` in `demo/.env`,
 then `demo/demo.sh server`. Right now: `demo/demo.sh reset`. What it did: `docker logs finops-demo-reset-1`.
 
+If the server was switched off during a reset, the container starts it again.
+
 Update to a new version: `git pull && demo/demo.sh server`. Remove it: `demo/demo.sh server-down`.
+
+### Which server
+
+The containers of the demo use 2.9 GB of memory (measured on 24 December 2026, x86). Building the images needs more for a while, so 8 GB
+is comfortable. ARM servers were not tested.
+
+Prices found on 24 December 2026, without VAT. Most come from price trackers, which disagree now and then, so look at the page of
+the provider before you order:
+
+| Server with 8 GB | Per month |
+|---|---|
+| Contabo | about 4.40 to 6.00 EUR, the low price only with a long contract |
+| OVHcloud VPS | about 7 to 8.50 EUR |
+| Hetzner CX33 | 8.49 EUR (4.99 before April, prices rose twice in 2026) |
+| Hetzner CAX21 (ARM) | 10.49 EUR |
+| netcup | about 10 to 14 EUR |
+| Oracle Always Free (ARM) | 0 EUR for 2 CPUs and 12 GB. It was 4 CPUs and 24 GB until June 2026 |
+
+Oracle's offer is large enough, but it is the weakest choice for a demo that is always online: Oracle may take back
+machines that are idle for seven days, free machines are often sold out, and the limit was halved without an announcement.
+A small paid server without a long contract is the better choice.
+
+Sources: [Oracle, Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm),
+[the change in June](https://terminalbytes.com/oracle-cloud-free-tier-changes-2026/),
+[Hetzner, announcement](https://www.hetzner.com/pressroom/standardization-and-price-adjustment-of-our-server-products/),
+[Hetzner prices](https://cloudtally.eu/hetzner-cloud-prices), [comparison of 8 GB servers](https://vpsscouter.com/cheapest-vps/8gb-ram),
+[another one](https://stackrates.ai/vps/8gb-ram/).
 
 ## Record the answers again
 
