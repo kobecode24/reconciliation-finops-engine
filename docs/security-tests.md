@@ -19,6 +19,7 @@ Measured on 2026-12-24 with [`k8s/prove.py`](../k8s/prove.py) in the local clust
 |---|---|
 | Who reaches whom? 84 connections between services were tried | 16 are open, exactly those in [the table](../k8s/platform/access.py). 68 are refused, among them notification to the database |
 | A call without a login | 401, already at the entry |
+| The check of the rights or the login service does not answer | nobody gets in: 503 |
 | Getting around the check at the entry: another host, upper case, encoded and double slashes, `..` in the path | none worked |
 | A right is taken away in Git | the call is refused 81 s after the merge, and no pod restarted |
 

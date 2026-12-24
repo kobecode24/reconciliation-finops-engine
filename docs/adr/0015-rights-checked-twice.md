@@ -22,7 +22,8 @@ Both check the signature of the token themselves.
 - All rights of the API are on one page that an auditor can read. `opa/authz_test.rego` tests them.
 - A forgotten check in a service is covered by the entry, and a call that gets around the entry by the services.
 - The entry can only take away. To give a role something new, the service has to allow it too, and that is a release.
-- Every call waits for one more answer, and without Open Policy Agent nobody gets in. So two copies of it run.
+- Every call waits for one more answer, and without Open Policy Agent nobody gets in. So two copies of it run. If none answers, people get a 503 "try again". The default of Istio
+  is a 403, which would tell them that they have no right.
 - The connection for live messages (`/ws`) is not on the list. Only the services check it.
 
 ## What speaks against it

@@ -36,6 +36,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 | Tests | 567 Java, 132 dashboard, 46 Python, 10 for the rights at the entry, 5 in the browser. 94% of the lines, and 89% of 292 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
 
 **Missed:** the goals were a P99 below 500 ms with 500 users, and 10,000 transactions per second. It reaches 1.4 s and about 5,000.
+**Known limit:** the local cluster survives one failure at a time, not two at once.
 **Not proven:** it has never run in a real AWS account, the AI cases are made up, and no company has used it with its own data yet.
 
 What I learned most from: [the bugs that all tests missed](docs/case-study.md).

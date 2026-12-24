@@ -10,6 +10,9 @@ Every alert in Slack links to its section here. The commands are for Docker Comp
 
 Grafana is at <https://grafana.finops.localhost:8443> and the workflows are at <https://temporal.finops.localhost:8443>. `k8s/cluster.sh passwords` shows the passwords.
 
+**A machine is gone** (`kubectl get nodes`): the rest goes on by itself. Bring it back, and do not restart another one before the file storage has repaired its disks. It survives one machine, not two.
+Many answers with 503 mean that a part is away. A 403 means that somebody really has no right.
+
 There the worker has two parts: `reconciliation-api` answers people and reads messages from Kafka, `reconciliation-worker` runs the imports and reconciliations.
 
 Start with the [overview](http://localhost:3000/d/finops-overview). From there: error in the
