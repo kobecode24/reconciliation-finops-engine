@@ -97,7 +97,7 @@ spec:
         prometheus:
           address: http://prometheus.finops-monitoring:9090
           query: |
-            sum(rate(http_server_requests_seconds_count{service="api-gateway",version="{{args.version}}",uri!~"/actuator.*",status=~"5.."}[1m])) or vector(0)
+            (sum(rate(http_server_requests_seconds_count{service="api-gateway",version="{{args.version}}",uri!~"/actuator.*",status=~"5.."}[1m])) or vector(0))
             / sum(rate(http_server_requests_seconds_count{service="api-gateway",version="{{args.version}}",uri!~"/actuator.*"}[1m]))
     # 95 of 100 calls within a second
     - name: slow
