@@ -74,7 +74,8 @@ spec:
               timeoutSeconds: 5
 ---
 # More workers come when tasks wait in Temporal, not when processors are busy: a worker that waits for the language
-# model for 20 minutes uses none, but has no hand free either. Every version has its own scaling
+# model for 20 minutes uses none, but has no hand free either. Every version has its own scaling.
+# After renaming one of these, delete the old one by hand: it belongs to the WorkerDeployment, so Argo CD leaves it
 apiVersion: temporal.io/v1alpha1
 kind: WorkerResourceTemplate
 metadata: { name: reconciliation-worker-current, annotations: { argocd.argoproj.io/sync-wave: "2" } }

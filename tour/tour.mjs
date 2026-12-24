@@ -346,12 +346,12 @@ const scenes = {
     },
 
     async load() {
-        await say('More work brings more workers', '24 files with 240,000 rows at once. Kubernetes starts workers on all three machines, and removes them later.')
+        await say('More work brings more workers', '40 files with 800,000 rows at once. When tasks wait, workers start on all three machines. Later they go away again.')
         let account, first = true
         const result = await proof('k8s/prove.py', 'scale', async () => {
             account ||= await sql("SELECT id FROM accounts WHERE name LIKE 'Scale %' AND created_at > now() - interval '30 seconds'")
             const files = account ? await sql(`SELECT count(*) FILTER (WHERE status = 'IMPORTED') FROM reconciliation_batches WHERE account_id = '${account}'`) : 0
-            return [['Files finished', `${files} of 24`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
+            return [['Files finished', `${files} of 40`], ['Workers', (await kubectl('get', 'pods', '-l', 'app=reconciliation-worker', '--field-selector=status.phase=Running', '-o', 'name')).split('\n').length]]
         }, async () => { if (first) { first = false; await sleep(3); await at(12) } })
         await at(1)
         await say(`${number(result.rows)} rows in ${result.seconds} seconds`, `From ${result['workers before']} to ${result['most workers']} workers on ${result['on machines']} machines. `
