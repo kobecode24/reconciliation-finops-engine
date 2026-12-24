@@ -1,19 +1,41 @@
+#!/usr/bin/env python3
 """Fills the demo with the work of two months, through the same API as the dashboard.
 
 The user "maker" uploads the files and starts the runs, "checker" decides. All names are invented or
 well-known suppliers, and all dates are counted back from today, so the demo never looks old.
+
+The demo starts it by itself. It also fills any other installation that has the users of the project and no data yet:
+
+    demo/load.py --url https://finops.localhost:8443 --login https://login.finops.localhost:8443/realms/finops --insecure
 """
+import argparse
 import http.client
 import json
 import os
+import ssl
 import sys
 import time
 import urllib.parse
 from datetime import date, timedelta
 from decimal import Decimal
 
-ORIGIN = urllib.parse.urlsplit(os.environ["ORIGIN"])
-EDGE = "dashboard:8080"  # the same web server that visitors reach through ORIGIN
+parser = argparse.ArgumentParser()
+parser.add_argument("--url", default=os.getenv("ORIGIN"), help="address of the dashboard")
+parser.add_argument("--login", help="address of the realm, normally <url>/auth/realms/finops")
+parser.add_argument("--connect", help="host:port that is really called, for a container that cannot reach the public address")
+parser.add_argument("--insecure", action="store_true", help="accept certificates that nobody trusts")
+OPTIONS = parser.parse_args()
+if not OPTIONS.url:
+    parser.error("--url is missing")
+URL = OPTIONS.url.rstrip("/")
+LOGIN = (OPTIONS.login or f"{URL}/auth/realms/finops").rstrip("/")
+TLS = ssl.create_default_context()
+if OPTIONS.insecure:
+    TLS.check_hostname, TLS.verify_mode = False, ssl.CERT_NONE
+# The demo has a client for this script. Elsewhere the one of the dashboard allows it too
+SECRET = os.getenv("LOADER_SECRET")
+CLIENT = {"client_id": "demo-loader", "client_secret": SECRET} if SECRET else {"client_id": "finops-dashboard"}
+
 ACCOUNT = "Operating account EUR"
 LAST_ACCOUNT = "Globex account GBP"
 
@@ -80,31 +102,46 @@ def day(ago: int) -> date:
     return date.today() - timedelta(days=ago)
 
 
-def send(method: str, path: str, body: bytes | None = None, headers: dict | None = None) -> bytes:
-    connection = http.client.HTTPConnection(EDGE, timeout=60)
-    connection.request(method, path, body, {"Host": ORIGIN.netloc, "X-Forwarded-Proto": ORIGIN.scheme, **(headers or {})})
-    response = connection.getresponse()
+def connection(url: urllib.parse.SplitResult) -> http.client.HTTPConnection:
+    if OPTIONS.connect:
+        return http.client.HTTPConnection(OPTIONS.connect, timeout=60)
+    # Browsers know the names below .localhost, Python does not
+    host = "127.0.0.1" if url.hostname.endswith(".localhost") else url.hostname
+    if url.scheme == "http":
+        return http.client.HTTPConnection(host, url.port, timeout=60)
+    secure = http.client.HTTPSConnection(host, url.port or 443, timeout=60, context=TLS)
+    plain = http.client.HTTPConnection(host, url.port or 443, timeout=60)
+    plain.connect()
+    secure.sock = TLS.wrap_socket(plain.sock, server_hostname=url.hostname)  # the server chooses by this name
+    return secure
+
+
+def send(method: str, address: str, body: bytes | None = None, headers: dict | None = None) -> bytes:
+    url = urllib.parse.urlsplit(address)
+    forwarded = {"X-Forwarded-Proto": url.scheme} if OPTIONS.connect else {}
+    server = connection(url)
+    server.request(method, url.path + (f"?{url.query}" if url.query else ""), body, {"Host": url.netloc, **forwarded, **(headers or {})})
+    response = server.getresponse()
     content = response.read()
-    connection.close()
+    server.close()
     if response.status >= 300:
-        raise RuntimeError(f"{method} {path.split('?')[0]}: {response.status} {content.decode(errors='replace')[:500]}")
+        raise RuntimeError(f"{method} {url.netloc}{url.path}: {response.status} {content.decode(errors='replace')[:500]}")
     return content
 
 
 class User:
     def __init__(self, name: str) -> None:
         self.name = name
-        form = {"grant_type": "password", "client_id": "demo-loader", "client_secret": os.environ["LOADER_SECRET"],
-                "username": name, "password": password(name), "scope": "openid"}
-        token = json.loads(send("POST", "/auth/realms/finops/protocol/openid-connect/token",
+        form = {"grant_type": "password", **CLIENT, "username": name, "password": password(name), "scope": "openid"}
+        token = json.loads(send("POST", f"{LOGIN}/protocol/openid-connect/token",
                                 urllib.parse.urlencode(form).encode(), {"Content-Type": "application/x-www-form-urlencoded"}))
         self.headers = {"Authorization": f"Bearer {token['access_token']}", "Content-Type": "application/json"}
 
     def get(self, path: str):
-        return json.loads(send("GET", f"/api/v1{path}", headers=self.headers))
+        return json.loads(send("GET", f"{URL}/api/v1{path}", headers=self.headers))
 
     def post(self, path: str, body: dict | None = None):
-        content = send("POST", f"/api/v1{path}", json.dumps(body or {}).encode(), self.headers)
+        content = send("POST", f"{URL}/api/v1{path}", json.dumps(body or {}).encode(), self.headers)
         return json.loads(content) if content else None
 
 
@@ -142,8 +179,7 @@ def ledger(rows: list) -> str:
 def upload(user: User, account: str, side: str, name: str, content: str) -> None:
     data = content.encode()
     ticket = user.post("/batches/initiate", {"filename": name, "sizeBytes": len(data), "accountId": account, "side": side})
-    url = urllib.parse.urlsplit(ticket["presignedUrl"])
-    send("PUT", f"{url.path}?{url.query}", data)
+    send("PUT", ticket["presignedUrl"], data)
     user.post(f"/batches/{ticket['batchId']}/confirm")
 
     def imported():
@@ -233,7 +269,7 @@ def names_of_accounts(user: str) -> list:
 if LAST_ACCOUNT in names_of_accounts("globex-maker"):
     print("  The sample data is already there")
 elif ACCOUNT in names_of_accounts("maker"):
-    sys.exit("Loading the sample data was interrupted. Remove the demo and start it again.")
+    sys.exit("Loading the sample data was interrupted. Remove the data and start again: make demo-down demo")
 else:
     acme()
     globex()

@@ -24,6 +24,9 @@ This builds the images, starts everything and loads the data. At the end it prin
 `make demo` a second time starts it again and keeps what you did. `make demo-down` removes everything but the images.
 Another port: `DEMO_PORT=9000 make demo`.
 
+The sample data also fits any other installation with the users of the project, for example the cluster:
+`demo/load.py --url https://finops.localhost:8443 --login https://login.finops.localhost:8443/realms/finops --insecure`.
+
 **The AI answers are recorded.** The real model needs 4.3 GB of disk and 6 GB of memory. Instead, a small server
 (`answers/server.py`) gives the answers that the real model gave to the same questions. The dashboard and the audit
 log mark them with "(recorded)". Questions that were not recorded, for example about your own files, get "no match", so

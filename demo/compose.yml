@@ -286,7 +286,7 @@ services:
   # Uploads the sample files and decides about them, as the users maker and checker would. Runs once
   load:
     image: python:3.13-slim-trixie
-    command: [python, -u, /demo/load.py]
+    command: [python, -u, /demo/load.py, --connect, "dashboard:8080"]
     user: "1000"
     profiles: [load]
     environment: *users
