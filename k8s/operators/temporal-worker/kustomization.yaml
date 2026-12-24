@@ -19,3 +19,7 @@ helmCharts:
       authProxy: { enabled: false } # its metrics are only reachable inside of the cluster
       metrics: { disableAuth: true }
       webhook: { enabled: true }
+      workerResourceTemplate:
+        allowedResources: # what may set the number of workers
+          - { kinds: [HorizontalPodAutoscaler], apiGroups: [autoscaling], resources: [horizontalpodautoscalers] }
+          - { kinds: [ScaledObject], apiGroups: [keda.sh], resources: [scaledobjects] }

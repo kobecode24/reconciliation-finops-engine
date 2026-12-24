@@ -1,0 +1,51 @@
+# Starts more workers when tasks wait in Temporal, see k8s/services/reconciliation-worker.yaml
+components: [../../components/quick-move]
+resources:
+  - https://github.com/kedacore/keda/releases/download/v2.21.0/keda-2.21.0-core.yaml
+patches:
+  # Temporal only answers callers with a certificate of the mesh
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata: { name: keda, labels: { istio.io/dataplane-mode: ambient } }
+  # It looks after our namespace only, and counts tasks. For that it needs no passwords
+  - target: { kind: Deployment }
+    patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: KEDA_RESTRICT_SECRET_ACCESS, value: "true" } }
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { cpu: 20m, memory: 64Mi }, limits: { cpu: 500m, memory: 256Mi } }
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: keda-operator, namespace: keda }
+      spec: { template: { spec: { containers: [{ name: keda-operator, env: [{ name: WATCH_NAMESPACE, value: finops }] }] } } }
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: keda-metrics-apiserver, namespace: keda }
+      spec: { template: { spec: { containers: [{ name: keda-metrics-apiserver, env: [{ name: WATCH_NAMESPACE, value: finops }] }] } } }
+  # Without the two lines of the original that read everything, and every secret
+  - patch: |-
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata: { name: keda-operator }
+      rules:
+        - { apiGroups: [""], resources: [configmaps, configmaps/status, external, pods, services], verbs: [get, list, watch] }
+        - { apiGroups: [""], resources: [limitranges, serviceaccounts], verbs: [list, watch] }
+        - { apiGroups: ["", events.k8s.io], resources: [events], verbs: [create, patch] }
+        - { apiGroups: [apps], resources: [deployments, replicasets, statefulsets], verbs: [get, list, watch] }
+        - { apiGroups: [apps], resources: [deployments/scale], verbs: [get, list, patch, update, watch] }
+        - { apiGroups: [admissionregistration.k8s.io], resources: [validatingwebhookconfigurations], verbs: [get, list, patch, update, watch] }
+        - { apiGroups: [apiregistration.k8s.io], resources: [apiservices], verbs: [get, list, patch, update, watch] }
+        - { apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [create, delete, get, list, patch, update, watch] }
+        - { apiGroups: [batch], resources: [jobs], verbs: [get, list, watch] }
+        - { apiGroups: [discovery.k8s.io], resources: [endpointslices], verbs: [get, list, watch] }
+        - apiGroups: [eventing.keda.sh]
+          resources: [cloudeventsources, cloudeventsources/status, clustercloudeventsources, clustercloudeventsources/status]
+          verbs: [get, list, patch, update, watch]
+        - apiGroups: [keda.sh]
+          resources:
+            [clustertriggerauthentications, clustertriggerauthentications/status, scaledjobs, scaledjobs/finalizers, scaledjobs/status,
+             scaledobjects, scaledobjects/finalizers, scaledobjects/status, triggerauthentications, triggerauthentications/status]
+          verbs: [get, list, patch, update, watch]

@@ -35,6 +35,7 @@ PODS = {
     "kafka-operator": ("strimzi", {"name": "strimzi-cluster-operator"}, "strimzi-cluster-operator"),
     "worker-operator": ("temporal-worker", {"app.kubernetes.io/name": "temporal-worker-controller"},
                         "temporal-worker-controller-service-account"),
+    "autoscaler": ("keda", {"app": "keda-operator"}, "keda-operator"),
     "prometheus": ("finops-monitoring", {"app": "prometheus"}, "prometheus"),
     "postgres-exporter": ("finops", {"app": "postgres-exporter"}, "postgres-exporter"),
     "otel-collector": ("finops-monitoring", {"app": "otel-collector"}, "otel-collector"),
@@ -66,7 +67,8 @@ CALLS = {
         8443: ["kafka-operator"],
     },
     "temporal": {
-        7233: ["reconciliation-api", "reconciliation-worker", "temporal-setup", "temporal-ui", "worker-operator", "temporal"],
+        7233: ["reconciliation-api", "reconciliation-worker", "temporal-setup", "temporal-ui", "worker-operator", "autoscaler",
+               "temporal"],
         **{port: ["temporal"] for port in (7234, 7235, 7239, 6933, 6934, 6935, 6939)},
         9090: ["prometheus"],
     },

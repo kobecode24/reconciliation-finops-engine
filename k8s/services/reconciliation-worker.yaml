@@ -73,20 +73,62 @@ spec:
               periodSeconds: 5
               timeoutSeconds: 5
 ---
-# One worker is always there, more come with the work. Every version has its own scaling
+# More workers come when tasks wait in Temporal, not when processors are busy: a worker that waits for the language
+# model for 20 minutes uses none, but has no hand free either. Every version has its own scaling
 apiVersion: temporal.io/v1alpha1
 kind: WorkerResourceTemplate
-metadata: { name: reconciliation-worker, annotations: { argocd.argoproj.io/sync-wave: "2" } }
+metadata: { name: reconciliation-worker-current, annotations: { argocd.argoproj.io/sync-wave: "2" } }
 spec:
   workerDeploymentRef: { name: reconciliation-worker }
+  versionStatuses: [Inactive, Ramping, Current]
   template:
-    apiVersion: autoscaling/v2
-    kind: HorizontalPodAutoscaler
+    apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
     spec:
       scaleTargetRef: {}
-      minReplicas: 2
-      maxReplicas: 8
-      metrics: [{ type: Resource, resource: { name: cpu, target: { type: AverageValue, averageValue: 600m } } }]
-      behavior:
-        scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 2, periodSeconds: 30 }] }
-        scaleDown: { stabilizationWindowSeconds: 300 }
+      minReplicaCount: 2
+      maxReplicaCount: 8
+      pollingInterval: 10
+      advanced:
+        horizontalPodAutoscalerConfig:
+          behavior:
+            scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 2, periodSeconds: 15 }] }
+            # An empty queue does not mean that nobody works any more, so it waits and takes them away one by one
+            scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: Pods, value: 1, periodSeconds: 60 }] }
+      triggers:
+        - type: temporal
+          metadata:
+            endpoint: temporal.finops:7233
+            taskQueue: reconciliation-queue
+            queueTypes: activity
+            targetQueueSize: "2" # waiting tasks for each worker
+            # Filled in for each version by the controller
+            namespace: ""
+            workerDeploymentName: ""
+            workerDeploymentBuildId: ""
+---
+# A version that only finishes what it began needs one worker
+apiVersion: temporal.io/v1alpha1
+kind: WorkerResourceTemplate
+metadata: { name: reconciliation-worker-old, annotations: { argocd.argoproj.io/sync-wave: "2" } }
+spec:
+  workerDeploymentRef: { name: reconciliation-worker }
+  versionStatuses: [Draining, Drained]
+  template:
+    apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    spec:
+      scaleTargetRef: {}
+      minReplicaCount: 1
+      maxReplicaCount: 4
+      pollingInterval: 30
+      triggers:
+        - type: temporal
+          metadata:
+            endpoint: temporal.finops:7233
+            taskQueue: reconciliation-queue
+            queueTypes: activity
+            targetQueueSize: "2"
+            namespace: ""
+            workerDeploymentName: ""
+            workerDeploymentBuildId: ""

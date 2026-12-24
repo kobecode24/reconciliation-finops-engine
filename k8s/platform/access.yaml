@@ -290,6 +290,8 @@ spec:
       ports: [{ port: 7233 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: temporal-worker } }, podSelector: { matchLabels: { app.kubernetes.io/name: temporal-worker-controller } } }]
       ports: [{ port: 7233 }, { port: 15008 }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: keda } }, podSelector: { matchLabels: { app: keda-operator } } }]
+      ports: [{ port: 7233 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops } }, podSelector: { matchLabels: { app: temporal } } }]
       ports: [{ port: 6933 }, { port: 6934 }, { port: 6935 }, { port: 6939 }, { port: 7233 }, { port: 7234 }, { port: 7235 }, { port: 7239 }, { port: 15008 }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: finops-monitoring } }, podSelector: { matchLabels: { app: prometheus } } }]
@@ -661,6 +663,7 @@ spec:
               - cluster.local/ns/finops/sa/temporal
               - cluster.local/ns/finops/sa/temporal-ui
               - cluster.local/ns/temporal-worker/sa/temporal-worker-controller-service-account
+              - cluster.local/ns/keda/sa/keda-operator
       to: [{ operation: { ports: ["7233"] } }]
     - from:
         - source:
