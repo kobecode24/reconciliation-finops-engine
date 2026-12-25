@@ -16,10 +16,12 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Bulk changes of match groups, their transactions and breaks, in the caller's transaction. A run can
@@ -39,12 +41,21 @@ public class MatchStore {
 
     /** Stores new groups and puts their transactions into the given state. */
     public void insert(Map<MatchGroup, List<UUID>> groups) {
-        for (List<Map.Entry<MatchGroup, List<UUID>>> chunk : chunks(List.copyOf(groups.entrySet()))) {
-            insertChunk(chunk);
-        }
+        chunks(List.copyOf(groups.entrySet())).forEach(this::insertGroups);
+        // In the order of the table, because the ids begin with the time. In the order of the groups nearly every row would be on another page
+        chunks(groups.entrySet().stream().flatMap(MatchStore::members).sorted(Comparator.comparing(Member::transactionId)).toList())
+                .forEach(this::assign);
     }
 
-    private void insertChunk(List<Map.Entry<MatchGroup, List<UUID>>> chunk) {
+    private record Member(UUID groupId, UUID transactionId, MatchStatus status) {
+    }
+
+    private static Stream<Member> members(Map.Entry<MatchGroup, List<UUID>> group) {
+        MatchStatus status = group.getKey().getStatus().isPending() ? MatchStatus.PROPOSED : MatchStatus.MATCHED;
+        return group.getValue().stream().map(transaction -> new Member(group.getKey().getId(), transaction, status));
+    }
+
+    private void insertGroups(List<Map.Entry<MatchGroup, List<UUID>>> chunk) {
         List<MatchGroup> groups = chunk.stream().map(Map.Entry::getKey).toList();
         jdbc.update("""
                 INSERT INTO match_groups (id, run_id, rule, status, residual, currency, discrepancy, confidence, reason, model,
@@ -57,19 +68,18 @@ public class MatchStore {
                 array("boolean", groups, MatchGroup::isDiscrepancy), array("int4", groups, MatchGroup::getConfidence),
                 array("text", groups, MatchGroup::getReason), array("text", groups, MatchGroup::getModel),
                 array("text", groups, MatchGroup::getProposedBy), array("int4", chunk, group -> group.getValue().size()));
+        List<Member> members = chunk.stream().flatMap(MatchStore::members).toList();
+        jdbc.update("INSERT INTO match_group_members (group_id, transaction_id) SELECT * FROM unnest(?::uuid[], ?::uuid[])",
+                array("uuid", members, Member::groupId), array("uuid", members, Member::transactionId));
+    }
 
-        record Member(UUID groupId, UUID transactionId, MatchStatus status) {
-        }
-        List<Member> members = chunk.stream().flatMap(group -> group.getValue().stream().map(id -> new Member(
-                group.getKey().getId(), id, group.getKey().getStatus().isPending() ? MatchStatus.PROPOSED : MatchStatus.MATCHED))).toList();
-        SqlArrayValue groupIds = array("uuid", members, Member::groupId);
-        SqlArrayValue ids = array("uuid", members, Member::transactionId);
-        jdbc.update("INSERT INTO match_group_members (group_id, transaction_id) SELECT * FROM unnest(?::uuid[], ?::uuid[])", groupIds, ids);
+    private void assign(List<Member> members) {
         int updated = jdbc.update("""
                 UPDATE transactions t SET match_status = m.status, match_group_id = m.group_id, version = version + 1
                 FROM unnest(?::uuid[], ?::uuid[], ?::text[]) AS m (group_id, id, status)
                 WHERE t.row_id = m.id AND t.match_status = 'UNMATCHED' AND t.system_to = '9999-12-31T23:59:59Z'""",
-                groupIds, ids, array("text", members, member -> member.status().name()));
+                array("uuid", members, Member::groupId), array("uuid", members, Member::transactionId),
+                array("text", members, member -> member.status().name()));
         if (updated != members.size()) {
             throw new OptimisticLockingFailureException("A transaction was matched in the meantime");
         }
