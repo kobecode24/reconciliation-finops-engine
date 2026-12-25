@@ -18,6 +18,7 @@ broken, and then counts in the database. Before the next scenario it waits until
 
 All six passed. When the storage is full, uploads are refused, nothing half-finished is left, and it goes on when there is space. No event was left over in any case.
 Another copy of the database takes over 23 seconds after the main one is killed, and 95 seconds after its machine is switched off.
+A second run with another machine took 123 seconds, and another copy took over after 75.
 
 Before all the mistakes below were fixed, the loss of a machine took 201 seconds, and in the worst run 517. Nothing was lost then either.
 
@@ -42,13 +43,13 @@ The unit and integration tests were green all the time. These only showed in a r
 | Found | Consequence | Fix |
 |---|---|---|
 | The notification service started before Kafka. Its topic was never created, and nobody said so. The outbox sends in batches, and one missing topic stopped the whole batch | No event of any service went out, and new runs did not start | A service does not start without its topics. A topic that does not work holds back only its own events (`outboxOnlyHoldsBackTheBrokenTopic`). The runs that hung then finished by themselves |
-| Three copies of the database, but the operator that chooses the next main copy ran only once, on the machine that died. Kubernetes moves a pod only after 5 minutes | Nobody took over for 7 minutes | Two copies of the operator, its backup plugin and other parts that everything needs. The remaining operators move after 30 s. Now it takes 95 s |
+| Three copies of the database, but the operator that chooses the next main copy ran only once, on the machine that died. Kubernetes moves a pod only after 5 minutes | Nobody took over for 7 minutes | Two copies of the operator, its backup plugin and other parts that everything needs. The remaining operators move after 30 s. Now it takes 75 to 95 s |
 | Every worker kept 25 database connections, also when idle. With 8 workers and the rest it was 233, at about 5 MB each | Kubernetes killed the main database for its memory, and then the next copy too | At most 8 for each instance, 2 when idle |
 | While the database was away, consumers gave up after 5 attempts and put good messages aside | Nothing was lost, but somebody would have had to send them again | They wait as long as the database, Redis or Temporal is away. Only messages that fail for their own reason are put aside |
 | The login service ran once, in a StatefulSet. Kubernetes never moves such a pod away from a dead machine by itself | Nobody could sign in until the machine was back | Two copies on two machines |
 | When the check of the rights did not answer, the entry said 403. When the keys of the login service could not be fetched, it said "please sign in" | People were told something wrong, see above | 503 in both cases |
 | A Temporal that starts looks for the others in the database, once, and [only counts signs of life of the last 20 seconds](https://github.com/temporalio/temporal/blob/v1.33.0/common/membership/ringpop/monitor.go). The database had just moved, so the sign of the living one was older, and the new one formed a group of its own | Both took the same 512 parts of the work from each other, 100 to 200 every minute, for ever. Work was handed out minutes late. This was the main reason for slow work after a failure | A new one waits until it can see every living one (`k8s/platform/wait-for-others.sh`), but not longer than 20 minutes: Linux gives up a connection to a dead machine [after about 15](https://docs.kernel.org/networking/ip-sysctl.html). After the next failure they had 261 and 251, together 512 |
-| The first version of that fix had a mistake itself. It asked who else is there, and only then whether the name service answers. The name service came back exactly between the two questions, so "no answer" looked like "nobody" | Temporal was split again | First the name service, then the question, and the good answer three times in a row. So far this one is only tried with a simulation. `chaos/run.py` now only passes if everything has healed afterwards, and it counts the parts that each Temporal holds. A fix needs the same proof as the mistake |
+| The first version of that fix had a mistake itself. It asked who else is there, and only then whether the name service answers. The name service came back exactly between the two questions, so "no answer" looked like "nobody" | Temporal was split again | First the name service, then the question, and the good answer three times in a row. In the next run a new Temporal waited 9 seconds, saw the other one, and they had 245 and 267 of the 512 parts. The case that the name service does not answer at all is only simulated. `chaos/run.py` now only passes if everything has healed afterwards, and it counts the parts that each Temporal holds. A fix needs the same proof as the mistake |
 | Both copies of the name service of Kubernetes ran on the machine that was switched off, because both start on the machine that is ready first. Kubernetes replaces them only after 5 minutes | For 5 min 48 s no program found another one, and this failure took 517 s | They run on different machines and leave a dead one after 30 seconds. In the next run the machine took 140 s |
 | Temporal's older database driver can [wait for ever](https://github.com/temporalio/temporal/issues/12246) for a database on a dead machine | Temporal hangs | The newer driver, `postgres12_pgx` |
 | The file storage repairs a file with a missing copy only when somebody reads it | Hours after a failure, 25 of 320 files were still on 2 of 3 machines only. The next failure could have made them unreadable | A job looks at all files every 10 minutes, which takes 6 seconds for 321 files |
@@ -83,7 +84,7 @@ The unit and integration tests were green all the time. These only showed in a r
   but it took about 15 minutes. Now the copies are repaired after at most about 10 minutes, and only then the next machine may fail. In AWS the files are in S3.
 - If the machine that fails also held one of the two public entries, some connections hang for about 40 seconds, until Kubernetes notices that it is gone.
 - 16 GB are tight for the cluster with the language model. With too little memory the computer stands still for half a minute while the model loads, and Kubernetes restarts what does not answer, the database too.
-- The times are single measurements, not averages.
+- The times are single measurements, not averages. Only the loss of a machine was measured twice.
 
 ## Repeat it
 
