@@ -29,7 +29,8 @@ spec:
   affinity: { topologyKey: topology.kubernetes.io/zone, podAntiAffinityType: required }
   storage: { size: 5Gi }
   resources:
-    requests: { cpu: 200m, memory: 512Mi }
+    # More than the others: who asks for more gets more when all processors are busy, and everybody waits for the database
+    requests: { cpu: 500m, memory: 512Mi }
     limits: { cpu: "2", memory: 1536Mi }
   # Every change goes to the file storage within seconds or minutes, and once a day a full copy
   plugins:
