@@ -29,7 +29,7 @@ going back.
 
 - A fix at three in the morning also needs a commit. Changes by hand disappear, which surprises whoever does not know it.
 - A wrong commit is applied just as reliably. A canary has to catch it, not Argo CD. Measured: a bad version of the gateway got 20% of the visitors and
-  was taken back after 45 seconds. No call failed after that.
+  was taken back after 45 seconds. 155 of 1,808 calls failed until then, none after.
 - Going back in Git does not take back a database migration. Migrations must work with the version before.
 - For one cluster and one team it is one more system. Flux does the same and is smaller, but has no web page of its own to show.
 
