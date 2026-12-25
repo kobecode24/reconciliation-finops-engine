@@ -314,7 +314,7 @@ const scenes = {
         if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
         const { files } = JSON.parse(readFileSync(join(ROOT, 'samples/out/expected.json')))
         const [ledger, bank] = ['ERP', 'BANK'].map(side => files.filter(file => file.side === side).reduce((sum, file) => sum + file.rows, 0))
-        await say('Now with real data', `${number(ledger)} rows of payments that the City of Chicago publishes. A script made the bank statement for them, with ${number(bank)} rows, and hid errors in it.`)
+        await say('Now with real data', `${number(ledger)} rows of payments that the City of Chicago publishes. A script made the bank statement for them, with ${number(bank)} rows, and hid errors in it. The AI is switched off here: this is only for the rules.`)
         // samples/reconcile.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
             + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
@@ -324,12 +324,15 @@ const scenes = {
             .then(result => { done = result.stdout }, error => { wrong = error })
         let first = true
         while (done === undefined && !wrong) {
-            const [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
-                + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE 'City of Chicago%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
-            await screen.evaluate(all => window.showCluster(...all), [await machines(), [
-                ['Ledger, as published', `${number(ledger)} rows`], ['Bank statement, derived', `${number(bank)} rows`], ['Imported', `${number(rows)} rows`],
-                ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
-                ['Memory of a worker', '1.5 GB', 'at most']]])
+            let rows, state
+            try {
+                [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
+                    + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE 'City of Chicago%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
+                await screen.evaluate(all => window.showCluster(...all), [await machines(), [
+                    ['Ledger, as published', `${number(ledger)} rows`], ['Bank statement, derived', `${number(bank)} rows`], ['Imported', `${number(rows)} rows`],
+                    ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
+                    ['Memory of a worker', '1.5 GB', 'at most']]])
+            } catch (error) { if (first) throw error } // one question without an answer must not cost the scene
             if (first) { await show(screen); await sleep(5); await at(16); first = false }
             if (Number(state) && speed === 16) await at(60) // the longest part, and there is little to see
             await sleep(1)
@@ -439,8 +442,8 @@ for (const name of chosen) {
     take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
     try {
         if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
-        // The language model takes 3 GB, which the next heavy scene needs
-        if (name === 'audit') await run('docker', ['exec', 'finops-ollama', 'ollama', 'stop', 'gemma4:e2b-it-qat'])
+        // The language model takes 3 GB, which the heavy scenes need. Without it the rules work alone
+        await run('docker', [['books', 'review'].includes(name) ? 'start' : 'stop', 'finops-ollama'])
         if (HEAVY.includes(name)) await recover()
         await scenes[name]()
         if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture ?? Date.now() / 1000))} s of video`)
@@ -452,6 +455,7 @@ for (const name of chosen) {
     }
 }
 await browser.close()
+await run('docker', ['start', 'finops-ollama'])
 
 const missing = all.filter(name => !existsSync(video(name)))
 if (missing.length && !watch) console.log(`Not joined yet, these scenes are missing: node tour/tour.mjs ${missing.join(' ')}`)
