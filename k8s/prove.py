@@ -334,8 +334,8 @@ def scale():
     rows, files = 20_000, 40
     content = [("date,amount,reference\n" + "\n".join(f"2026-03-{1 + i % 28:02},{i + 1}.{n:02},S{n}-{i}" for i in range(rows))).encode() for n in range(files)]
     before = len(pods("reconciliation-worker"))
+    done, most, nodes, curve, start = 0, before, 1, [], time.time()  # with the uploads, many files are done before the last one is there
     batches = [client.upload(f"scale-{n}.csv", content[n], account) for n in range(files)]
-    done, most, nodes, curve, start = 0, before, 1, [], time.time()
     while done < files and time.time() - start < 900:
         done = int(sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}' AND status IN ('IMPORTED', 'FAILED')"))
         running = pods("reconciliation-worker")
