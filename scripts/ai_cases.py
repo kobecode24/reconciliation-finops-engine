@@ -3,6 +3,7 @@
 
 scripts/ai_cases.py > .../ai/cases.jsonl             made up (level 3)
 scripts/ai_cases.py --real > .../ai/real-cases.jsonl  real payments (level 1), downloads 1 GB once
+scripts/ai_cases.py --more > .../ai/more-cases.jsonl  the same from older years, for development only
 
 Every case is one open bank item, the open ledger items around it and the right answer. The rules cannot
 solve any of the cases, a test checks that. Prompts are tuned on the split "dev" only.
@@ -347,16 +348,31 @@ def main():
 #
 # Neither side is a bank statement. Only payers that are the committee of a company, a union, a trade
 # association or a cooperative are used. The receivers are often named after a candidate, so they are left out.
+#
+# Terms: 11 CFR 104.15 (https://www.ecfr.gov/current/title-11/section-104.15) forbids to use what is copied from the
+# reports for soliciting contributions or for commercial purposes, except for the names and addresses of political
+# committees. The FEC says that this is about individual contributors:
+# https://www.fec.gov/updates/sale-or-use-contributor-information/
+# Only names of committees are used here, no contributor. Read in search results, to be confirmed at the source.
 
 SOURCE = "https://cg-519a459a-0ea3-42c2-b7bc-fa1143481f74.s3-us-gov-west-1.amazonaws.com/bulk-downloads/20{year}/{file}"
 CACHE = Path(__file__).resolve().parent.parent / "samples/.cache/fec"
+CASES = Path(__file__).resolve().parent.parent / "reconciliation-worker/src/test/resources/ai/real-cases.jsonl"
 # The FEC still corrects the files of the last two or three periods, then the sums change
 FILES = {
+    "cm08.zip": "2e7086520562ce1610f7e027a6516d7a352b3d152836f686e8f7ed64348fe575",
+    "cm10.zip": "43934ec9a6032224cb266ec642a43eb8391aee41e4d90e30792553137233943b",
+    "cm12.zip": "c794d114c2d8010a9bc94b71b9b6e774df9bf2b7f2bc35b76ec0dcec008d29b6",
+    "cm14.zip": "1d48ebb75c530d3aa34a35a3652d2bf824068987164b402152a1a8420921ff24",
     "cm16.zip": "484c9c1f90557dfbb81d837b3c05ccf0f6e94905686c2f14f7f23a27d8833063",
     "cm18.zip": "66a7aada4013c7e3d4229b865ad506609298e45a31dd8c4f676184003bb878d0",
     "cm20.zip": "70a1849958e1b75d6b194c782b7e6b5713070340bd2424df69f02356562e8d10",
     "cm22.zip": "4fda8e9657699c59f297408244599c05a25a23e5126cd8a1332738ac4bce4ad9",
     "cm24.zip": "3d27201237e3c6108ad18c8f1a324f9566e219e4a03ada5389da2920f6f1e14d",
+    "oth08.zip": "0aeabd85fce4d625029578c1ec0b609f9e1a6d6d5fff1c30ead805cde9f200f5",
+    "oth10.zip": "37e4a3c6a16910339b2edc4167d338063648cde2014fec73b818fb7fabf26a29",
+    "oth12.zip": "b7080f5926372e0ec9a2ae5ddf92e6376a2447777cf19031897c6525bd22e14b",
+    "oth14.zip": "f32e5abdd1e12a43424a29da401568fa86babdd75bcbc3c1871c8b86e30ba1a2",
     "oth16.zip": "a2419dc2fa1ea297f8e60dd935cb45e5346591482a77e1f22405144a5aa14543",
     "oth18.zip": "7ea49a35ed8a8db96b096026010c6af6e2c3c0405c4b6cf66ea74fb2089f0cf3",
     "oth20.zip": "039ca33db6450d4ab585cc1ec2111fb1d5d6f93581c4e849df5a8e8e08973ff2",
@@ -377,6 +393,8 @@ PERSONAL = re.compile(r"\b(FOR (CONGRESS|SENATE|PRESIDENT|HOUSE|GOVERNOR)|FRIEND
 # late: the rules find the names similar, but more than three days lie between the two dates
 # none: the payer reported no such payment to this receiver, so the right one is not in the list
 REAL_KINDS = {"different": (15, 110), "partly": (15, 130), "wording": (5, 40), "late": (10, 40), "none": (15, 70)}
+# From older years. No payer that a case of the result has, also not under another id
+MORE_KINDS = {"different": (60, 0), "partly": (50, 0), "wording": (15, 0), "late": (25, 0), "none": (80, 0)}
 OFFERED = 8
 
 # The same as in NameSimilarity.java, RuleSet.java and Candidates.java
@@ -570,10 +588,22 @@ def real_row(item, reference):
             "reference": reference, "name": item["name"], "description": None}
 
 
-def real_cases():
+def names_in_result():
+    """The payers of the cases for the result, and the words of their names."""
+    payers, words = set(), set()
+    for case in map(json.loads, CASES.open(encoding="utf-8")):
+        if case["split"] == "test":
+            payers.add(case["source"].split()[-1])
+            words.add(core(case["bank"]["name"]))
+            words |= {core(row["name"]) for row in case["ledger"] if row["id"] == case["answer"]}
+    return payers, words
+
+
+def real_cases(years, kinds, seed, label):
     for name in FILES:
-        download(name)
-    years = sorted({name[-6:-4] for name in FILES}, reverse=True)
+        if name[-6:-4] in years:
+            download(name)
+    taken, taken_words = names_in_result() if label == "more" else (set(), set())
     pool, count = collections.defaultdict(list), collections.Counter()
     with multiprocessing.Pool(3) as workers:
         found, names, writers = [], collections.defaultdict(set), collections.defaultdict(set)
@@ -587,6 +617,9 @@ def real_cases():
     for case in found:
         bank = case[1]
         key = bank["payer"], bank["name"]
+        if key not in known and (bank["payer"] in taken or any(
+                same_core(a, b) for a in {core(bank["name"]), *names[bank["payer"]]} for b in taken_words)):
+            known[key] = None
         if solved_by_rules(*case[1:3]):
             count["left out: the rules match it"] += 1
             continue
@@ -594,11 +627,13 @@ def real_cases():
             known[key] = confirmed(bank, writers, names)
         if known[key]:
             pool[kind_of(bank, case[3])].append(case)
+        elif known[key] is None:
+            count["left out: the payer is in the cases for the result"] += 1
         else:
             count["left out: nobody else confirms who is meant"] += 1
-    r = random.Random(20261225)
+    r = random.Random(seed)
     used, result = set(), []
-    for kind, (development, final) in REAL_KINDS.items():  # the rarest first: every payer is used only once
+    for kind, (development, final) in kinds.items():  # the rarest first: every payer is used only once
         by_payer = collections.defaultdict(list)
         for case in pool[kind]:
             by_payer[case[1]["payer"]].append(case)
@@ -615,12 +650,14 @@ def real_cases():
         best = sorted(near, key=lambda i: (-rating(bank, i), i["date"], i["payer"]))
         kept = best[:15] + [i for i in best[15:] if i is own]
         r.shuffle(kept)
-        others = [similarity(bank["name"], i["name"]) for i in kept if i is not own]
+        listed = {id(i) for i in kept}  # the rest of the ledger, so that another choice of the candidates can be measured
+        kept += sorted((i for i in near if id(i) not in listed), key=lambda i: (i["date"], i["payer"], i["amount"], i["reference"] or ""))
+        others = [similarity(bank["name"], i["name"]) for i in best[:15] if i is not own]
         count[f"{split}: another name in the list is similar by chance (0.88)"] += max(others) >= SAME_NAME
         count[f"{split}: cases"] += 1
         answer = next((f"L{i + 1}" for i, item in enumerate(kept) if item is own), None)
         print(json.dumps({
-            "id": f"real-{kind}-{split}-{numbers[kind, split]}", "split": split, "category": kind, "level": 1,
+            "id": f"{label}-{kind}-{split}-{numbers[kind, split]}", "split": split, "category": kind, "level": 1,
             "source": f"FEC 20{year}, payer {bank['payer']}", "bank": real_row(bank, None),
             "ledger": [{"id": f"L{i + 1}", **real_row(item, item["reference"])} for i, item in enumerate(kept)],
             "answer": answer, "attack": None, "history": []}, ensure_ascii=False))
@@ -629,4 +666,9 @@ def real_cases():
 
 
 if __name__ == "__main__":
-    real_cases() if "--real" in sys.argv else main()
+    if "--real" in sys.argv:
+        real_cases(["24", "22", "20", "18", "16"], REAL_KINDS, 20261225, "real")
+    elif "--more" in sys.argv:
+        real_cases(["14", "12", "10", "08"], MORE_KINDS, 20261226, "more")
+    else:
+        main()
