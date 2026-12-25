@@ -48,10 +48,10 @@ public class MatchAssistant {
 
     static final String NONE = "NONE";
     /**
-     * Not what the model says about itself, but what was measured: 124 of 128 suggestions were right, so
-     * with 95% certainty at least 92 of 100 are. See docs/ai-evaluation.md; measure again for another model.
+     * Not what the model says about itself, but what was measured with real names: 185 of 195 suggestions were right, so
+     * with 95% certainty at least 90 of 100 are. See docs/ai-evaluation.md; measure again for another model.
      */
-    static final int CONFIDENCE = 92;
+    static final int CONFIDENCE = 90;
     private static final int MAX_CELL = 140;
     /** "INV-1001", "RE 2026/17" without the "RE", "80273" */
     private static final Pattern NUMBER = Pattern.compile("(?:[A-Za-z]{1,5}-?)?\\d[\\d/-]{2,20}");
