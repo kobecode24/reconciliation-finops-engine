@@ -3,9 +3,12 @@
 **Does the bank agree with the books?** Companies upload bank statements and exports of their accounting system. The system finds what belongs together, a local AI model
 proposes the rest, a second person approves, and an audit log records everything.
 
-[![Three-minute tour: upload, matches, an open item, approval, audit log](tour/poster.png)](tour/finops-tour.mp4)
+[![Film: one of three machines is switched off, with the main database on it, while files are being processed](tour/poster.png)](tour/finops-tour.mp4)
 
-*Three-minute video. To click through it yourself: [demo](demo/README.md).*
+*The film (3 min 20 s, no sound): two files are reconciled, the AI suggests, a second person approves. Then 915,066 rows, a bad release that takes itself back, and a machine that is switched off.
+Recorded live, one scene at a time; waiting times run faster, and it says how much. The files are generated, except for the ledger of the large case: payments published by the City of Chicago.*
+
+To click through it yourself: [demo](demo/README.md).
 
 ## Why it is hard
 
