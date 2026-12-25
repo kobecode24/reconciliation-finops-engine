@@ -981,7 +981,7 @@ export interface components {
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
-            name?: "GATEWAY" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
+            name?: "GATEWAY" | "API" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
         };
         ServiceView: {
             /** @enum {string} */
@@ -989,7 +989,7 @@ export interface components {
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
-            name?: "GATEWAY" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
+            name?: "GATEWAY" | "API" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
         };
         SignOff: {
             note?: string;

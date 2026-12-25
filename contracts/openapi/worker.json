@@ -2393,7 +2393,7 @@
           },
           "name" : {
             "type" : "string",
-            "enum" : [ "GATEWAY", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
+            "enum" : [ "GATEWAY", "API", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
           }
         }
       },
@@ -2410,7 +2410,7 @@
           },
           "name" : {
             "type" : "string",
-            "enum" : [ "GATEWAY", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
+            "enum" : [ "GATEWAY", "API", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
           }
         }
       },

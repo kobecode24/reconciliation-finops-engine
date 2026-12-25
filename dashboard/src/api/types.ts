@@ -288,7 +288,7 @@ export interface PathStep {
     total: Measured | null
 }
 
-export type ServiceName = 'GATEWAY' | 'WORKER' | 'AUDIT' | 'NOTIFICATIONS' | 'DATABASE' | 'KAFKA' | 'TEMPORAL' | 'STORAGE' | 'MODEL'
+export type ServiceName = 'GATEWAY' | 'API' | 'WORKER' | 'AUDIT' | 'NOTIFICATIONS' | 'DATABASE' | 'KAFKA' | 'TEMPORAL' | 'STORAGE' | 'MODEL'
 export type Health = 'HEALTHY' | 'UNHEALTHY' | 'NOT_MEASURED'
 
 export interface ServiceHealth {

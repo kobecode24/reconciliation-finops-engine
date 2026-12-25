@@ -26,7 +26,8 @@ const own: SystemView = {
 const platform: PlatformView = {
     figures: [{ key: 'KAFKA_DELAY', value: measured(0) }, { key: 'DATABASE_COPIES', value: missing }, { key: 'ERRORS_PER_MINUTE', value: measured(0.02) }],
     services: [{ name: 'GATEWAY', health: 'HEALTHY', measuredAt: now, copies: [
-        { name: 'gw-1', health: 'HEALTHY', machine: 'machine-a', version: 'abc' }, { name: 'gw-2', health: 'UNHEALTHY', machine: 'machine-b', version: 'abc' }] }],
+        { name: 'gw-1', health: 'HEALTHY', machine: 'machine-a', version: 'abc' }, { name: 'gw-2', health: 'UNHEALTHY', machine: 'machine-b', version: 'abc' }] },
+        { name: 'MODEL', health: 'NOT_MEASURED', measuredAt: null, copies: [] }],
     alerts: { measuredAt: now, state: 'MEASURED', list: [
         { name: 'Later', severity: 'warning', summary: 'maybe', state: 'pending', since: now, runbook: null },
         { name: 'ServiceDown', severity: 'critical', summary: 'gateway does not answer', state: 'firing', since: now, runbook: 'https://example.com/runbook' }] },
@@ -70,6 +71,8 @@ describe('system, for the operator', () => {
         const gateway = await screen.findByRole('row', { name: /gateway/ })
         expect(gateway).toHaveTextContent('1 of 2 copies down')
         expect(gateway).toHaveTextContent('machine-a, machine-b')
+        // Said once, not in every cell
+        expect(within(screen.getByRole('row', { name: /AI model/ })).getAllByText('Not counted here')).toHaveLength(1)
         const figure = (name: string) => screen.getByText(name).parentElement!
         expect(figure('Kafka delay')).toHaveTextContent('0 messages')
         expect(figure('Copies of the database')).toHaveTextContent('not measured here')

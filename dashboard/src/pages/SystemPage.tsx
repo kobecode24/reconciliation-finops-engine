@@ -17,7 +17,7 @@ const STEPS: Record<StepName, { name: string; what: string; waiting?: string; to
 }
 
 const SERVICES: Record<ServiceName, string> = {
-    GATEWAY: 'Entry (gateway)', WORKER: 'Worker', AUDIT: 'Audit log', NOTIFICATIONS: 'Notifications', DATABASE: 'Database',
+    GATEWAY: 'Entry (gateway)', API: 'Answers for the pages', WORKER: 'Worker', AUDIT: 'Audit log', NOTIFICATIONS: 'Notifications', DATABASE: 'Database',
     KAFKA: 'Messages (Kafka)', TEMPORAL: 'Workflows (Temporal)', STORAGE: 'File storage', MODEL: 'AI model',
 }
 
@@ -205,15 +205,17 @@ function ServiceTable({ services }: { services: PlatformView['services'] }) {
                     {services.map(({ name, health, copies }) => {
                         const machines = list(copies.map((copy) => copy.machine))
                         const versions = list(copies.map((copy) => copy.version))
-                        const none = <span className="text-muted-foreground">Not measured here</span>
+                        const none = (done: string) => <span className="text-muted-foreground">Not {done} here</span>
                         const cell = 'px-2.5 py-2 align-top [overflow-wrap:anywhere] first:pl-5 last:pr-5'
                         return (
                             <tr key={name} role="row" className="border-b border-border last:border-0">
                                 <td role="cell" className={cn(cell, 'lead')}>{SERVICES[name]}</td>
                                 <td role="cell" className={cn(cell, 'amount')}><State health={health} copies={{ all: copies.length, down: copies.filter((copy) => copy.health === 'UNHEALTHY').length }} /></td>
-                                <td role="cell" data-label="Copies" className={cell}>{copies.length || none}</td>
-                                <td role="cell" data-label="Machine" className={cn(cell, !machines.length && 'not-on-phone')}>{machines.length ? machines.join(', ') : none}</td>
-                                <td role="cell" data-label="Version" className={cn(cell, !versions.length && 'not-on-phone')}>{versions.length ? versions.join(', ') : none}</td>
+                                {copies.length === 0 ? <td role="cell" colSpan={3} data-label="Copies" className={cell}>{none('counted')}</td> : <>
+                                    <td role="cell" data-label="Copies" className={cell}>{copies.length}</td>
+                                    <td role="cell" data-label="Machine" className={cell}>{machines.length ? machines.join(', ') : none('measured')}</td>
+                                    <td role="cell" data-label="Version" className={cell}>{versions.length ? versions.join(', ') : none('measured')}</td>
+                                </>}
                             </tr>
                         )
                     })}

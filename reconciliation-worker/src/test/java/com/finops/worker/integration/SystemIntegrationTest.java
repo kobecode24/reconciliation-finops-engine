@@ -60,10 +60,14 @@ class SystemIntegrationTest extends IntegrationTest {
                     data = result("""
                             {"metric":{"service":"api-gateway","pod":"gw-1","version":"abc"},"value":[1,"1"]},
                             {"metric":{"service":"api-gateway","pod":"gw-2","version":"abc"},"value":[1,"0"]},
+                            {"metric":{"service":"reconciliation-api","pod":"api-1"},"value":[1,"1"]},
                             {"metric":{"service":"reconciliation-worker","pod":"w-1"},"value":[1,"1"]}""");
                 } else if (question.contains("kube_pod_info")) {
                     data = result("""
-                            {"metric":{"pod":"gw-1","node":"machine-a"},"value":[1,"1"]}""");
+                            {"metric":{"pod":"gw-1","container":"api-gateway","node":"machine-a","image_spec":"registry:5000/finops/api-gateway@sha256:0123456789abcdef"},"value":[1,"1"]},
+                            {"metric":{"pod":"db-1","container":"postgres","node":"machine-a","image_spec":"registry:5000/postgresql:17.12"},"value":[1,"1"]},
+                            {"metric":{"pod":"db-2","container":"postgres","node":"machine-b","image_spec":"registry:5000/postgresql:17.12"},"value":[1,"0"]},
+                            {"metric":{"pod":"other","container":"opa","node":"machine-c","image_spec":"opa:1"},"value":[1,"1"]}""");
                 } else if (question.contains("finops_ai_answer_seconds")) {
                     data = result("""
                             {"metric":{},"value":[1,"NaN"]}""");
@@ -145,7 +149,7 @@ class SystemIntegrationTest extends IntegrationTest {
     void noTotals() throws Exception {
         for (String role : List.of("maker", "analyst", "checker", "auditor", "admin")) {
             String answer = fetch(role, "/system").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            assertThat(answer).doesNotContain(TOTAL, "gw-1", "machine-a", "copies", "KafkaConsumerLag");
+            assertThat(answer).doesNotContain(TOTAL, "gw-1", "db-1", "machine-a", "copies", "KafkaConsumerLag");
             fetch(role, "/platform").andExpect(status().isForbidden());
         }
         JsonNode services = read(fetch("maker", "/system")).get("services");
@@ -176,6 +180,18 @@ class SystemIntegrationTest extends IntegrationTest {
         assertThat(gateway.get("copies")).hasSize(2);
         assertThat(gateway.get("copies").get(0).get("machine").asString()).isEqualTo("machine-a");
         assertThat(gateway.get("copies").get(1).get("health").asString()).isEqualTo("UNHEALTHY");
+        assertThat(gateway.get("copies").get(0).get("version").asString()).as("the start of the sum").isEqualTo("0123456789ab");
+        Map<String, JsonNode> services = new HashMap<>();
+        platform.get("services").forEach(service -> services.put(service.get("name").asString(), service));
+        assertThat(services.get("API").get("copies")).as("not counted as a worker").hasSize(1);
+        assertThat(services.get("WORKER").get("copies")).hasSize(1);
+        JsonNode database = services.get("DATABASE").get("copies");
+        assertThat(database).hasSize(2);
+        assertThat(database.get(1).get("machine").asString()).isEqualTo("machine-b");
+        assertThat(database.get(1).get("version").asString()).isEqualTo("17.12");
+        assertThat(database.get(1).get("health").asString()).as("not ready").isEqualTo("UNHEALTHY");
+        assertThat(services.get("KAFKA").get("copies")).as("nobody counts them").isEmpty();
+        assertThat(text).doesNotContain("machine-c");
         assertThat(platform.get("alerts").get("list").get(0).get("runbook").asString()).startsWith("https://");
         assertThat(platform.get("alerts").get("list").get(1).get("runbook").isNull()).isTrue();
         assertThat(platform.get("links").get("temporal").isNull()).isTrue();
