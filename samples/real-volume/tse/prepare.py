@@ -45,15 +45,15 @@ EMPTY = {"", "-1", "-3", "#NULO", "#NULO#", "#NE", "#NE#"}
 MADE = ("DT_GERACAO", "HH_GERACAO", "AA_REFERENCIA")
 
 
-def download(year, cache, name="extrato_bancario_partido", link=FILES, known=KNOWN_SHA256):
+def download(year, cache):
     """The file of one year. A second call takes it from the cache and checks its sum."""
     cache.mkdir(parents=True, exist_ok=True)
-    target = cache / f"{name}_{year}.zip"
+    target = cache / f"extrato_bancario_partido_{year}.zip"
     checksum = target.with_suffix(".sha256")
     if not target.exists() or not checksum.exists():
-        print("Downloading", link.format(year), flush=True)
+        print("Downloading", FILES.format(year), flush=True)
         partial = target.with_suffix(".part")
-        with urllib.request.urlopen(link.format(year), timeout=300) as response, partial.open("wb") as file:
+        with urllib.request.urlopen(FILES.format(year), timeout=300) as response, partial.open("wb") as file:
             shutil.copyfileobj(response, file)
         checksum.write_text(sha256(partial) + "\n")
         partial.replace(target)
@@ -61,7 +61,7 @@ def download(year, cache, name="extrato_bancario_partido", link=FILES, known=KNO
     found = sha256(target)
     if found != checksum.read_text().strip():
         raise SystemExit(f"{target} is damaged. Delete it and start again")
-    if found != known[year]:
+    if found != KNOWN_SHA256[year]:
         print(f"Note: the court has published {year} anew since this script was written, the numbers may differ a little")
     return found
 
