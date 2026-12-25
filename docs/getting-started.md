@@ -123,7 +123,7 @@ need. More:
 | Command | What |
 |---|---|
 | `make e2e` | clicks through the running system |
-| `make mutation` | changes the matching code in 292 ways and checks that a test notices |
+| `make mutation` | changes the matching code in 320 ways and checks that a test notices |
 | `make ai-eval MODEL=...` | asks a real model about 200 labelled cases, see [AI evaluation](ai-evaluation.md) |
 | `k6/` | [load test](load-test.md) |
 | `make security-scan` | [attacks the running system](security-tests.md) |

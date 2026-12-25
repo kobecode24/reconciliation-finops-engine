@@ -33,7 +33,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 | Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled | [Chaos report](docs/chaos-report.md) |
 | Releases | A bad version gets at most 20% of the visitors and is taken back after 45 s. Open reviews survive a new version of their workflow | [Kubernetes](k8s/README.md) |
 | AI | 124 of 128 proposals right (97%), finds 84% of the matches that the rules cannot find | [AI evaluation](docs/ai-evaluation.md) |
-| Tests | 567 Java, 132 dashboard, 46 Python, 10 for the rights at the entry, 5 in the browser. 94% of the lines, and 89% of 292 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
+| Tests | 597 Java, 133 dashboard, 46 Python, 13 for the rights at the entry, 5 in the browser. 95% of the Java lines and 94% of the dashboard, and 86% of 320 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
 
 **Missed:** the goals were a P99 below 500 ms with 500 users, and 10,000 transactions per second. It reaches 1.4 s and about 5,000.
 **Known limit:** the local cluster survives one failure at a time, not two at once.

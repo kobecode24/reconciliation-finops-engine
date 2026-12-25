@@ -52,7 +52,7 @@ I ran the old code again for this article, with one bank row and one ledger row:
 **Why no test saw it.** Each method had its own tests, and they were green. The test of the engine only used the exact method.
 
 **Since then.** The engine was [written anew](adr/0006-matching-passes.md) as five passes over all open items. Its tests use random data and check the whole result. `make mutation` breaks the
-matching code in 292 small ways, and the tests notice 89% of them. That number asks the question I had not asked: would a test fail if this did nothing?
+matching code in 320 small ways, and the tests notice 86% of them. That number asks the question I had not asked: would a test fail if this did nothing?
 
 ## 4. Fast, as long as there was no data
 
