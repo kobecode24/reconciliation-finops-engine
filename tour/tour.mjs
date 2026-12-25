@@ -331,6 +331,7 @@ const scenes = {
                 ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
                 ['Memory of a worker', '1.5 GB', 'at most']]])
             if (first) { await show(screen); await sleep(5); await at(16); first = false }
+            if (Number(state) && speed === 16) await at(60) // the longest part, and there is little to see
             await sleep(1)
         }
         await work
