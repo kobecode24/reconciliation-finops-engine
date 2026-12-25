@@ -443,10 +443,13 @@ for (const name of chosen) {
     try {
         if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
         // The language model takes 3 GB, which the heavy scenes need. Without it the rules work alone
-        const smart = ['books', 'review'].includes(name)
-        await run('docker', [smart ? 'start' : 'stop', 'finops-ollama'])
-        if (smart) await run('docker', ['exec', 'finops-ollama', 'ollama', 'run', '--keepalive', '30m', 'gemma4:e2b-it-qat', '']) // loads it
+        if (name !== 'review') await run('docker', ['stop', 'finops-ollama'])
         if (HEAVY.includes(name)) await recover()
+        if (name === 'books') {
+            await run('docker', ['start', 'finops-ollama'])
+            await run('docker', ['exec', 'finops-ollama', 'ollama', 'run', '--keepalive', '30m', 'gemma4:e2b-it-qat', '']) // loads it
+            await sleep(30) // to load it is hard work for a small computer
+        }
         await scenes[name]()
         if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture ?? Date.now() / 1000))} s of video`)
     } catch (error) {
