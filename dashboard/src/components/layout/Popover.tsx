@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /** A button that opens a panel below it. Escape, a click outside and leaving it with the keyboard close it. */
-export function Popover({ label, id, icon, buttonClass, panelClass, children }: {
-    label: string; id?: string; icon: ReactNode; buttonClass?: string; panelClass?: string; children: (close: () => void) => ReactNode
+export function Popover({ label, description, id, icon, buttonClass, panelClass, children }: {
+    label: string; description?: string; id?: string; icon: ReactNode; buttonClass?: string; panelClass?: string; children: (close: () => void) => ReactNode
 }) {
     const [open, setOpen] = useState(false)
     const box = useRef<HTMLDivElement>(null)
@@ -30,7 +30,7 @@ export function Popover({ label, id, icon, buttonClass, panelClass, children }: 
 
     return (
         <div className="relative" ref={box}>
-            <button ref={button} id={id} type="button" aria-label={label} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}
+            <button ref={button} id={id} type="button" aria-label={label} aria-description={description} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}
                 className={cn('relative inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-lg hover:bg-shell-active aria-expanded:bg-shell-active', buttonClass)}>
                 {icon}
             </button>

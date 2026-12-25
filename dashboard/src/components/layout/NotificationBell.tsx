@@ -16,10 +16,10 @@ const SEVERITY = {
 export function NotificationBell() {
     const { notifications, unreadCount, markAllRead, clearNotifications } = useStore()
     return (
-        <Popover id="notification-bell" label="Notifications" icon={
+        <Popover id="notification-bell" label="Notifications" description={unreadCount > 0 ? `${unreadCount} unread` : undefined} icon={
             <>
                 <Bell className="h-5 w-5" aria-hidden />
-                {unreadCount > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-[oklch(0.86_0.1_80)] px-1 text-xs leading-4 font-bold text-[oklch(0.27_0.05_60)]">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+                {unreadCount > 0 && <span aria-hidden data-count={unreadCount > 99 ? '99+' : unreadCount} className="after:content-[attr(data-count)] absolute top-0.5 right-0.5 rounded-full bg-[oklch(0.86_0.1_80)] px-1 text-xs leading-4 font-bold text-[oklch(0.27_0.05_60)]" />}
             </>
         }>
             {(close) => (

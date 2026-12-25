@@ -1,18 +1,19 @@
-import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { listRuns } from '@/api/finops'
 import { RunItem } from '@/components/finops/Reconciliations'
 import { RoleGuard } from '@/components/layout/RoleGuard'
 import { Card, Empty, ErrorNote, Loading, PageHeader, Paging } from '@/components/ui'
+import { useFilter } from '@/hooks/useFilter'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { MAKERS } from '@/lib/constants'
 import { buttonClass, inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
+const USUAL = { accountId: '' }
+
 export function RunsPage() {
-    const [page, setPage] = useState(0)
-    const [accountId, setAccountId] = useState('')
+    const { filter: { accountId }, page, change, setPage } = useFilter(USUAL)
     const accounts = useAccounts()
     const userName = useUserName()
     const runs = useQuery({
@@ -27,7 +28,7 @@ export function RunsPage() {
                 </RoleGuard>
             </PageHeader>
             <select aria-label="Account" className={cn(inputClass, 'max-w-80')} value={accountId}
-                onChange={(event) => { setAccountId(event.target.value); setPage(0) }}>
+                onChange={(event) => change({ accountId: event.target.value })}>
                 <option value="">All accounts</option>
                 {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
             </select>

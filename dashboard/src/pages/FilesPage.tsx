@@ -1,26 +1,25 @@
-import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { listBatches } from '@/api/finops'
 import { FileUpload } from '@/components/finops/FileUpload'
 import { RoleGuard } from '@/components/layout/RoleGuard'
 import { Badge, Card, DataTable, Empty, PageHeader, StatusBadge } from '@/components/ui'
 import { MAKERS } from '@/lib/constants'
+import { useFilter } from '@/hooks/useFilter'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
+const USUAL = { search: '', status: '', accountId: '', from: '', to: '' }
+
 export function FilesPage() {
-    const [params] = useSearchParams()
-    const [filter, setFilter] = useState({ search: '', status: params.get('status') ?? '', accountId: '', from: '', to: '' })
-    const [page, setPage] = useState(0)
+    const { filter, page, change, setPage } = useFilter(USUAL)
     const accounts = useAccounts()
     const userName = useUserName()
     const query = useQuery({
         queryKey: ['batches', filter, page], queryFn: () => listBatches({ ...filter, page }), placeholderData: keepPreviousData, refetchInterval: 5_000,
     })
-    const change = (part: Partial<typeof filter>) => { setFilter({ ...filter, ...part }); setPage(0) }
     return (
         <div className="space-y-6">
             <PageHeader title="Files" subtitle="Everything that was uploaded or picked up" />

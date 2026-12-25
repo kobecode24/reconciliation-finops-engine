@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { confirmDraft, discardDraft, getDraft, getDraftPage } from '@/api/finops'
 import type { Batch, StatementDraft } from '@/api/types'
-import { Button, Card, ErrorNote, Field, Loading } from '@/components/ui'
+import { Button, Card, Dialog, ErrorNote, Field, Loading } from '@/components/ui'
 import { addMoney, isAmount, subtractMoney } from '@/lib/currency'
 import { inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -52,6 +52,7 @@ function Editor({ batch, draft, canEdit }: { batch: Batch; draft: StatementDraft
         onSuccess: done,
     })
     const discard = useMutation({ mutationFn: () => discardDraft(batch.id), onSuccess: done })
+    const [discarding, setDiscarding] = useState(false)
     const doubtful = rows.filter((row) => row.doubt).length
 
     return (
@@ -92,12 +93,22 @@ function Editor({ batch, draft, canEdit }: { batch: Batch; draft: StatementDraft
                     </p>
                     {canEdit && (
                         <div className="flex gap-2">
-                            <Button busy={discard.isPending} onClick={() => discard.mutate()}>Discard file</Button>
+                            <Button onClick={() => setDiscarding(true)}>Discard file</Button>
                             <Button variant="primary" busy={confirm.isPending} disabled={!balanced} onClick={() => confirm.mutate()}>Import</Button>
                         </div>
                     )}
                 </div>
-                {(confirm.error ?? discard.error) && <ErrorNote error={confirm.error ?? discard.error} />}
+                <ErrorNote error={confirm.error} />
+                {discarding && (
+                    <Dialog title="Discard this file?" onClose={() => setDiscarding(false)}>
+                        <p>Nothing of it is imported, and what you have corrected here is lost. You can upload the file again.</p>
+                        <ErrorNote error={discard.error} />
+                        <div className="mt-5 flex justify-end gap-2">
+                            <Button onClick={() => setDiscarding(false)}>Cancel</Button>
+                            <Button variant="danger" busy={discard.isPending} onClick={() => discard.mutate()}>Discard</Button>
+                        </div>
+                    </Dialog>
+                )}
             </Card>
         </div>
     )

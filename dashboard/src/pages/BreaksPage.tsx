@@ -1,31 +1,29 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { addComment, assignBreak, closeBreak, correctTransaction, listBreaks, listComments, listUsers } from '@/api/finops'
 import { BREAK_REASONS, type Break } from '@/api/types'
 import { Amount, TextDialog } from '@/components/finops/shared'
 import { useAuth } from '@/hooks/useAuth'
 import { Badge, Button, Card, DataTable, Dialog, Empty, ErrorNote, Field, PageHeader, StatusBadge } from '@/components/ui'
 import { AUDITORS, CHECKERS, MAKERS } from '@/lib/constants'
+import { useFilter } from '@/hooks/useFilter'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
 import { formatDay, formatTime, reasonOf, runName } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-const EMPTY = { status: 'OPEN', accountId: '', assignee: '', reason: '', overdue: false }
+const USUAL = { status: 'OPEN', accountId: '', assignee: '', reason: '', overdue: '' }
 
 export function BreaksPage() {
-    const [params] = useSearchParams()
-    const [filter, setFilter] = useState({ ...EMPTY, overdue: params.has('overdue') })
-    const [page, setPage] = useState(0)
+    const { filter, page, change, setPage } = useFilter(USUAL)
     const [openId, setOpenId] = useState<string>()
     const { user } = useAuth()
     const accounts = useAccounts()
     const userName = useUserName()
     const query = useQuery({
-        queryKey: ['breaks', filter, page], queryFn: () => listBreaks({ ...filter, page, size: 25 }), placeholderData: keepPreviousData,
+        queryKey: ['breaks', filter, page], queryFn: () => listBreaks({ ...filter, overdue: !!filter.overdue, page, size: 25 }), placeholderData: keepPreviousData,
     })
-    const change = (part: Partial<typeof EMPTY>) => { setFilter({ ...filter, ...part }); setPage(0) }
     const open = query.data?.content.find((item) => item.id === openId)
     const today = new Date().toISOString().slice(0, 10)
 
@@ -50,7 +48,7 @@ export function BreaksPage() {
                         Mine
                     </label>
                     <label className="flex items-center gap-2 min-h-10 px-2">
-                        <input type="checkbox" className="h-5 w-5" checked={filter.overdue} onChange={(event) => change({ overdue: event.target.checked })} />
+                        <input type="checkbox" className="h-5 w-5" checked={!!filter.overdue} onChange={(event) => change({ overdue: event.target.checked ? '1' : '' })} />
                         Overdue
                     </label>
                 </div>

@@ -283,6 +283,8 @@ describe('a statement read from a PDF', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
         expect(await screen.findByAltText('Page 1 of the statement')).toBeVisible()
         await userEvent.click(screen.getByRole('button', { name: 'Discard file' }))
+        expect(post).not.toHaveBeenCalled()
+        await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
         await waitFor(() => expect(post).toHaveBeenCalledWith('/batches/b1/draft/discard', {}))
     })
 

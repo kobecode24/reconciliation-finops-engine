@@ -49,7 +49,7 @@ describe('NotificationBell', () => {
 
         render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
-        expect(screen.getByText('2')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Notifications' })).toHaveAttribute('aria-description', '2 unread')
     })
 
     it('toggles dropdown on click', () => {
@@ -94,7 +94,7 @@ describe('NotificationBell', () => {
         render(<MemoryRouter><NotificationBell /></MemoryRouter>)
 
         // Verify unread badge shows
-        expect(screen.getByText('1')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Notifications' })).toHaveAttribute('aria-description', '1 unread')
 
         // Open dropdown and click mark-all-read
         fireEvent.click(document.getElementById('notification-bell')!)

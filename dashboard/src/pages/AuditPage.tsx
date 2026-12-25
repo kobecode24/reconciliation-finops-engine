@@ -6,6 +6,7 @@ import type { AuditEntry } from '@/api/types'
 import { RoleGuard } from '@/components/layout/RoleGuard'
 import { Button, Card, DataTable, Dialog, Empty, ErrorNote, PageHeader } from '@/components/ui'
 import { AUDITORS } from '@/lib/constants'
+import { useFilter } from '@/hooks/useFilter'
 import { useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
@@ -27,16 +28,16 @@ export function AuditPage() {
     )
 }
 
+const USUAL = { action: '', from: '', to: '' }
+
 function AuditLog() {
-    const [filter, setFilter] = useState({ action: '', from: '', to: '' })
-    const [page, setPage] = useState(0)
+    const { filter, page, change, setPage } = useFilter(USUAL)
     const [shown, setShown] = useState<AuditEntry>()
     const userName = useUserName()
     const query = useQuery({
         queryKey: ['audit', filter, page], queryFn: () => listAudit({ ...filter, page, size: 50 }), placeholderData: keepPreviousData,
     })
     const verify = useMutation({ mutationFn: verifyAudit })
-    const change = (part: Partial<typeof filter>) => { setFilter({ ...filter, ...part }); setPage(0) }
     return (
         <div className="space-y-6">
             <PageHeader title="Audit log" subtitle="Every entry contains the hash of the one before, so a change afterwards is found.">
