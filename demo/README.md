@@ -27,7 +27,7 @@ Another port: `DEMO_PORT=9000 make demo`.
 The sample data also fits any other installation with the users of the project, for example the cluster:
 `demo/load.py --url https://finops.localhost:8443 --login https://login.finops.localhost:8443/realms/finops --insecure`.
 
-**The AI answers are recorded.** The real model needs 4.3 GB of disk and 6 GB of memory. Instead, a small server
+**The AI answers are recorded.** The real model needs 4.3 GB of disk and another 6 GB of memory, together 10 GB for Docker. Instead, a small server
 (`answers/server.py`) gives the answers that the real model gave to the same questions. The dashboard and the audit
 log mark them with "(recorded)". Questions that were not recorded, for example about your own files, get "no match", so
 those items stay open. To ask the real model:
@@ -78,7 +78,7 @@ Update to a new version: `git pull && demo/demo.sh server`. Remove it: `demo/dem
 
 ### Which server
 
-The containers of the demo use 2.9 GB of memory (measured on 24 December 2026, x86). Building the images needs more for a while, so 8 GB
+The containers of the demo use 3.0 GB of memory (measured on 25 December 2026, x86). Building the images needs more for a while, so 8 GB
 is comfortable. ARM servers were not tested.
 
 Prices found on 24 December 2026, without VAT. Most come from price trackers, which disagree now and then, so look at the page of

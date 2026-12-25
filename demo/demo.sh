@@ -28,7 +28,9 @@ check_docker() {
     [ "$(printf '%s\n' 2.24.4 "${version#v}" | sort -V | head -n 1)" = 2.24.4 ] \
         || fail "Docker Compose $version is too old. The demo needs 2.24.4 or newer."
     memory=$(($(docker info --format '{{.MemTotal}}') / 1000000))
-    [ "$memory" -gt 5000 ] || fail "Docker has $memory MB of memory, the demo needs 5000. In Docker Desktop: Settings, Resources."
+    needed=5000
+    [ "${AI:-}" != real ] || needed=10000
+    [ "$memory" -gt "$needed" ] || fail "Docker has $memory MB of memory, this needs $needed. In Docker Desktop: Settings, Resources."
 }
 
 # One after the other: all builds together would need more memory than the demo itself
