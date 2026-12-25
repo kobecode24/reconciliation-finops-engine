@@ -17,6 +17,8 @@ ENV OIDC_CLIENT_ID=finops-dashboard
 # For a public demo: a user who may only read, whose password is the same as the name, and the time
 # of the daily reset in UTC, like 03:00. Both are shown to visitors
 ENV GUEST_LOGIN="" RESET_AT=""
+# One line that names the source of the data, if its licence wants it, and a link (https). Without quotation marks
+ENV DATA_SOURCE_NOTE="" DATA_SOURCE_URL=""
 # Other servers the browser talks to: Keycloak and the file storage
 ENV CONNECT_ORIGINS="http://localhost:8180 http://localhost:9000"
 EXPOSE 8080

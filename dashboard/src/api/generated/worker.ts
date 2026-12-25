@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/review/bulk-approve": {
         parameters: {
             query?: never;
@@ -468,6 +484,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["system"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions/{id}": {
         parameters: {
             query?: never;
@@ -529,6 +577,27 @@ export interface components {
             id?: string;
             name?: string;
             number?: string;
+        };
+        Ai: {
+            accepted?: components["schemas"]["Measured"];
+            questions?: components["schemas"]["Measured"];
+            suggestions?: components["schemas"]["Measured"];
+        };
+        Alert: {
+            name?: string;
+            runbook?: string;
+            severity?: string;
+            /** Format: date-time */
+            since?: string;
+            state?: string;
+            summary?: string;
+        };
+        Alerts: {
+            list?: components["schemas"]["Alert"][];
+            /** Format: date-time */
+            measuredAt?: string | null;
+            /** @enum {string} */
+            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
         };
         Approval: {
             note?: string;
@@ -621,6 +690,13 @@ export interface components {
             createdAt?: string;
             text?: string;
         };
+        Copy: {
+            /** @enum {string} */
+            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            machine?: string | null;
+            name?: string;
+            version?: string | null;
+        };
         Correction: {
             /** @example 1250.0000 */
             amount?: string;
@@ -629,6 +705,11 @@ export interface components {
             date?: string;
             reason: string;
             reference?: string;
+        };
+        Figure: {
+            /** @enum {string} */
+            key?: "ROWS_PER_SECOND" | "WORKERS" | "STEPS_WAITING" | "STEPS_RUNNING" | "KAFKA_DELAY" | "EVENTS_WAITING" | "REVIEWS_WAITING" | "DATABASE_COPIES" | "SECONDS_PER_ANSWER" | "ERRORS_PER_MINUTE" | "FAILED_WORK" | "DEAD_LETTERS";
+            value?: components["schemas"]["Measured"];
         };
         GroupView: {
             /** Format: int32 */
@@ -657,6 +738,18 @@ export interface components {
             runName?: string;
             /** @enum {string} */
             status?: "PROPOSED" | "CONFIRMED" | "REJECTED" | "UNMATCH_PROPOSED" | "UNMATCHED";
+        };
+        Links: {
+            grafana?: string | null;
+            temporal?: string | null;
+        };
+        Measured: {
+            /** Format: date-time */
+            measuredAt?: string | null;
+            /** @enum {string} */
+            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
+            /** Format: double */
+            value?: number | null;
         };
         MemberView: {
             /** @example 1250.0000 */
@@ -733,6 +826,12 @@ export interface components {
         PagedModelTransactionView: {
             content: components["schemas"]["TransactionView"][];
             page: components["schemas"]["PageMetadata"];
+        };
+        PlatformView: {
+            alerts?: components["schemas"]["Alerts"];
+            figures?: components["schemas"]["Figure"][];
+            links?: components["schemas"]["Links"];
+            services?: components["schemas"]["ServiceDetail"][];
         };
         Preview: {
             after?: components["schemas"]["Summary"];
@@ -875,6 +974,23 @@ export interface components {
             signedOffBy?: string;
             status?: string;
         };
+        ServiceDetail: {
+            copies?: components["schemas"]["Copy"][];
+            /** @enum {string} */
+            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            /** Format: date-time */
+            measuredAt?: string | null;
+            /** @enum {string} */
+            name?: "GATEWAY" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
+        };
+        ServiceView: {
+            /** @enum {string} */
+            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            /** Format: date-time */
+            measuredAt?: string | null;
+            /** @enum {string} */
+            name?: "GATEWAY" | "WORKER" | "AUDIT" | "NOTIFICATIONS" | "DATABASE" | "KAFKA" | "TEMPORAL" | "STORAGE" | "MODEL";
+        };
         SignOff: {
             note?: string;
         };
@@ -929,6 +1045,31 @@ export interface components {
             /** Format: int64 */
             transactions?: number;
         };
+        Step: {
+            /** Format: int32 */
+            attempts?: number | null;
+            /** Format: uuid */
+            fileId?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** @enum {string} */
+            kind?: "IMPORT" | "MATCHING" | "AI" | "REVIEW" | "COMPLETION" | "SIGN_OFF";
+            /** @enum {string} */
+            progress?: "WAITING" | "RUNNING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            waitingSince?: string;
+        };
+        StepView: {
+            failed?: components["schemas"]["Measured"];
+            lastDay?: components["schemas"]["Measured"];
+            running?: components["schemas"]["Measured"];
+            /** @enum {string} */
+            step?: "UPLOAD" | "STORAGE" | "KAFKA" | "IMPORT" | "MATCHING" | "AI" | "REVIEW" | "AUDIT";
+            total?: components["schemas"]["Measured"];
+            waiting?: components["schemas"]["Measured"];
+        };
         Summary: {
             /** Format: int32 */
             discrepancies?: number;
@@ -945,8 +1086,24 @@ export interface components {
                 [key: string]: number;
             };
         };
+        SystemView: {
+            path?: components["schemas"]["StepView"][];
+            services?: components["schemas"]["ServiceView"][];
+        };
         Text: {
             text: string;
+        };
+        Timeline: {
+            ai?: components["schemas"]["Ai"];
+            /** Format: int32 */
+            filesLeftOut?: number;
+            /** Format: date-time */
+            measuredAt?: string | null;
+            /** Format: uuid */
+            runId?: string;
+            /** @enum {string} */
+            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
+            steps?: components["schemas"]["Step"][];
         };
         TransactionView: {
             /** @example 1250.0000 */
@@ -1415,6 +1572,26 @@ export interface operations {
             };
         };
     };
+    platform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformView"];
+                };
+            };
+        };
+    };
     bulkApprove: {
         parameters: {
             query?: never;
@@ -1794,6 +1971,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RunView"];
+                };
+            };
+        };
+    };
+    timeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Timeline"];
+                };
+            };
+        };
+    };
+    system: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SystemView"];
                 };
             };
         };

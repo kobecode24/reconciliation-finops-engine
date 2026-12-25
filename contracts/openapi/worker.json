@@ -625,6 +625,24 @@
         "tags" : [ "transaction-controller" ]
       }
     },
+    "/api/v1/platform" : {
+      "get" : {
+        "operationId" : "platform",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "system-controller" ]
+      }
+    },
     "/api/v1/review/bulk-approve" : {
       "post" : {
         "operationId" : "bulkApprove",
@@ -1159,6 +1177,51 @@
         "tags" : [ "run-controller" ]
       }
     },
+    "/api/v1/runs/{id}/timeline" : {
+      "get" : {
+        "operationId" : "timeline",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "system-controller" ]
+      }
+    },
+    "/api/v1/system" : {
+      "get" : {
+        "operationId" : "system",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SystemView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "system-controller" ]
+      }
+    },
     "/api/v1/transactions/{id}" : {
       "get" : {
         "operationId" : "get",
@@ -1269,6 +1332,63 @@
           },
           "number" : {
             "type" : "string"
+          }
+        }
+      },
+      "Ai" : {
+        "type" : "object",
+        "properties" : {
+          "accepted" : {
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "questions" : {
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "suggestions" : {
+            "$ref" : "#/components/schemas/Measured"
+          }
+        }
+      },
+      "Alert" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "runbook" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Alerts" : {
+        "type" : "object",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Alert"
+            }
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
           }
         }
       },
@@ -1494,6 +1614,24 @@
           }
         }
       },
+      "Copy" : {
+        "type" : "object",
+        "properties" : {
+          "health" : {
+            "type" : "string",
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+          },
+          "machine" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "Correction" : {
         "type" : "object",
         "properties" : {
@@ -1522,6 +1660,18 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "Figure" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "enum" : [ "ROWS_PER_SECOND", "WORKERS", "STEPS_WAITING", "STEPS_RUNNING", "KAFKA_DELAY", "EVENTS_WAITING", "REVIEWS_WAITING", "DATABASE_COPIES", "SECONDS_PER_ANSWER", "ERRORS_PER_MINUTE", "FAILED_WORK", "DEAD_LETTERS" ]
+          },
+          "value" : {
+            "$ref" : "#/components/schemas/Measured"
+          }
+        }
       },
       "GroupView" : {
         "type" : "object",
@@ -1590,6 +1740,34 @@
           "status" : {
             "type" : "string",
             "enum" : [ "PROPOSED", "CONFIRMED", "REJECTED", "UNMATCH_PROPOSED", "UNMATCHED" ]
+          }
+        }
+      },
+      "Links" : {
+        "type" : "object",
+        "properties" : {
+          "grafana" : {
+            "type" : [ "string", "null" ]
+          },
+          "temporal" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "Measured" : {
+        "type" : "object",
+        "properties" : {
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
+          },
+          "value" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
           }
         }
       },
@@ -1820,6 +1998,29 @@
           }
         },
         "required" : [ "content", "page" ]
+      },
+      "PlatformView" : {
+        "type" : "object",
+        "properties" : {
+          "alerts" : {
+            "$ref" : "#/components/schemas/Alerts"
+          },
+          "figures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Figure"
+            }
+          },
+          "links" : {
+            "$ref" : "#/components/schemas/Links"
+          },
+          "services" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceDetail"
+            }
+          }
+        }
       },
       "Preview" : {
         "type" : "object",
@@ -2173,6 +2374,46 @@
           }
         }
       },
+      "ServiceDetail" : {
+        "type" : "object",
+        "properties" : {
+          "copies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Copy"
+            }
+          },
+          "health" : {
+            "type" : "string",
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string",
+            "enum" : [ "GATEWAY", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
+          }
+        }
+      },
+      "ServiceView" : {
+        "type" : "object",
+        "properties" : {
+          "health" : {
+            "type" : "string",
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string",
+            "enum" : [ "GATEWAY", "WORKER", "AUDIT", "NOTIFICATIONS", "DATABASE", "KAFKA", "TEMPORAL", "STORAGE", "MODEL" ]
+          }
+        }
+      },
       "SignOff" : {
         "type" : "object",
         "properties" : {
@@ -2299,6 +2540,68 @@
           }
         }
       },
+      "Step" : {
+        "type" : "object",
+        "properties" : {
+          "attempts" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "fileId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "finishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "IMPORT", "MATCHING", "AI", "REVIEW", "COMPLETION", "SIGN_OFF" ]
+          },
+          "progress" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "RUNNING", "DONE", "FAILED" ]
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "waitingSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "StepView" : {
+        "type" : "object",
+        "properties" : {
+          "failed" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "lastDay" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "running" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "step" : {
+            "type" : "string",
+            "enum" : [ "UPLOAD", "STORAGE", "KAFKA", "IMPORT", "MATCHING", "AI", "REVIEW", "AUDIT" ]
+          },
+          "total" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Measured"
+          },
+          "waiting" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Measured"
+          }
+        }
+      },
       "Summary" : {
         "type" : "object",
         "properties" : {
@@ -2334,6 +2637,23 @@
           }
         }
       },
+      "SystemView" : {
+        "type" : "object",
+        "properties" : {
+          "path" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StepView"
+            }
+          },
+          "services" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceView"
+            }
+          }
+        }
+      },
       "Text" : {
         "type" : "object",
         "properties" : {
@@ -2344,6 +2664,36 @@
           }
         },
         "required" : [ "text" ]
+      },
+      "Timeline" : {
+        "type" : "object",
+        "properties" : {
+          "ai" : {
+            "$ref" : "#/components/schemas/Ai"
+          },
+          "filesLeftOut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "runId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Step"
+            }
+          }
+        }
       },
       "TransactionView" : {
         "type" : "object",

@@ -23,7 +23,7 @@ server {
         add_header Cache-Control no-store always;
         add_header X-Content-Type-Options nosniff always;
         add_header Cross-Origin-Resource-Policy same-origin always;
-        return 200 'window.FINOPS_CONFIG = { oidcAuthority: "${OIDC_AUTHORITY}", oidcClientId: "${OIDC_CLIENT_ID}", guest: "${GUEST_LOGIN}", resetAt: "${RESET_AT}" }';
+        return 200 'window.FINOPS_CONFIG = { oidcAuthority: "${OIDC_AUTHORITY}", oidcClientId: "${OIDC_CLIENT_ID}", guest: "${GUEST_LOGIN}", resetAt: "${RESET_AT}", sourceNote: "${DATA_SOURCE_NOTE}", sourceUrl: "${DATA_SOURCE_URL}" }';
     }
 
     location ~ ^/(api|ws)(/|$) {

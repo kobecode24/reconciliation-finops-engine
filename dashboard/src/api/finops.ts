@@ -2,7 +2,7 @@ import axios from 'axios'
 import client from './client'
 import type {
     Account, AuditEntry, AuditVerification, Batch, Break, Comment, DemoJob, GroupStatus, Match, Page, Preview,
-    RuleSet, RuleVersion, Run, RunDetail, Side, StatementDraft, Stats, Transaction, User,
+    RuleSet, RuleVersion, Run, RunDetail, Side, StatementDraft, Stats, SystemView, PlatformView, Timeline, Transaction, User,
 } from './types'
 
 type Query = Record<string, string | number | boolean | undefined>
@@ -111,6 +111,11 @@ export const previewRules = (runId: string, rules: RuleSet) => post<Preview>('/r
 // ── Audit ─────────────────────────────────────────────────────────
 export const listAudit = (filter: Query) => get<Page<AuditEntry>>('/audit', filter)
 export const verifyAudit = () => get<AuditVerification>('/audit/verify')
+
+// ── What happens in the background ────────────────────────────────
+export const getSystem = () => get<SystemView>('/system')
+export const getPlatform = () => get<PlatformView>('/platform')
+export const getTimeline = (runId: string) => get<Timeline>(`/runs/${runId}/timeline`)
 
 // ── Downloads ─────────────────────────────────────────────────────
 /** A plain link cannot send the token, so the file is loaded first and then handed to the browser. */

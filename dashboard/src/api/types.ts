@@ -265,3 +265,89 @@ export interface NotificationMessage {
     path: string
     timestamp: string
 }
+
+// ── What happens in the background ────────────────────────────────
+
+/** A number and when it was measured. `value` is null if nobody measured it, never 0 instead */
+export interface Measured {
+    value: number | null
+    measuredAt: string | null
+    state: 'MEASURED' | 'OLD' | 'NOT_MEASURED'
+}
+
+export type StepName = 'UPLOAD' | 'STORAGE' | 'KAFKA' | 'IMPORT' | 'MATCHING' | 'AI' | 'REVIEW' | 'AUDIT'
+
+/** null: the step has no such number, for example nothing waits in the storage */
+export interface PathStep {
+    step: StepName
+    waiting: Measured | null
+    running: Measured | null
+    lastDay: Measured | null
+    failed: Measured | null
+    total: Measured | null
+}
+
+export type ServiceName = 'GATEWAY' | 'WORKER' | 'AUDIT' | 'NOTIFICATIONS' | 'DATABASE' | 'KAFKA' | 'TEMPORAL' | 'STORAGE' | 'MODEL'
+export type Health = 'HEALTHY' | 'UNHEALTHY' | 'NOT_MEASURED'
+
+export interface ServiceHealth {
+    name: ServiceName
+    health: Health
+    measuredAt: string | null
+}
+
+export interface SystemView {
+    path: PathStep[]
+    services: ServiceHealth[]
+}
+
+export interface ServiceCopy {
+    name: string
+    health: Health
+    machine: string | null
+    version: string | null
+}
+
+export interface ServiceDetail extends ServiceHealth {
+    copies: ServiceCopy[]
+}
+
+export type FigureKey = 'ROWS_PER_SECOND' | 'WORKERS' | 'STEPS_WAITING' | 'STEPS_RUNNING' | 'KAFKA_DELAY' | 'EVENTS_WAITING' | 'REVIEWS_WAITING'
+    | 'DATABASE_COPIES' | 'SECONDS_PER_ANSWER' | 'ERRORS_PER_MINUTE' | 'FAILED_WORK' | 'DEAD_LETTERS'
+
+export interface PlatformAlert {
+    name: string
+    severity: string
+    summary: string
+    state: string
+    since: string
+    runbook: string | null
+}
+
+/** Totals over all organizations, only for the operator */
+export interface PlatformView {
+    figures: { key: FigureKey; value: Measured }[]
+    services: ServiceDetail[]
+    alerts: { measuredAt: string | null; state: Measured['state']; list: PlatformAlert[] }
+    links: { grafana: string | null; temporal: string | null }
+}
+
+export interface TimelineStep {
+    kind: 'IMPORT' | 'MATCHING' | 'AI' | 'REVIEW' | 'COMPLETION' | 'SIGN_OFF'
+    fileId: string | null
+    waitingSince: string
+    startedAt: string | null
+    finishedAt: string | null
+    /** null for steps of people */
+    attempts: number | null
+    progress: 'WAITING' | 'RUNNING' | 'DONE' | 'FAILED'
+}
+
+export interface Timeline {
+    runId: string
+    state: Measured['state']
+    measuredAt: string | null
+    steps: TimelineStep[]
+    ai: { questions: Measured; suggestions: Measured; accepted: Measured }
+    filesLeftOut: number
+}
