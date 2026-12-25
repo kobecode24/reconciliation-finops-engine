@@ -61,7 +61,6 @@ application-secret.yml
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
-.obsidian/
 # ──────────────────────────────────────────────
 # Eclipse
 # ──────────────────────────────────────────────
@@ -115,6 +114,7 @@ docker-compose.override.yml
 crash.log
 crash.*.log
 *.tfvars
+!terraform/environments/*.tfvars
 *.tfvars.json
 override.tf
 override.tf.json
@@ -122,7 +122,6 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
-.terraform.lock.hcl
 
 # ──────────────────────────────────────────────
 # Kubernetes / Helm
@@ -180,10 +179,7 @@ coverage/
 .nyc_output/
 jacoco.exec
 *.exec
-rapportlogsbulk.txt
 *.csv
-synthetic-ledger.csv
-Untitledlogs-1.txt
 # Samples for the tests, although data files are ignored
 !reconciliation-worker/src/test/resources/**
 

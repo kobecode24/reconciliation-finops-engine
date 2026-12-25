@@ -171,8 +171,8 @@ done
 git diff ../k8s/overlays/aws/finops/kustomization.yaml         # five check sums
 ```
 
-**This needs a public repository.** The images of a private one are private too, and the cluster has no login for them. GitHub
-also signs them with certificates that the rule in `k8s/overlays/aws/policies/images.yaml` does not know.
+**This needs a public repository.** The cluster has no login for private images, and GitHub signs those of a private repository only in the
+Enterprise plan. A new image is private also in a public repository: make each one public once, under *Packages > Package settings*.
 
 While the repository is private, Argo CD needs a token that may only read: *GitHub > Settings > Developer settings >
 Fine-grained tokens*, only this repository, *Contents: Read-only*, valid for one day. `read` keeps it out of the history of your

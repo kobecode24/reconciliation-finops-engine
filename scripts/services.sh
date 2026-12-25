@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the four Java services in the background: scripts/services.sh start|stop
-# Needs "make up build" before. Logs are in logs/.
+# Needs "make up build" before. Logs are in logs/. Settings from .env, if there is one, like Docker Compose does it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,6 +19,11 @@ stop() {
 
 start() {
     stop
+    if [ -f .env ]; then
+        set -a
+        . ./.env
+        set +a
+    fi
     for service in "${services[@]}"; do
         name=${service%%:*}
         nohup java -Xmx768m -jar "$name"/target/"$name"-*-SNAPSHOT.jar > "logs/$name.log" 2>&1 &

@@ -86,16 +86,16 @@ Update to a new version: `git pull && demo/demo.sh server`. Remove it: `demo/dem
 The containers of the demo use 3.0 GB of memory (measured on 25 December 2026, x86). Building the images needs more for a while, so 8 GB
 is comfortable. ARM servers were not tested.
 
-Prices found on 24 December 2026, without VAT. Most come from price trackers, which disagree now and then, so look at the page of
+Prices found on 25 December 2026, without VAT. Most come from price trackers, which disagree now and then, so look at the page of
 the provider before you order:
 
 | Server with 8 GB | Per month |
 |---|---|
 | Contabo | about 4.40 to 6.00 EUR, the low price only with a long contract |
 | OVHcloud VPS | about 7 to 8.50 EUR |
-| Hetzner CX33 | 8.49 EUR (4.99 before April, prices rose twice in 2026) |
+| Hetzner CX33 | 8.49 to 8.99 EUR, often sold out (4.99 before April, prices rose twice in 2026) |
 | Hetzner CAX21 (ARM) | 10.49 EUR |
-| netcup | about 10 to 14 EUR |
+| netcup | about 12 to 16 EUR |
 | Oracle Always Free (ARM) | 0 EUR for 2 CPUs and 12 GB. It was 4 CPUs and 24 GB until June 2026 |
 
 Oracle's offer is large enough, but it is the weakest choice for a demo that is always online: Oracle may take back

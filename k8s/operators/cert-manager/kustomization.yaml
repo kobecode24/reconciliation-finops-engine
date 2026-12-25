@@ -2,8 +2,3 @@
 components: [../../components/quick-move]
 resources:
   - https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
-patches:
-  # Off by default. Let's Encrypt checks the domain through our public gateway, see k8s/overlays/aws/finops/public.yaml
-  - target: { kind: Deployment, name: cert-manager }
-    patch: |-
-      - { op: add, path: /spec/template/spec/containers/0/args/-, value: --enable-gateway-api }

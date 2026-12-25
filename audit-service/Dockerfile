@@ -13,6 +13,8 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -pl audit-service -am 
     && java -Djarmode=tools -jar audit-service/target/audit-service-*.jar extract --layers --destination /extracted
 
 FROM eclipse-temurin:21-jre-alpine
+# Security fixes that are newer than the base image
+RUN apk upgrade --no-cache
 RUN addgroup -S finops && adduser -S -G finops -u 1001 finops
 WORKDIR /app
 # The libraries change less often than the code, so they are a layer of their own

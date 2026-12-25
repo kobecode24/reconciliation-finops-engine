@@ -24,7 +24,7 @@ docker compose --profile dashboard up -d --build dashboard
 ```
 
 Open <http://localhost:5173> and sign in. The password is the user name plus `123`, for example
-`maker` / `maker123`.
+`maker` / `maker123`. Everybody knows these passwords, so the containers can only be reached from your own machine.
 
 | User | Organization | May |
 |---|---|---|
@@ -49,7 +49,7 @@ as `checker` in a private window to decide on the proposals and sign off.
 | <http://localhost:8180> | users and organizations (Keycloak, `admin` / `admin`) |
 | <http://localhost:9001> | files (MinIO) |
 
-`scripts/services.sh stop` and `make down` stop everything. Logs of the services are in `logs/`.
+`scripts/services.sh stop` and `make down` stop everything. Logs of the services are in `logs/`. Other passwords or settings: [`.env.example`](../.env.example).
 
 **AI suggestions** need a language model, which runs on your machine: no data leaves it.
 
@@ -103,7 +103,7 @@ such as `1.234,56`, settles it. Without one within the next 10,000 rows the file
 
 A date like 03/04/2026 means March 4th in one country and April 3rd in another. Another date in the same column, such as 25/04/2026, settles it. Without one the file is refused.
 
-Files to try, many of them from banks and anonymized, and a large case built from real payments: [samples](../samples/README.md).
+Files to try, many of them from banks and anonymized, and thousands of real accounts: [samples](../samples/README.md).
 
 **PDF** statements need a table with a date, a text and an amount in each row, and the opening and closing balance. The
 page and what was read from it are shown side by side; whatever is hard to read or does not add up is marked. Nothing is
@@ -124,16 +124,8 @@ need. More:
 | Command | What |
 |---|---|
 | `make e2e` | clicks through the running system |
-| `make mutation` | changes the matching code in 320 ways and checks that a test notices |
-| `make ai-eval MODEL=...` | asks a real model about 200 labelled cases, see [AI evaluation](ai-evaluation.md) |
+| `make mutation` | changes the matching code in 542 ways and checks that a test notices |
+| `make ai-eval MODEL=...` | asks a real model about 1,400 labelled cases, see [AI evaluation](ai-evaluation.md) |
 | `k6/` | [load test](load-test.md) |
 | `make security-scan` | [attacks the running system](security-tests.md) |
 | `chaos/run.py` | [breaks parts of a Kubernetes cluster](chaos-report.md) |
-
-## Coming from an older version
-
-- Run `docker compose up postgres-roles` once. The services now use a database user of their own.
-- Data from before belongs to the organization `acme` (`LEGACY_TENANT` changes that).
-- Keycloak imports a realm only if there is none. Delete the realm `finops` in its admin console and
-  restart it, to get the organizations.
-- ZooKeeper is gone, and Kafka starts with an empty volume. Let the old version finish its work first.
