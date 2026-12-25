@@ -349,11 +349,11 @@ def main():
 # Neither side is a bank statement. Only payers that are the committee of a company, a union, a trade
 # association or a cooperative are used. The receivers are often named after a candidate, so they are left out.
 #
-# Terms: 11 CFR 104.15 (https://www.ecfr.gov/current/title-11/section-104.15) forbids to use what is copied from the
-# reports for soliciting contributions or for commercial purposes, except for the names and addresses of political
-# committees. The FEC says that this is about individual contributors:
-# https://www.fec.gov/updates/sale-or-use-contributor-information/
-# Only names of committees are used here, no contributor. Read in search results, to be confirmed at the source.
+# Terms: https://www.fec.gov/updates/sale-or-use-contributor-information/, read on 2026-12-25: what is copied from the
+# reports about individual contributors may not be sold or used for soliciting contributions or for commercial purposes.
+# "This restriction applies only to the use of individual contributor information. Any person may compile and sell the
+# names of political committees." (11 CFR 104.15)
+# Only names of committees are used here, no contributor.
 
 SOURCE = "https://cg-519a459a-0ea3-42c2-b7bc-fa1143481f74.s3-us-gov-west-1.amazonaws.com/bulk-downloads/20{year}/{file}"
 CACHE = Path(__file__).resolve().parent.parent / "samples/.cache/fec"
@@ -387,6 +387,8 @@ GENERIC = set("political action committee comm cmte pac fed federal fund employe
               "responsible voluntary club state us usa aka fka formerly".split())
 # A name that could be the one of a person, although the register says that an organization is behind it
 PERSONAL = re.compile(r"\b(FOR (CONGRESS|SENATE|PRESIDENT|HOUSE|GOVERNOR)|FRIENDS OF|VICTORY|C/O|ATTN|TREASURER|MRS?|DR)\b", re.I)
+# Found when all names were read before they went into Git: a union named its fund after a person
+NAMED_AFTER = re.compile(r"^OPEIU \w+ \w+ VOICE")
 # How many cases of each kind: (development, result)
 # different, partly: how similar the names are for the rules, below 0.7 or below 0.88
 # wording: below 0.88 as well, but only words like "political action committee" differ
@@ -652,6 +654,10 @@ def real_cases(years, kinds, seed, label):
         r.shuffle(kept)
         listed = {id(i) for i in kept}  # the rest of the ledger, so that another choice of the candidates can be measured
         kept += sorted((i for i in near if id(i) not in listed), key=lambda i: (i["date"], i["payer"], i["amount"], i["reference"] or ""))
+        if NAMED_AFTER.search(bank["name"]) or own and NAMED_AFTER.search(own["name"]):
+            count["dropped: named after a person"] += 1
+            continue
+        kept = [i for i in kept if not NAMED_AFTER.search(i["name"])]
         others = [similarity(bank["name"], i["name"]) for i in best[:15] if i is not own]
         count[f"{split}: another name in the list is similar by chance (0.88)"] += max(others) >= SAME_NAME
         count[f"{split}: cases"] += 1
