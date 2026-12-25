@@ -8,7 +8,7 @@ court of Brazil published both, from two separate systems.
 | Source | Tribunal Superior Eleitoral (TSE), Portal de Dados Abertos: [Prestação de Contas Partidárias - 2025](https://dadosabertos.tse.jus.br/dataset/prestacao-de-contas-partidarias-2025) |
 | Bank side | "Extrato bancário": the banks send the statements of all political parties to the court |
 | Books | "Prestação de contas anual partidária": the parties declare their payments and receipts themselves |
-| Licence | Creative Commons Attribution, named on the page of the 2024 data set. No version is named there. The page with the terms of use (www.tse.jus.br) answered "403", so we have not read it |
+| Licence | Creative Commons Attribution, named on the page of the data set. No version is named there. The page with the terms of use (www.tse.jus.br) answered "403", so we have not read it |
 | Changed | A few accounts and months were chosen, and rows were left out (see below). Amounts, dates, names and references are as published. Dates and amounts have another form, and money out has a minus |
 | Read on | 2026-12-25 |
 
