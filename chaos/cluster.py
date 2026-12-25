@@ -1,15 +1,18 @@
 """Talks to the cluster of k8s/cluster.sh: like a user through the public address, and like an operator with kubectl."""
 import base64
 import json
+import pathlib
 import socket
 import ssl
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 CONTEXT = "kind-finops"
+REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume"
 DASHBOARD, LOGIN, GIT = (f"https://{name}finops.localhost:8443" for name in ("", "login.", "git."))
 API = f"{DASHBOARD}/api/v1"
 
@@ -167,6 +170,25 @@ def status(method, url, headers=None, body=None):
 def token(user="maker"):
     form = urllib.parse.urlencode({"grant_type": "password", "client_id": "finops-dashboard", "username": user, "password": user + "123", "scope": "openid"})
     return call("POST", f"{LOGIN}/realms/finops/protocol/openid-connect/token", form.encode())["access_token"]
+
+
+def real_payments(files, rows):
+    """
+    Files with real payments, none of them twice, from the first source in samples/real-volume that has enough. The first time they
+    are downloaded.
+
+    @return what is known about the source and the content of each file, or None twice if no source has enough
+    """
+    sys.path.insert(0, str(REAL))
+    from slices import Slices
+    for prepare in sorted(REAL.glob("*/prepare.py")):
+        out = prepare.parent / "out"
+        if not list(out.glob("rows-*.csv")):
+            subprocess.run([sys.executable, str(prepare)], check=True)
+        slices = Slices(rows, out)
+        if len(slices) >= files:
+            return json.loads((out / "source.json").read_text()), [slices.file(number) for number in range(files)]
+    return None, None
 
 
 class Client:

@@ -15,33 +15,25 @@ import csv
 import functools
 import io
 import json
-import pathlib
 import subprocess
 import sys
 import time
 import urllib.error
 from decimal import Decimal
 
-from cluster import BUILT_AGAIN, Client, kubectl, node_of, primary, sql, wait_until_healed
-
-REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume"
-sys.path.insert(0, str(REAL))
-from slices import Slices  # noqa: E402
+from cluster import BUILT_AGAIN, Client, kubectl, node_of, primary, real_payments, sql, wait_until_healed
 
 FILES, ROWS = 6, 20_000
 
 
 @functools.cache
-def slices():
-    source = REAL / "chicago"
-    if not list(source.glob("out/rows-*.csv")):
-        subprocess.run([sys.executable, str(source / "prepare.py")], check=True)
-    return Slices(ROWS, source / "out")
+def payments():
+    return real_payments(FILES + 1, ROWS)
 
 
 def statement(number):
     """The same payments for the same number, and none of them in two files."""
-    return slices().file(number)
+    return payments()[1][number]
 
 
 def total(content):
@@ -72,6 +64,7 @@ def process_files_while(break_it):
     delivered = time.time() - broken
     where = f"batch_id IN (SELECT id FROM reconciliation_batches WHERE account_id = '{account}')"
     result = {
+        "data": f"real payments, one side: {payments()[0]['name']}",
         "files unfinished when it broke": int(unfinished), "all files done after seconds": round(recovered),
         "all events delivered after seconds": round(delivered),
         "files imported": sum(state == "IMPORTED" for state in states.values()), "files": FILES + 1,
