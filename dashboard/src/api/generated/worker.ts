@@ -1410,7 +1410,7 @@ export interface operations {
                 runId?: string;
                 accountId?: string;
                 assignee?: string;
-                reason?: "NO_CANDIDATE" | "DATE_OUT_OF_WINDOW" | "AMOUNT_OUT_OF_TOLERANCE" | "COUNTERPARTY_MISMATCH" | "AMBIGUOUS" | "TOO_MANY_CANDIDATES" | "FX_RATE_MISSING" | "REJECTED" | "UNMATCHED";
+                reason?: "NO_CANDIDATE" | "DATE_OUT_OF_WINDOW" | "AMOUNT_OUT_OF_TOLERANCE" | "COUNTERPARTY_MISMATCH" | "AMBIGUOUS" | "SURPLUS" | "TOO_MANY_CANDIDATES" | "FX_RATE_MISSING" | "REJECTED" | "UNMATCHED";
                 overdue?: boolean;
                 page?: number;
                 size?: number;
