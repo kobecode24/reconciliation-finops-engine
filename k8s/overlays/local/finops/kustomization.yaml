@@ -77,11 +77,13 @@ patches:
       spec: { rules: [{ to: [{ operation: { paths: ["/api/*"], notHosts: ["*.finops.localhost:8443"] } }] }] }
   # A new copy of the database starts with a checkpoint, and nothing is confirmed before there are two copies.
   # All three copies share one disk here, so they keep less of their log
+  # And the computer can stand still for half a minute, for example while the language model is loaded. To restart a
+  # database that only waits would make it worse
   - patch: |-
       apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
       metadata: { name: postgres }
-      spec: { postgresql: { parameters: { checkpoint_timeout: 1min, max_wal_size: 512MB } } }
+      spec: { livenessProbeTimeout: 120, postgresql: { parameters: { checkpoint_timeout: 1min, max_wal_size: 512MB } } }
   - patch: |-
       apiVersion: k8s.keycloak.org/v2beta1
       kind: Keycloak
