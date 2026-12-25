@@ -99,7 +99,7 @@ def without_references(path, folder):
 def reconcile(api, folder, case, currency, hide, temporary):
     """@return the matches of the system as lists of (side, row), with the rule that found them"""
     files = {side: folder / case["folder"] / name for side, name in FILES.items()}
-    name = f"{case['name']} {time.strftime('%F %T')}{' without references' if hide else ''}"
+    name = f"{case['name']} {case['folder']} {time.strftime('%F %T')}{' without references' if hide else ''}"
     account = api.call("POST", "/accounts", {"name": name, "currency": currency})["id"]
     batches = [upload(api, account, without_references(file, temporary) if hide and side == "BANK" else file, side) for side, file in files.items()]
     for batch in batches:
