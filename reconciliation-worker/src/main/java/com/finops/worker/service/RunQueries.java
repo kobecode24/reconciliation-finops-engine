@@ -119,7 +119,7 @@ public class RunQueries {
         Map<UUID, List<MemberView>> members = jdbc.sql("""
                         SELECT m.group_id, t.row_id AS id, t.logical_transaction_id, t.side, t.transaction_ref AS reference,
                                t.amount, t.currency, t.transaction_date AS date, t.counterparty, t.description,
-                               b.file_name, t.uploaded_by
+                               b.file_name, t.row_number, t.uploaded_by
                         FROM match_group_members m JOIN transactions t ON t.row_id = m.transaction_id
                         JOIN reconciliation_batches b ON b.id = t.batch_id
                         WHERE m.group_id IN (:groups) ORDER BY t.side, t.transaction_date, t.row_id""")
@@ -199,7 +199,7 @@ public class RunQueries {
 
     public record MemberView(UUID groupId, UUID id, UUID logicalTransactionId, Side side, String reference,
                              BigDecimal amount, String currency, LocalDate date, String counterparty,
-                             String description, String fileName, String uploadedBy) {
+                             String description, String fileName, int rowNumber, String uploadedBy) {
     }
 
     public record BreakView(UUID id, UUID runId, String runName, boolean locked, UUID transactionId,

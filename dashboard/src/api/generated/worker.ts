@@ -672,6 +672,8 @@ export interface components {
             /** Format: uuid */
             logicalTransactionId?: string;
             reference?: string;
+            /** Format: int32 */
+            rowNumber?: number;
             /** @enum {string} */
             side?: "BANK" | "ERP";
             uploadedBy?: string;

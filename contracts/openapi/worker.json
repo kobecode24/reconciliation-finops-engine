@@ -1627,6 +1627,10 @@
           "reference" : {
             "type" : "string"
           },
+          "rowNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "side" : {
             "type" : "string",
             "enum" : [ "BANK", "ERP" ]

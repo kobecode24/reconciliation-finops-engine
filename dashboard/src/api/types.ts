@@ -125,6 +125,7 @@ export interface MatchMember {
     counterparty: string | null
     description: string | null
     fileName: string
+    rowNumber: number
     uploadedBy: string
 }
 
