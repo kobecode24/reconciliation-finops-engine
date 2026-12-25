@@ -1425,6 +1425,10 @@
           "reference" : {
             "type" : "string"
           },
+          "rowNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "runId" : {
             "type" : "string",
             "format" : "uuid"

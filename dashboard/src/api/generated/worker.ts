@@ -593,6 +593,8 @@ export interface components {
             matchStatus?: string;
             reason?: string;
             reference?: string;
+            /** Format: int32 */
+            rowNumber?: number;
             /** Format: uuid */
             runId?: string;
             runName?: string;
