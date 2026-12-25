@@ -1,3 +1,4 @@
-# Raw downloads and prepared files stay out of Git
 .cache/
 out/
+names.csv
+__pycache__/

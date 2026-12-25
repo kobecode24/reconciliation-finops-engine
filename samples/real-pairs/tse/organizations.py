@@ -18,7 +18,9 @@ ORGANIZATION = re.compile(
 # Numbers of persons, campaigns, professions that work under their own name, and one-person companies
 PERSON = re.compile(
     r"\d{8}|\d{3}\.\d{3}|\d{2}\.\d{3}|^ELEICAO|^EL \d|\b(CANDIDAT[OA]|INDIVIDUAL|MEI|ESPOLIO|ADVOGAD[OA]S?|ADVOCACIA|ADV|CARTORIO|TABELIAO|"
-    r"TABELIONATO|OFICIO|NOTAS|LEILOEIR[OA]|VEREADORA?|DEPUTAD[OA] (FEDERAL|ESTADUAL)|PREFEIT[OA])\b")
+    r"JUNIOR|FILHO|FILHA|NETO|SOBRINHO|TABELIONATO|OFICIO|NOTAS|LEILOEIR[OA]|VEREADORA?|DEPUTAD[OA] (FEDERAL|ESTADUAL)|PREFEIT[OA])\b")
+# "J EXEMPLO SERVICOS LTDA" is a person with an initial, "J E M SERVICOS LTDA" and "J & M SERVICOS LTDA" are not
+INITIAL = re.compile(r"[A-Z]\.? (?!(E|AND) [A-Z]\b)[A-Z]{2,}")
 # A company that begins with a given name is often only a person with a legal form behind
 GIVEN_NAMES = set("""
     ABEL ADAO ADELIA ADEMAR ADEMIR ADILSON ADRIANA ADRIANO AGNALDO AILTON ALAN ALBERTO ALDO ALESSANDRA ALESSANDRO ALEX ALEXANDRE ALEXSANDRO ALFREDO
@@ -86,7 +88,7 @@ def is_organization(name):
     """The name alone shows it."""
     text = plain(name)
     first = re.split(r"[^A-Z0-9]+", text.lstrip(" .-"))[0]
-    return bool(ORGANIZATION.search(text)) and not PERSON.search(text) and first not in GIVEN_NAMES
+    return bool(ORGANIZATION.search(text)) and not PERSON.search(text) and first not in GIVEN_NAMES and not INITIAL.match(text)
 
 
 def is_short_for(name, full):
@@ -103,9 +105,9 @@ def _words(name):
 # ── Examples, all of them invented ──────────────────────────────────────
 
 YES = ["PAPELARIA CENTRAL LTDA", "Energia do Norte S.A.", "ÁGUAS DO VALE S/A", "BANCO EXEMPLO", "PREFEITURA MUNICIPAL DE EXEMPLO",
-       "GRAFICA MODELO EIRELI", "COOPERATIVA DE CREDITO MODELO", "PARTIDO EXEMPLO - DIRETORIO ESTADUAL"]
+       "GRAFICA MODELO EIRELI", "J E M SERVICOS LTDA", "J & M SERVICOS LTDA", "COOPERATIVA DE CREDITO MODELO", "PARTIDO EXEMPLO - DIRETORIO ESTADUAL"]
 NO = ["JOAO EXEMPLO DA SILVA 12345678909", "MARIA EXEMPLO", "MARIA EXEMPLO ME", "JOSE EXEMPLO LTDA", "ELEICAO 2022 ANA EXEMPLO DEPUTADO FEDERAL",
-      "EL 24 ANA EXEMPLO", "EXEMPLO SOCIEDADE INDIVIDUAL DE ADVOCACIA", "PEDRO DE SA", "EXEMPLO SA", "SILVA EXEMPLO EPP", "12.345.678 ANA EXEMPLO",
+      "EL 24 ANA EXEMPLO", "EXEMPLO SOCIEDADE INDIVIDUAL DE ADVOCACIA", "PEDRO DE SA", "EXEMPLO SA", "J M EXEMPLO JUNIOR LTDA", "J EXEMPLO SERVICOS LTDA", "L DA SILVA EXEMPLO LTDA", "SILVA EXEMPLO EPP", "12.345.678 ANA EXEMPLO",
       "1 OFICIO DE NOTAS DE EXEMPLO", "", "#NULO#"]
 
 
