@@ -45,7 +45,7 @@ spec:
   configuration:
     destinationPath: s3://finops-backups/
     # The log must leave as fast as it grows: what is not stored yet stays on the disk of the database, until that is full
-    wal: { compression: lz4, maxParallel: 8 }
+    wal: { compression: lz4, maxParallel: 4 } # each one takes 70 MB of memory
     data: { compression: gzip }
   instanceSidecarConfiguration:
     resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { cpu: "1", memory: 512Mi } }
