@@ -318,9 +318,9 @@ const scenes = {
 
     async real() {
         if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
-        const { files } = JSON.parse(readFileSync(join(ROOT, 'samples/out/expected.json')))
+        const { files, source } = JSON.parse(readFileSync(join(ROOT, 'samples/out/expected.json')))
         const [ledger, bank] = ['ERP', 'BANK'].map(side => files.filter(file => file.side === side).reduce((sum, file) => sum + file.rows, 0))
-        await say('Now with real data', `${number(ledger)} rows of payments that the City of Chicago publishes. A script made the bank statement for them, with ${number(bank)} rows, and hid errors in it. The AI is switched off here: this is only for the rules.`)
+        await say('Now with real data', `${number(ledger)} real payments, published by the ${source.publisher.split(',')[0]}. A script derived the bank statement from them, with ${number(bank)} rows, and hid errors in it. The AI is off: this is only for the rules.`)
         // samples/reconcile.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
             + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
@@ -333,7 +333,7 @@ const scenes = {
             let rows, state
             try {
                 [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
-                    + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE 'City of Chicago%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
+                    + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE '" + source.name.replaceAll("'", "''") + "%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
                 await screen.evaluate(all => window.showCluster(...all), [await machines(), [
                     ['Ledger, as published', `${number(ledger)} rows`], ['Bank statement, derived', `${number(bank)} rows`], ['Imported', `${number(rows)} rows`],
                     ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
