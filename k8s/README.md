@@ -36,8 +36,8 @@ docker exec finops-ollama ollama pull gemma4:e2b-it-qat
 3. [Kyverno](policies) lets only images in that carry our signature.
 4. The gateway gets 20%, then 50% of the visitors on the new version. [Argo Rollouts](services/api-gateway.yaml) measures errors and
    response times, and takes a bad version back.
-5. When everything else is healthy, the new [worker](services/reconciliation-worker.yaml) runs a check of its own and gets the new work. The old
-   version finishes what it began.
+5. When everything else is healthy, the new [worker](services/reconciliation-worker.yaml) runs a check of its own and gets the new work. A step that
+   is running ends where it began. A review that waits moves to the new version at its next pause, after a decision or at most 6 hours.
 
 ## Who may talk to whom
 
@@ -68,7 +68,7 @@ Measured on 25 December 2026 in freshly started clusters, on machines with 4 cor
 | `images` | a signed image is let in. The same one with a change and without a signature, one from an unknown place and one without a fixed version are refused |
 | `mesh` | 12 of 12 services refuse a call without encryption |
 | `network` | 84 connections tried: 16 are open, 68 are refused, all as in the table |
-| `worker` | a new version gets the new work after 139 seconds. An open review ends on the version that began it |
+| `worker` | a new version that cannot continue old runs gets the new work after 139 seconds. An open review moves over at its next pause, and both runs complete |
 | `scale` | @@SCALE@@ |
 | `restore` | 800,004 of 800,004 transactions and a deleted table are back after 125 seconds |
 | `chaos/run.py` | @@CHAOS@@ |

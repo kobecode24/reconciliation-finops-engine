@@ -81,6 +81,12 @@ def not_healed():
     errors = kubectl("logs", "-l", "app=temporal", "-c", "temporal", "--since=60s", "--tail=-1").count('"level":"error"')
     if errors:
         missing.append(f"Temporal: {errors} errors in the last minute")
+    # Every part of the work belongs to one server. If they do not see each other, each one takes all of it
+    wanted = kubectl("get", "deployment", "temporal", "-o", "jsonpath={..env[?(@.name=='NUM_HISTORY_SHARDS')].value}")
+    held = json.loads(kubectl("exec", "deploy/prometheus", "--", "wget", "-qO-", "http://localhost:9090/api/v1/query?query=sum(numshards_gauge)",
+                              namespace="finops-monitoring"))["data"]["result"]
+    if [part["value"][1] for part in held] != [wanted]:
+        missing.append(f"Temporal: its servers hold {held[0]['value'][1] if held else 0} parts of the work together, there are {wanted}")
     return missing
 
 

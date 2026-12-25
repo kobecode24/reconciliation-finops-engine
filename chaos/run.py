@@ -4,8 +4,8 @@ lost or doubled. Results: docs/chaos-report.md
 
     chaos/run.py [worker kafka postgres machine network storage]
 
-Before each failure it waits until everything has recovered from the one before. Needs the cluster of "make cluster".
-Changes nothing outside of it.
+A failure has passed when nothing is lost and everything has healed afterwards, see not_healed() in cluster.py.
+Needs the cluster of "make cluster". Changes nothing outside of it.
 """
 import json
 import subprocess
@@ -156,6 +156,7 @@ def main():
         print(f"{name}: {SCENARIOS[name].__doc__.splitlines()[0]}", flush=True)
         wait_until_healed()
         result = SCENARIOS[name]()
+        result["everything healed, seconds later"] = wait_until_healed()
         failed += not result["passed"]
         print(json.dumps(result, indent=2), flush=True)
     sys.exit(failed)
