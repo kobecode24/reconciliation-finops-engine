@@ -23,7 +23,7 @@ It is plain Java: items in, matches out, no database and no Spring.
 ## Consequences
 
 - The result does not depend on the order of the rows. Tests check that with random data.
-- `make mutation` changes this code in 320 ways, and the tests notice 86% of them.
+- `make mutation` changes this code in 542 ways, and the tests notice 85% of them.
 - The rules (tolerance, days, group size) are data with a version, and each run stores which version it used.
 - All open items of a run have to fit into memory. With a heap of 768 MB that is about 1.3 million, depending on the length of their texts. A larger run is
   refused with a message ([load test](../load-test.md)).
