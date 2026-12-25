@@ -107,8 +107,8 @@ application, with only one candidate, it obeyed three times out of three. More i
 
 **Why no test saw it.** When only the database is killed, another copy takes over as it should. The test had never taken away everything next to it.
 
-**Since then.** There are two operators on two machines ([3ef1ef0](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/3ef1ef0)). Another copy takes over after about 70 seconds.
-`chaos/run.py machine` switches off a whole machine, with 33 pods on it: 140,000 of 140,000 rows arrive, and none twice.
+**Since then.** There are two operators on two machines ([3ef1ef0](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/3ef1ef0)). Another copy takes over after 95 seconds.
+`chaos/run.py machine` switches off a whole machine, with 38 pods on it: 140,000 of 140,000 rows arrive, and none twice.
 
 ## What I do differently now
 

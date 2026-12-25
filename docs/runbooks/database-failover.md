@@ -53,8 +53,8 @@ No free connections although the database is running: [DatabasePoolExhausted](al
 
 CloudNativePG runs three copies, `postgres-1` to `postgres-3`, each in another zone. The services write to the address `postgres-rw`, which always leads to the current main copy.
 
-If the main copy is lost, the operator makes another one the main copy. A change counts once it is on two of the three, so nothing confirmed is lost. Measured: about 70 seconds until another copy takes over
-when its machine dies, and everything finished after 95 seconds when only the database is killed ([chaos report](../chaos-report.md)). With only one copy left, nothing can be written until a
+If the main copy is lost, the operator makes another one the main copy. A change counts once it is on two of the three, so nothing confirmed is lost. Measured: another copy takes over
+23 seconds after the database is killed, and 95 seconds after its machine is switched off ([chaos report](../chaos-report.md)). With only one copy left, nothing can be written until a
 second one is back.
 
 Which one is the main copy, and are all three healthy?
