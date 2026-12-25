@@ -7,8 +7,9 @@ every match with answers that the system does not see. Level 1, see README.md.
     python3 samples/check.py ... --hide-references                           # without the numbers on the bank statement
 
 There are two answers. "Proven": the document number and the registration number of the company are the same on both sides,
-so the two belong together. "Same company": only the registration number is the same, so the company is right, and it can
-still be the wrong one of two equal payments. For some bookings the bank names nobody, there it is unknown who is right.
+so the two belong together. If the system takes a twin instead (same company, day and amount), that is right too: which of two
+equal payments is which cannot matter. "Same company": only the registration number is the same, so the company is right, and it
+can still be another payment. For some bookings the bank names nobody, there it is unknown who is right.
 GATEWAY and KEYCLOAK name another system than the local one.
 """
 import argparse
@@ -126,6 +127,11 @@ def reconcile(api, folder, case, currency, hide, temporary):
 
 def judge(folder, case, matches):
     answers = {(row["side"], row["row"]): row for row in read(folder / case["folder"] / "answers.csv")}
+    payments = {(side, row["row"]): (side, row["date"], row["amount"], answers[side, row["row"]]["partner"])
+                for side, name in FILES.items() for row in read(folder / case["folder"] / name)}
+
+    def twins(some, others):
+        return Counter(map(payments.get, some)) == Counter(map(payments.get, others))
     proven = defaultdict(set)
     for key, row in answers.items():
         if row["proof"]:
@@ -147,6 +153,9 @@ def judge(folder, case, matches):
         together = [match for match in groups if len({side for side, _ in rows & set(match["rows"])}) == 2]
         if together:
             result = "right"
+        elif any(twins(match["rows"], rows) for match in groups):
+            result = "right"
+            count["proven, a twin"] += 1
         elif any(side == "BANK" and (side, row) in found for side, row in rows):
             result = "wrong"
             wrong += [{"case": case["name"], "rule": match["rule"], "why": f"other payment than {proof}", "rows": match["rows"]} for match in groups]
@@ -196,7 +205,8 @@ def main():
         return f"{part:,} of {whole:,} ({part / whole:.1%})" if whole else "0"
     print(f"{known['source']['name']}, level {known['level']}{', references hidden' if options.hide_references else ''}")
     print(f"{len(cases):,} reconciliations, {count['BANK rows'] + count['ERP rows']:,} rows, {seconds:.0f} s")
-    print(f"Proven by a number:  right {share(count['proven right'], count['proven'])}, wrong {count['proven wrong']:,}, open {count['proven open']:,}")
+    print(f"Proven by a number:  right {share(count['proven right'], count['proven'])}, {count['proven, a twin']:,} of them with an equal twin, "
+          f"wrong {count['proven wrong']:,}, open {count['proven open']:,}")
     print(f"All matches:         same company {share(count['same company'], count['same company'] + count['other company'])}, unknown for {count['company unknown']:,} more")
     print(f"Open:                bank {share(count['BANK open'], count['BANK rows'])}, ledger {share(count['ERP open'], count['ERP rows'])}")
     for rule, numbers in sorted(rules.items()):
