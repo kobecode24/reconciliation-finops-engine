@@ -12,6 +12,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ErrorBoundary } from '../ErrorBoundary'
+import { reloadWhenFilesAreGone } from '@/lib/newVersion'
 
 // A component that throws on demand
 function ThrowError({ shouldThrow }: { shouldThrow: boolean }) {
@@ -107,5 +108,27 @@ describe('ErrorBoundary', () => {
         const dashboardLink = screen.getByText('Dashboard')
         expect(dashboardLink).toBeInTheDocument()
         expect(dashboardLink.closest('a')).toHaveAttribute('href', '/')
+    })
+
+    it('says what it is if the file of a page is gone, and never calls it a mistake', () => {
+        sessionStorage.clear()
+        const target = new EventTarget()
+        const gone = new TypeError('Failed to fetch dynamically imported module')
+        const fails = () => target.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: gone }))
+        const Gone = () => { throw gone }
+
+        reloadWhenFilesAreGone(target, () => {})
+        fails()
+        const { unmount } = render(<ErrorBoundary><Gone /></ErrorBoundary>)
+        expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).toBeNull()
+        unmount()
+
+        reloadWhenFilesAreGone(target, () => {}) // after everything was loaded again, and it did not help
+        fails()
+        render(<ErrorBoundary><Gone /></ErrorBoundary>)
+        expect(screen.getByRole('alert')).toHaveTextContent('This page could not be loaded')
+        expect(screen.getByRole('alert')).not.toHaveTextContent(/mistake|fetch/)
+        expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
     })
 })

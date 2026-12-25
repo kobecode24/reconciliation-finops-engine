@@ -78,3 +78,24 @@ test('works with the keyboard alone', async ({ browser }) => {
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(page.getByRole('button', { name: 'Demo data' })).toBeFocused()
 })
+
+test('after a release a page whose file is gone loads everything again, once', async ({ browser }) => {
+    const page = await login(browser, 'maker')
+    const link = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true })
+    let asked = 0
+    // The web server has only the files of the new version
+    const missing = await page.request.get('/assets/RunsPage-old.js')
+    expect(missing.status()).toBe(404)
+    await page.route('**/assets/RunsPage-*.js', (route) => (asked++ ? route.continue() : route.fulfill({ status: 404 })))
+    await link('Reconciliations').click()
+    await expect(page.getByRole('heading', { name: 'Reconciliations', level: 1 })).toBeVisible()
+    expect(asked).toBe(2)
+
+    // It does not go round for ever if that does not help
+    await page.route('**/assets/FilesPage-*.js', (route) => route.fulfill({ status: 429 }))
+    await link('Files').click()
+    await expect(page.getByRole('heading', { name: 'This page could not be loaded' })).toBeVisible()
+    await page.unroute('**/assets/FilesPage-*.js')
+    await page.getByRole('button', { name: 'Load again' }).click()
+    await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible()
+})

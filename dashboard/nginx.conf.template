@@ -11,7 +11,8 @@ server {
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cross-Origin-Resource-Policy same-origin always;
 
-    # File names contain a hash of the content, so they never change
+    # File names contain a hash of the content, so they never change. A missing one is a 404 and never index.html:
+    # that is how the page finds out that there is a new version, see src/lib/newVersion.ts
     location /assets/ {
         expires 1y;
         # Only here: answers with private data are not compressed together with text of others
@@ -42,8 +43,10 @@ server {
     # The demo puts the login and the uploads behind the same address, see demo/. Nothing by default
     include /etc/nginx/conf.d/*.locations;
 
-    # Every other address belongs to the application
+    # Every other address belongs to the application. The browser asks each time if there is a new version, because
+    # an old index.html names files that are gone. "expires" keeps the headers above, add_header would drop them
     location / {
+        expires -1;
         try_files $uri /index.html;
     }
 }

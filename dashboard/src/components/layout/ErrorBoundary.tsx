@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Loading } from '@/components/ui'
+import { isMissingFile, isReloading } from '@/lib/newVersion'
 import { buttonClass } from '@/lib/styles'
 
 interface ErrorBoundaryProps {
@@ -55,6 +57,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     render(): ReactNode {
+        if (this.state.hasError && isMissingFile(this.state.error)) {
+            return isReloading() ? <Loading /> : (
+                <div role="alert" className="max-w-[65ch] space-y-4 py-6">
+                    <h1 className="text-[1.625rem] leading-tight font-bold">This page could not be loaded</h1>
+                    <p>Maybe there is a new version, or the connection is gone. Your data is not affected.</p>
+                    {/* React remembers that the file is missing, so only loading everything again helps */}
+                    <div className="flex gap-2">
+                        <button type="button" onClick={() => window.location.reload()} className={buttonClass('primary')}>Load again</button>
+                        <a href="/" className={buttonClass()}>Dashboard</a>
+                    </div>
+                </div>
+            )
+        }
         if (this.state.hasError) {
             return (
                 <div role="alert" className="max-w-[65ch] space-y-4 py-6">
