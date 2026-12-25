@@ -9,6 +9,18 @@ const ask = (page: Page, path: string) => page.evaluate(async (address) => {
     return { status: response.status, body: await response.text() }
 }, `/api/v1${path}`)
 
+/** A new system is empty, like the one of the pipeline. Then the demo data of the dashboard is what these tests look at. */
+test.beforeAll(async ({ browser }) => {
+    const page = await login(browser, 'maker')
+    const newest = async () => JSON.parse((await ask(page, '/runs')).body).content[0]?.status
+    if (!await newest()) {
+        await page.getByRole('button', { name: 'Demo data' }).click()
+        await page.getByRole('button', { name: 'Create' }).click()
+    }
+    await expect.poll(newest, { timeout: 60_000 }).toMatch(/COMPLETED|AWAITING_REVIEW|SIGNED_OFF/)
+    await page.context().close()
+})
+
 test('one organization sees nothing of another one, and only the operator sees totals', async ({ browser }) => {
     // One after the other: the public demo limits the requests of one address
     const acme = await login(browser, 'maker')

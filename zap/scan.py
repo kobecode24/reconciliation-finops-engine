@@ -89,7 +89,7 @@ def contract(ids):
 
 
 def zap(script, target, name, header=None):
-    command = ["docker", "run", "--network", "host", "--name", f"finops-{name}", "-v", f"{OUT}:/zap/wrk:rw"]
+    command = ["docker", "run", "--network", "host", "--name", f"finops-zap-{name}", "-v", f"{OUT}:/zap/wrk:rw"]
     if header:
         command += ["-e", "ZAP_AUTH_HEADER_VALUE"]
     command += [IMAGE, script, "-t", target, "-c", "rules.tsv", "-r", f"{name}.html", "-J", f"{name}.json"]
@@ -97,7 +97,9 @@ def zap(script, target, name, header=None):
         command += ["-f", "openapi"]
     result = subprocess.run(command, env=os.environ | {"ZAP_AUTH_HEADER_VALUE": header or ""}, capture_output=True, text=True)
     print("\n".join(line for line in result.stdout.splitlines() if not line.startswith("PASS")))
-    subprocess.run(["docker", "container", "remove", f"finops-{name}"], capture_output=True)
+    if result.returncode:
+        print(result.stderr, file=sys.stderr)
+    subprocess.run(["docker", "container", "remove", f"finops-zap-{name}"], capture_output=True)
     return result.returncode
 
 

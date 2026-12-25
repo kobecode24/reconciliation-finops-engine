@@ -154,9 +154,10 @@ test('script text from a file or a form is shown as text and never runs', async 
     await page.getByRole('button', { name: 'Start reconciliation' }).click()
     await expect(page.getByRole('cell', { name: script }).first()).toBeVisible()
 
-    for (const place of ['Files', 'Reconciliations']) {
+    for (const [place, entry] of [['Files', 'row'], ['Reconciliations', 'listitem']] as const) {
         await menu(page, place)
-        await expect(page.getByRole('row').getByText('onerror=alert').first()).toBeVisible()
+        await expect(page.getByRole('heading', { name: place, level: 1 })).toBeVisible() // before that it is still the old page
+        await expect(page.getByRole('main').getByRole(entry).getByText('onerror=alert').first()).toBeVisible()
     }
     expect(ran).toBe(false)
 })
