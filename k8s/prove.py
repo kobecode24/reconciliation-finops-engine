@@ -332,10 +332,9 @@ def scale():
     client = Client()
     rows, files = 20_000, 40
     source, content = real_payments(files, rows)
-    account = client.post("/accounts", {"name": f"Scale {time.time():.0f}", "currency": source["currency"] if source else "EUR"})["id"]
-    content = content or [("date,amount,reference\n" + "\n".join(f"2026-03-{1 + i % 28:02},{i + 1}.{n:02},S{n}-{i}" for i in range(rows))).encode() for n in range(files)]
+    account = client.post("/accounts", {"name": f"Scale {time.time():.0f}", "currency": source["currency"]})["id"]
     before = len(pods("reconciliation-worker"))
-    batches = [client.upload(f"scale-{n}.csv", content[n], account, side="ERP" if source else "BANK", start=False) for n in range(files)]
+    batches = [client.upload(f"scale-{n}.csv", content[n], account, side=source["side"], start=False) for n in range(files)]
     done, most, nodes, curve, start = 0, before, 1, [], time.time()
     for batch in batches:  # one after the other as they arrive, two workers would nearly keep up
         client.start(batch)
@@ -348,7 +347,7 @@ def scale():
         curve.append((round(time.time() - start), len(running), done))
         time.sleep(3)
     imported = int(sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}' AND status = 'IMPORTED'"))
-    return {"data": f"real payments, one side: {source['name']}" if source else "generated (level 3), no source has so many real rows",
+    return {"data": f"real rows, only the side {source['side']}: {source['name']}",
             "files": len(batches), "imported": imported, "rows": files * rows, "seconds": round(time.time() - start), "workers before": before,
             "most workers": most, "on machines": nodes, "seconds, workers, files done": curve[:: max(1, len(curve) // 12)],
             "passed": imported == files and most > before and nodes > 1}

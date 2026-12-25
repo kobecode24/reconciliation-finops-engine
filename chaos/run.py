@@ -8,8 +8,8 @@ A failure has passed when nothing is lost and everything has healed afterwards, 
 not heal alone, and the result says so if it happened, see build_diverged_copies_again().
 Needs the cluster of "make cluster". Changes nothing outside of it.
 
-The files are real: payments of the City of Chicago to organizations, from its books. There is only this one side, so they are
-imported and not matched. The first time they are downloaded, see samples/real-volume/chicago.
+The rows are real: bank statements of political parties in Brazil, published by the electoral court. Only this side is used, so
+they are imported and not matched. The first time they are downloaded, see samples/real-volume/tse.
 """
 import csv
 import functools
@@ -43,12 +43,13 @@ def total(content):
 def process_files_while(break_it):
     """Uploads files, breaks something as soon as the first one is being processed, and waits for all."""
     client = Client()
-    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "USD"})["id"]
-    batches = [client.upload(f"chaos-{i}.csv", statement(i), account, side="ERP") for i in range(FILES)]
+    source = payments()[0]
+    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": source["currency"]})["id"]
+    batches = [client.upload(f"chaos-{i}.csv", statement(i), account, side=source["side"]) for i in range(FILES)]
     unfinished = sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}' AND status <> 'IMPORTED'")
     broken = time.time()
     break_it()
-    late = client.upload("chaos-late.csv", statement(FILES), account, side="ERP")  # does it still accept work?
+    late = client.upload("chaos-late.csv", statement(FILES), account, side=source["side"])  # does it still accept work?
     states = {}
     while len(states) < FILES + 1 and time.time() - broken < 600:
         for batch in [*batches, late]:
@@ -64,7 +65,7 @@ def process_files_while(break_it):
     delivered = time.time() - broken
     where = f"batch_id IN (SELECT id FROM reconciliation_batches WHERE account_id = '{account}')"
     result = {
-        "data": f"real payments, one side: {payments()[0]['name']}",
+        "data": f"real rows, only the side {source['side']}: {source['name']}",
         "files unfinished when it broke": int(unfinished), "all files done after seconds": round(recovered),
         "all events delivered after seconds": round(delivered),
         "files imported": sum(state == "IMPORTED" for state in states.values()), "files": FILES + 1,

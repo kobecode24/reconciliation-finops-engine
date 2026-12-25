@@ -32,8 +32,8 @@ const browser = await playwright.chromium.launch({ headless: !watch, executableP
 let page, take, words, step, picture, data
 
 // How real the data of a scene is, in the words of samples/README.md. A scene without data of its own has no level
-const REAL = { 1: ['Level 1', 'both sides are real'], 2: ['Level 2', 'one side is real'], 3: ['Level 3', 'generated data'] }
-const LEVELS = { books: 3, review: 3, audit: 3, real: 2, load: 3, failure: 2 }
+const REAL = { both: ['Level 1', 'both sides are real'], bank: ['Level 1', 'real bank rows, only this side is used'] }
+const LEVELS = { books: 'both', review: 'both', audit: 'both', real: 'both', load: 'bank', failure: 'bank' }
 
 // ── What one sees ────────────────────────────────────────────────────
 
@@ -356,7 +356,7 @@ const scenes = {
     },
 
     async load() {
-        await say('More work brings more workers', '40 files with 800,000 rows are uploaded, then all of them start at once. While tasks wait, new workers start. Later they go away again.')
+        await say('More work brings more workers', '40 files with 800,000 real rows from bank statements are uploaded, then all of them start at once. While tasks wait, new workers start. Later they go away again.')
         let account, first = true
         const result = await proof('k8s/prove.py', 'scale', async () => {
             account ||= await sql("SELECT id FROM accounts WHERE name LIKE 'Scale %' AND created_at > now() - interval '30 seconds'")
@@ -394,7 +394,7 @@ const scenes = {
 
     async failure() {
         const guest = await visitor()
-        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, while it imports 140,000 real payments of the City of Chicago.')
+        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, while it imports 140,000 real rows from bank statements.')
         let step = 'working', off = false
         const result = await proof('chaos/run.py', 'machine', async nodes => {
             const { good, bad, longest } = await guest.count()

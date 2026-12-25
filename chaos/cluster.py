@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 CONTEXT = "kind-finops"
-REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume"
+REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume/tse"
 DASHBOARD, LOGIN, GIT = (f"https://{name}finops.localhost:8443" for name in ("", "login.", "git."))
 API = f"{DASHBOARD}/api/v1"
 
@@ -174,21 +174,16 @@ def token(user="maker"):
 
 def real_payments(files, rows):
     """
-    Files with real payments, none of them twice, from the first source in samples/real-volume that has enough. The first time they
-    are downloaded.
+    Files with real rows of bank statements, none of them twice. The first time they are downloaded.
 
-    @return what is known about the source and the content of each file, or None twice if no source has enough
+    @return what is known about the source, and the content of each file
     """
-    sys.path.insert(0, str(REAL))
+    if not list(REAL.glob("out/rows-*.csv")):
+        subprocess.run([sys.executable, str(REAL / "prepare.py")], check=True)
+    sys.path.insert(0, str(REAL.parent))
     from slices import Slices
-    for prepare in sorted(REAL.glob("*/prepare.py")):
-        out = prepare.parent / "out"
-        if not list(out.glob("rows-*.csv")):
-            subprocess.run([sys.executable, str(prepare)], check=True)
-        slices = Slices(rows, out)
-        if len(slices) >= files:
-            return json.loads((out / "source.json").read_text()), [slices.file(number) for number in range(files)]
-    return None, None
+    slices = Slices(rows, REAL / "out")
+    return json.loads((REAL / "out/source.json").read_text()), [slices.file(number) for number in range(files)]
 
 
 class Client:
