@@ -19,6 +19,20 @@ tests:
               summary: "audit-service does not answer"
               runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
 
+  - name: the log of the database is not archived
+    interval: 1m
+    input_series:
+      - { series: 'pg_wal_size_bytes{job="postgres"}', values: "1073741824+536870912x20" } # half a gigabyte more every minute
+    alert_rule_test:
+      - { eval_time: 11m, alertname: DatabaseLogPilesUp, exp_alerts: [] }
+      - eval_time: 14m
+        alertname: DatabaseLogPilesUp
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "The database has 8GiB of log on its disk, because it is not archived fast enough or not at all"
+              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
+
   - name: a single event cannot be sent
     interval: 1m
     input_series:

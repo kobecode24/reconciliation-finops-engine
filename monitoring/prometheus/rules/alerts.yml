@@ -58,6 +58,15 @@ groups:
           summary: "PostgreSQL does not answer"
           runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasedown
 
+      # Normally it has at most 2 GB (max_wal_size). It stays on the disk until it is archived, and a full disk stops the database
+      - alert: DatabaseLogPilesUp
+        expr: max(pg_wal_size_bytes) > 4 * 1024 ^ 3
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "The database has {{ $value | humanize1024 }}B of log on its disk, because it is not archived fast enough or not at all"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
+
       - alert: StorageAlmostFull
         expr: minio_cluster_capacity_usable_free_bytes / minio_cluster_capacity_usable_total_bytes < 0.1
         for: 2m
