@@ -55,6 +55,9 @@ public final class Matcher {
     private final Map<String, String> normalizedNames = new HashMap<>();
     private final Map<String, Double> similarities = new HashMap<>();
     private final Map<String, Double> weights;
+    /** For each side its names when they were needed first, and which of them are similar to a name of the other side. */
+    private final Map<Side, List<String>> names = new HashMap<>();
+    private final Map<Side, Map<String, List<String>>> similarNames = new HashMap<>();
     private final List<MatchResult.Group> groups = new ArrayList<>();
 
     private Matcher(Collection<Item> items, RuleSet rules, ExchangeRates rates) {
@@ -210,12 +213,13 @@ public final class Matcher {
     // ── Pass 2: same amount ───────────────────────────────────────────
 
     private void matchExact() {
-        Map<String, List<Cluster>> erpByAmount = new HashMap<>();
+        // By amount and day: a bank can have thousands of equal fees in a year, but only some within a few days
+        Map<List<Object>, List<Cluster>> erpByAmount = new HashMap<>();
         for (Cluster cluster : clusters(Side.ERP)) {
-            erpByAmount.computeIfAbsent(amountKey(cluster.item()), k -> new ArrayList<>()).add(cluster);
+            erpByAmount.computeIfAbsent(List.of(amountKey(cluster.item()), cluster.item().date()), k -> new ArrayList<>()).add(cluster);
         }
         matchBestPairs(MatchRule.EXACT,
-                bank -> erpByAmount.getOrDefault(amountKey(bank), List.of()),
+                bank -> daysAround(bank).flatMap(day -> erpByAmount.getOrDefault(List.of(amountKey(bank), day), List.of()).stream()).toList(),
                 (bank, erp) -> {
                     long days = daysBetween(bank, erp);
                     if (days > rules.dateWindowDays() || namesContradict(bank, erp)) {
@@ -224,6 +228,11 @@ public final class Matcher {
                     // Without a name, the nearest of several equal amounts would only be a guess
                     return similar(bank, erp) ? new Score(0, days) : new Score(1, 0);
                 });
+    }
+
+    /** The days on which a single match is possible. */
+    private Stream<LocalDate> daysAround(Item item) {
+        return IntStream.rangeClosed(-rules.dateWindowDays(), rules.dateWindowDays()).mapToObj(item.date()::plusDays);
     }
 
     private static String amountKey(Item item) {
@@ -237,18 +246,18 @@ public final class Matcher {
     // ── Pass 3: similar amount, same party ────────────────────────────
 
     private void matchTolerant() {
-        Map<String, NavigableMap<BigDecimal, List<Cluster>>> erpByAmount = new HashMap<>();
+        Map<List<Object>, NavigableMap<BigDecimal, List<Cluster>>> erpByAmount = new HashMap<>();
         for (Cluster cluster : clusters(Side.ERP)) {
-            erpByAmount.computeIfAbsent(cluster.item().currency(), k -> new TreeMap<>())
+            erpByAmount.computeIfAbsent(List.of(cluster.item().currency(), cluster.item().date()), k -> new TreeMap<>())
                     .computeIfAbsent(cluster.item().amount(), k -> new ArrayList<>()).add(cluster);
         }
         matchBestPairs(MatchRule.TOLERANCE,
                 bank -> {
                     // The tolerance belongs to the ERP amount; twice the bank's covers it safely
                     BigDecimal range = rules.tolerance(bank.amount()).multiply(BigDecimal.TWO);
-                    return erpByAmount.getOrDefault(bank.currency(), new TreeMap<>())
+                    return daysAround(bank).flatMap(day -> erpByAmount.getOrDefault(List.of(bank.currency(), day), new TreeMap<>())
                             .subMap(bank.amount().subtract(range), true, bank.amount().add(range), true)
-                            .values().stream().flatMap(List::stream).toList();
+                            .values().stream().flatMap(List::stream)).toList();
                 },
                 (bank, erp) -> {
                     BigDecimal difference = bank.amount().subtract(erp.amount()).abs();
@@ -320,7 +329,7 @@ public final class Matcher {
     private List<Combination> combinations(boolean explain) {
         List<Combination> combinations = new ArrayList<>();
         for (Side side : Side.values()) {
-            ByName<Item> othersByName = byName(items(side.other()), item -> item);
+            ByName<Item> othersByName = byName(side.other(), items(side.other()), item -> item);
             for (Item single : items(side)) {
                 combinations.addAll(findCombinations(single, othersByName, explain));
             }
@@ -391,7 +400,7 @@ public final class Matcher {
             return; // the usual case, and comparing everything with everything takes long
         }
         List<Cluster> ledger = clusters(Side.ERP);
-        ByName<Cluster> erpByName = byName(ledger, Cluster::item);
+        ByName<Cluster> erpByName = byName(Side.ERP, ledger, Cluster::item);
         Map<String, List<Cluster>> erpByReference = new HashMap<>();
         for (Cluster cluster : ledger) {
             String key = referenceKey(cluster.item().reference());
@@ -598,7 +607,7 @@ public final class Matcher {
             Map<String, List<Item>> othersByAmount = new HashMap<>();
             items(side.other()).forEach(other ->
                     othersByAmount.computeIfAbsent(amountKey(other), k -> new ArrayList<>()).add(other));
-            ByName<Item> othersByName = byName(items(side.other()), item -> item);
+            ByName<Item> othersByName = byName(side.other(), items(side.other()), item -> item);
             for (Item item : items(side)) {
                 result.put(item.id(), isSurplus(item, matched, othersByAmount) ? BreakReason.SURPLUS
                         : Optional.ofNullable(reasons.get(item.id())).orElseGet(() -> explain(item, othersByAmount, othersByName)));
@@ -647,23 +656,31 @@ public final class Matcher {
         return List.copyOf(open.get(side).values());
     }
 
-    private <T> ByName<T> byName(List<T> values, Function<T, Item> item) {
-        ByName<T> result = new ByName<>();
-        values.forEach(value -> result.values.computeIfAbsent(name(item.apply(value)), k -> new ArrayList<>()).add(value));
-        return result;
+    private <T> ByName<T> byName(Side side, List<T> values, Function<T, Item> item) {
+        Map<String, List<T>> result = new HashMap<>();
+        values.forEach(value -> result.computeIfAbsent(name(item.apply(value)), k -> new ArrayList<>()).add(value));
+        // The passes only take items away, so no name is missing later
+        names.computeIfAbsent(side, k -> result.keySet().stream().filter(name -> !name.isEmpty()).toList());
+        return new ByName<>(side, result);
     }
 
-    /** Compares each distinct name once instead of every item with every other. */
+    /** Compares two names only once in all passes: with many different names that takes longer than everything else. */
     private final class ByName<T> {
-        private final Map<String, List<T>> values = new HashMap<>();
-        private final Map<String, List<List<T>>> similar = new HashMap<>();
+        private final Side side;
+        private final Map<String, List<T>> values;
+
+        private ByName(Side side, Map<String, List<T>> values) {
+            this.side = side;
+            this.values = values;
+        }
 
         /** All with a similar name, none if the name is unknown. */
         Stream<T> similar(Item item) {
             String name = name(item);
-            return name.isEmpty() ? Stream.of() : similar.computeIfAbsent(name, k -> values.entrySet().stream()
-                    .filter(entry -> similarity(name, entry.getKey()) >= rules.nameSimilarity()).map(Map.Entry::getValue).toList())
-                    .stream().flatMap(List::stream);
+            return name.isEmpty() ? Stream.of() : similarNames.computeIfAbsent(side, k -> new HashMap<>())
+                    .computeIfAbsent(name, k -> names.get(side).stream()
+                            .filter(other -> NameSimilarity.of(name, other, weights) >= rules.nameSimilarity()).toList())
+                    .stream().flatMap(other -> values.getOrDefault(other, List.of()).stream());
         }
     }
 
