@@ -18,8 +18,8 @@ AWS. Files stay in S3 there, because MinIO speaks the same language.
 - It has to be tried. At first nobody took over for 7 minutes, because the only copy of the operator was on the machine that died. With RDS somebody else would have found that.
 - One way to describe everything, in Git, and no lock-in to AWS.
 - Three operators more, which need updates themselves.
-- We are responsible for what AWS would do: backups and proof that they can be restored, updates, disk space, monitoring. Restoring is tried: 800,004 of 800,004
-  transactions and a table deleted by mistake were back after 125 seconds.
+- We are responsible for what AWS would do: backups and proof that they can be restored, updates, disk space, monitoring. Restoring is tried: 915,066 of 915,066
+  transactions and a table deleted by mistake were back after 242 seconds.
 - The Keycloak operator does not manage a database. Keycloak uses the PostgreSQL that is there anyway.
 - PostgreSQL has three copies in three data centers. A change counts once it is on two of them, so losing one machine loses no data. The price is that every
   change waits for a second machine, and that nothing can be written when only one copy is left.

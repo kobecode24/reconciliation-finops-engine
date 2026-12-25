@@ -15,7 +15,7 @@ going back.
 
 - Git shows who changed what, when and why. For a system about audits that fits well.
 - The CI needs no access to the cluster.
-- A cluster can be built again from the repository. The local one was complete after 12 min 46 s, starting from nothing and without any
+- A cluster can be built again from the repository. The local one was complete after 12 min 20 s, starting from nothing and without any
   correction by hand. Building the images (about 4 minutes) and most downloads are not in that number.
 - Measured there: a merge is live after 26 seconds, and a change by hand is put back after 6 seconds.
 - The first start needs an order: first data, rules and settings, then programs together with the address of the gateway, then workers and the other public addresses. Without it the start stood still, because the workers waited for
