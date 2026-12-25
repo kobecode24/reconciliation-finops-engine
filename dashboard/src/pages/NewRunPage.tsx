@@ -4,8 +4,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createAccount, listBatches, startRun } from '@/api/finops'
 import type { Side } from '@/api/types'
 import { FileUpload } from '@/components/finops/FileUpload'
+import { RoleGuard } from '@/components/layout/RoleGuard'
 import { Button, Card, Dialog, ErrorNote, Field, PageHeader, StatusBadge } from '@/components/ui'
 import { useAccounts } from '@/hooks/useLookups'
+import { ROLES } from '@/lib/constants'
 import { inputClass } from '@/lib/styles'
 
 /** First and last day of the previous month, the usual period to reconcile. */
@@ -39,7 +41,9 @@ export function NewRunPage() {
                                     <option value="">Choose an account</option>
                                     {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.currency})</option>)}
                                 </select>
-                                <Button onClick={() => setCreating(true)}>New</Button>
+                                <RoleGuard allowedRoles={[ROLES.MAKER, ROLES.ADMIN]}>
+                                    <Button onClick={() => setCreating(true)}>New</Button>
+                                </RoleGuard>
                             </div>
                         )}
                     </Field>

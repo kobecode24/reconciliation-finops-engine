@@ -175,6 +175,16 @@ describe('review', () => {
     })
 })
 
+describe('new reconciliation', () => {
+    it.each([['finops-maker', true], ['finops-analyst', false]])('offers %s a new account: %s', async (role, offered) => {
+        roles = [role]
+        serve()
+        renderPage(<NewRunPage />)
+        expect(await screen.findByText('Main (EUR)')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'New' }) !== null).toBe(offered)
+    })
+})
+
 describe('open items', () => {
     it('sends only the changed fields of a correction', async () => {
         const post = serve()
