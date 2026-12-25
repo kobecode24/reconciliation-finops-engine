@@ -42,6 +42,9 @@ class MatcherLimitsTest {
             same reference with 4 characters, 90 days | 70, 90, INV1, A   | 70,     0, INV-1, B     | REFERENCE
             a reference with 3 characters is too short | 70, 90, IN1, A   | 70,     0, IN-1, B      |
             same reference, 91 days             | 70,    91, INV-10, A    | 70,     0, INV-10, B    |
+            same reference, other amount and name | 70,   0, INV-10, Acme | 90,     0, INV-10, Globex |
+            same reference, other amount, no name | 70,   0, INV-10,      | 90,     0, INV-10, Globex | REFERENCE
+            same reference, other amount        | 70,     0, INV-10, Acme | 90,     0, INV-10, Acme | REFERENCE
             same reference, other direction     | 70,     0, INV-10, A    | -70,    0, INV-10, B    |
             a word is no reference              | 70,    30, PAYMENT, A   | 70,     0, PAYMENT, B   |
             """)
@@ -82,7 +85,12 @@ class MatcherLimitsTest {
             46 days                             | 300, 46, , Acme | 100, 0, , Acme; 200, 0, , Acme                   | false
             a cent is missing                   | 300, 0, , Acme | 100, 0, , Acme; 199.99, 0, , Acme                 | false
             five parts                          | 31, 0, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme | true
-            six parts are too many              | 63, 0, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 0, , Acme | false
+            six parts are too many              | 63, 0, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 1, , Acme | false
+            unless they are a whole day         | 63, 0, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 0, , Acme | true
+            a whole day, 3 days before          | 63, 3, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 0, , Acme | true
+            a whole day, 4 days before          | 63, 4, , Acme  | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 0, , Acme | false
+            a whole day of somebody else        | 63, 0, , Globex | 1, 0, , Acme; 2, 0, , Acme; 4, 0, , Acme; 8, 0, , Acme; 16, 0, , Acme; 32, 0, , Acme | false
+            a whole day without a name          | 63, 0, , Acme  | 1, 0, , ; 2, 0, , ; 4, 0, , ; 8, 0, , ; 16, 0, , ; 32, 0, ,             | false
             a refund is no part                 | 300, 0, , Acme | 400, 0, , Acme; -100, 0, , Acme                   | false
             somebody else is no part            | 300, 0, , Acme | 100, 0, , Acme; 200, 0, , Globex                  | false
             """)
@@ -110,6 +118,8 @@ class MatcherLimitsTest {
     @CsvSource(delimiter = '|', textBlock = """
             100, 0, , Acme  | 100, 3, , Globex   | COUNTERPARTY_MISMATCH
             100, 0, , Acme  | 100, 4, , Acme     | DATE_OUT_OF_WINDOW
+            100, 0, , Acme  | 100, 90, , Acme    | DATE_OUT_OF_WINDOW
+            100, 0, , Acme  | 100, 91, , Acme    | NO_CANDIDATE
             100, 0, , Acme  | 100, 4, , Globex   | NO_CANDIDATE
             100, 0, , Acme  | 90, 3, , Acme      | AMOUNT_OUT_OF_TOLERANCE
             100, 0, , Acme  | 90, 4, , Acme      | NO_CANDIDATE
@@ -124,7 +134,7 @@ class MatcherLimitsTest {
     void passesCanBeSwitchedOff() {
         RuleSet strict = new RuleSet(new BigDecimal("0.5"), new BigDecimal("5"), 3, 90, 0.88, 1, 45, BigDecimal.ZERO);
         List<Item> group = List.of(item("b", Side.BANK, "USD", "300, 0, , Acme"), item("e1", Side.ERP, "USD", "100, 0, , Acme"),
-                item("e2", Side.ERP, "USD", "200, 0, , Acme"));
+                item("e2", Side.ERP, "USD", "200, 0, , Acme")); // also a whole day
         List<Item> currencies = List.of(item("b", Side.BANK, "USD", "110, 0, , Acme"), item("e", Side.ERP, "EUR", "100, 0, , Acme"));
         assertThat(Matcher.match(group, strict, RATES).groups()).isEmpty();
         assertThat(Matcher.match(currencies, strict, RATES).groups()).isEmpty();

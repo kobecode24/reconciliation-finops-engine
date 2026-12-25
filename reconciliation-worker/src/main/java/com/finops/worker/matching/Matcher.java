@@ -23,6 +23,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -35,7 +36,8 @@ import java.util.stream.Stream;
  *   <li>The result does not depend on the order of the items. No pass takes "the first fitting"
  *       candidate; it compares all of them.</li>
  *   <li>If two candidates fit equally well, none is taken and a person decides. A wrong match
- *       costs more than an open item.</li>
+ *       costs more than an open item. Only if it makes no difference which one is taken, as with
+ *       five equal fees on one day, they are matched.</li>
  * </ul>
  */
 public final class Matcher {
@@ -85,6 +87,7 @@ public final class Matcher {
         }
         matcher.matchTolerant();
         if (rules.maxGroupSize() > 1) {
+            matcher.matchDays();
             matcher.matchGroups();
         }
         if (rules.fxTolerancePercent().signum() > 0) {
@@ -97,8 +100,9 @@ public final class Matcher {
 
     /**
      * Connects items that name each other: equal references, or a reference that appears in the
-     * other item's text ("Payment of INV-1 and INV-2"). A pair always belongs together, even if the
-     * amounts differ. Larger clusters count only if their sums are equal.
+     * other item's text ("Payment of INV-1 and INV-2"). A pair belongs together, even if the
+     * amounts differ. If the names differ as well, a short number was only there twice by chance.
+     * Larger clusters count only if their sums are equal.
      */
     private void matchReferences() {
         for (List<Item> cluster : referenceClusters()) {
@@ -112,7 +116,9 @@ public final class Matcher {
             if (bank.size() == 1 && erp.size() == 1) {
                 if (sameDirection(bank.getFirst(), erp.getFirst())) {
                     boolean discrepancy = residual.abs().compareTo(rules.tolerance(erp.getFirst().amount())) > 0;
-                    accept(MatchRule.REFERENCE, bank, erp, residual, first.currency(), discrepancy);
+                    if (!discrepancy || !namesContradict(bank.getFirst(), erp.getFirst())) {
+                        accept(MatchRule.REFERENCE, bank, erp, residual, first.currency(), discrepancy);
+                    }
                 }
             } else if (residual.signum() == 0) {
                 accept(MatchRule.REFERENCE, bank, erp, residual, first.currency(), false);
@@ -221,7 +227,11 @@ public final class Matcher {
     }
 
     private static String amountKey(Item item) {
-        return item.currency() + item.amount().stripTrailingZeros().toPlainString();
+        return amountKey(item.currency(), item.amount());
+    }
+
+    private static String amountKey(String currency, BigDecimal amount) {
+        return currency + amount.stripTrailingZeros().toPlainString();
     }
 
     // ── Pass 3: similar amount, same party ────────────────────────────
@@ -252,6 +262,35 @@ public final class Matcher {
     }
 
     // ── Pass 4: one item settles several ──────────────────────────────
+
+    /**
+     * Everything that one party got or paid on a day is one sum on the other side, for example all fees. It is no search
+     * for a combination that fits, so any number of parts is fine. The nearest day comes first.
+     */
+    private void matchDays() {
+        for (int days = 0; days <= rules.dateWindowDays(); days++) {
+            List<Combination> combinations = new ArrayList<>();
+            for (Side side : Side.values()) {
+                Map<List<Object>, List<Item>> singles = new HashMap<>();
+                items(side).forEach(item -> singles.computeIfAbsent(List.of(amountKey(item), item.date()), k -> new ArrayList<>()).add(item));
+                Map<List<Object>, List<Item>> parts = new HashMap<>();
+                items(side.other()).stream().filter(item -> !name(item).isEmpty()).forEach(item -> parts.computeIfAbsent(
+                        List.of(name(item), item.date(), item.currency(), item.amount().signum()), k -> new ArrayList<>()).add(item));
+                for (List<Item> day : parts.values()) {
+                    Item first = day.getFirst();
+                    if (day.size() > 1) {
+                        String sum = amountKey(first.currency(), sum(day));
+                        Stream.of(first.date().minusDays(days), first.date().plusDays(days)).distinct()
+                                .flatMap(date -> singles.getOrDefault(List.of(sum, date), List.of()).stream())
+                                .filter(single -> similar(single, first))
+                                .forEach(single -> combinations.add(new Combination(single, day)));
+                    }
+                }
+            }
+            Map<UUID, Integer> uses = uses(combinations);
+            combinations.stream().filter(combination -> combination.isOnly(uses)).forEach(this::accept);
+        }
+    }
 
     private void matchGroups() {
         List<Combination> combinations = combinations(true);
@@ -407,8 +446,7 @@ public final class Matcher {
 
     /**
      * Matches two clusters if each is the only best candidate of the other, then repeats with the
-     * remaining ones. If equal items are not equally many on both sides (paid twice?), a person
-     * has to look.
+     * remaining ones. Whatever is still tied then goes to a person, except for equal payments.
      *
      * @param score null if the two do not fit at all
      */
@@ -438,6 +476,9 @@ public final class Matcher {
                     done.add(pair.erp());
                 }
             }
+            if (done.isEmpty() && rule == MatchRule.EXACT) {
+                done.addAll(matchEqualPayments(best));
+            }
             if (done.isEmpty()) {
                 pairs.forEach(pair -> {
                     pair.bank().items().forEach(item -> reasons.put(item.id(), BreakReason.AMBIGUOUS));
@@ -447,6 +488,55 @@ public final class Matcher {
             }
             pairs.removeIf(pair -> done.contains(pair.bank()) || done.contains(pair.erp()));
         }
+    }
+
+    /**
+     * The same amount, one party and one day on each side, for example five equal fees: it makes no difference which is
+     * which, also if they have numbers. If one side has more of them, the rest stays open. But two invoices with different
+     * numbers and only one payment are a question for a person.
+     */
+    private Set<Cluster> matchEqualPayments(Map<Cluster, List<Pair>> best) {
+        Set<Cluster> seen = new HashSet<>();
+        Set<Cluster> done = new HashSet<>();
+        for (Cluster start : best.keySet()) {
+            Set<Cluster> tied = tied(start, best, seen);
+            List<Item> bank = inOrder(tied, Side.BANK);
+            List<Item> erp = inOrder(tied, Side.ERP);
+            int count = Math.min(bank.size(), erp.size());
+            if (count > 0 && tied.stream().flatMap(cluster -> best.get(cluster).stream()).map(Pair::score).distinct().count() == 1
+                    && best.get(start).getFirst().score().first() == 0 && equal(bank, false) && equal(erp, erp.size() > count)) {
+                for (int i = 0; i < count; i++) {
+                    accept(MatchRule.EXACT, List.of(bank.get(i)), List.of(erp.get(i)), BigDecimal.ZERO, bank.get(i).currency(), false);
+                }
+                done.addAll(tied);
+            }
+        }
+        return done;
+    }
+
+    /** All clusters that are connected with this one by their best pairs. */
+    private static Set<Cluster> tied(Cluster start, Map<Cluster, List<Pair>> best, Set<Cluster> seen) {
+        Set<Cluster> tied = new HashSet<>();
+        Deque<Cluster> next = new ArrayDeque<>(List.of(start));
+        while (!next.isEmpty()) {
+            Cluster cluster = next.pop();
+            if (seen.add(cluster)) {
+                tied.add(cluster);
+                best.get(cluster).forEach(pair -> next.addAll(List.of(pair.bank(), pair.erp())));
+            }
+        }
+        return tied;
+    }
+
+    private static List<Item> inOrder(Set<Cluster> clusters, Side side) {
+        return clusters.stream().flatMap(cluster -> cluster.items().stream()).filter(item -> item.side() == side)
+                .sorted(Comparator.comparing((Item item) -> String.valueOf(item.reference())).thenComparing(Item::id)).toList();
+    }
+
+    /** One party on one day. */
+    private boolean equal(List<Item> items, boolean sameReference) {
+        return items.stream().map(item -> List.of(name(item), item.date(),
+                Optional.ofNullable(sameReference ? referenceKey(item.reference()) : null))).distinct().count() == 1;
     }
 
     private static void keepBest(Map<Cluster, List<Pair>> best, Cluster cluster, Pair pair) {
@@ -494,17 +584,37 @@ public final class Matcher {
 
     private Map<UUID, BreakReason> explainOpenItems() {
         Map<UUID, BreakReason> result = new LinkedHashMap<>();
+        Map<List<Object>, Set<String>> matched = matchedNames();
         for (Side side : Side.values()) {
             Map<String, List<Item>> othersByAmount = new HashMap<>();
             items(side.other()).forEach(other ->
                     othersByAmount.computeIfAbsent(amountKey(other), k -> new ArrayList<>()).add(other));
             Map<String, List<Item>> othersByName = itemsByName(side.other());
             for (Item item : items(side)) {
-                result.put(item.id(), Optional.ofNullable(reasons.get(item.id()))
-                        .orElseGet(() -> explain(item, othersByAmount, othersByName)));
+                result.put(item.id(), isSurplus(item, matched, othersByAmount) ? BreakReason.SURPLUS
+                        : Optional.ofNullable(reasons.get(item.id())).orElseGet(() -> explain(item, othersByAmount, othersByName)));
             }
         }
         return result;
+    }
+
+    /** The names of the matched items for each side, amount and day. Only for amounts that are open as well, all of them need too much memory. */
+    private Map<List<Object>, Set<String>> matchedNames() {
+        Set<String> amounts = Stream.of(Side.values()).flatMap(side -> items(side).stream()).map(Matcher::amountKey).collect(Collectors.toSet());
+        Map<List<Object>, Set<String>> names = new HashMap<>();
+        groups.stream().flatMap(group -> Stream.concat(group.bank().stream(), group.erp().stream()))
+                .filter(item -> amounts.contains(amountKey(item)))
+                .forEach(item -> names.computeIfAbsent(List.of(item.side(), amountKey(item), item.date()), k -> new HashSet<>()).add(name(item)));
+        return names;
+    }
+
+    /** The other side has this payment, but it belongs to another item already and there is no second one. */
+    private boolean isSurplus(Item item, Map<List<Object>, Set<String>> matched, Map<String, List<Item>> othersByAmount) {
+        int window = rules.dateWindowDays();
+        return IntStream.rangeClosed(-window, window).mapToObj(days -> List.<Object>of(item.side().other(), amountKey(item), item.date().plusDays(days)))
+                .flatMap(key -> matched.getOrDefault(key, Set.of()).stream()).anyMatch(other -> similarity(name(item), other) >= rules.nameSimilarity())
+                && othersByAmount.getOrDefault(amountKey(item), List.of()).stream()
+                        .noneMatch(other -> daysBetween(item, other) <= window && !namesContradict(item, other));
     }
 
     private BreakReason explain(Item item, Map<String, List<Item>> othersByAmount,
@@ -513,7 +623,7 @@ public final class Matcher {
         if (sameAmount.stream().anyMatch(other -> daysBetween(item, other) <= rules.dateWindowDays())) {
             return BreakReason.COUNTERPARTY_MISMATCH;
         }
-        if (sameAmount.stream().anyMatch(other -> !namesContradict(item, other))) {
+        if (sameAmount.stream().anyMatch(other -> !namesContradict(item, other) && daysBetween(item, other) <= rules.referenceWindowDays())) {
             return BreakReason.DATE_OUT_OF_WINDOW;
         }
         boolean sameParty = similarNames(item, othersByName).stream()

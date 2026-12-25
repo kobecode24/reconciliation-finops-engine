@@ -127,11 +127,76 @@ class MatcherTest {
     }
 
     @Test
-    void anInvoicePaidTwiceGoesToAPerson() {
-        MatchResult result = match(bank("b1", "100", 0, null, "Acme"), bank("b2", "100", 0, null, "Acme"),
+    void anInvoicePaidTwiceLeavesTheSecondPaymentOpen() {
+        MatchResult result = match(bank("b1", "100", 0, "T-4711", "Acme"), bank("b2", "100", 0, "T-4712", "Acme"),
                 erp("e", "100", 0, null, "Acme"));
+        assertThat(result.groups()).singleElement().satisfies(group -> assertThat(group.rule()).isEqualTo(MatchRule.EXACT));
+        assertThat(result.open()).hasSize(1).containsValue(BreakReason.SURPLUS);
+    }
+
+    @Test
+    @DisplayName("one payment and two invoices with different numbers: which one is paid, only a person knows")
+    void onePaymentForOneOfTwoInvoicesGoesToAPerson() {
+        MatchResult result = match(bank("b", "100", 0, null, "Acme"), erp("e1", "100", 0, "INV-1001", "Acme"),
+                erp("e2", "100", 0, "INV-1002", "Acme"));
         assertThat(result.groups()).isEmpty();
-        assertThat(result.open()).hasSize(3);
+        assertThat(result.open()).hasSize(3).containsValue(BreakReason.AMBIGUOUS);
+    }
+
+    @Test
+    @DisplayName("an invoice that is booked twice without a number is matched once")
+    void anInvoiceBookedTwice() {
+        MatchResult result = match(bank("b", "100", 0, null, "Acme"), erp("e1", "100", 0, null, "Acme"), erp("e2", "100", 0, null, "Acme"));
+        assertThat(result.groups()).hasSize(1);
+        assertThat(result.open()).hasSize(1).containsValue(BreakReason.SURPLUS);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3, 3, 3", "5, 3, 3", "3, 5, 0"})
+    @DisplayName("equal fees have a number each at the bank and none, or another one, in the ledger")
+    void equalFeesOfOneDay(int paid, int booked, int matched) {
+        List<Item> items = new ArrayList<>();
+        for (int i = 0; i < paid; i++) {
+            items.add(bank("b" + i, "-11", 0, "87010" + i, "Big Bank"));
+        }
+        for (int i = 0; i < booked; i++) {
+            items.add(erp("e" + i, "-11", 1, "FEE-20" + i, "Big Bank Ltd"));
+        }
+        assertThat(match(items).groups()).hasSize(matched).allMatch(group -> group.rule() == MatchRule.EXACT);
+    }
+
+    @Test
+    @DisplayName("equal payments on different days that are equally near are no equal payments")
+    void equalPaymentsOfDifferentDaysGoToAPerson() {
+        MatchResult result = match(bank("b1", "11", -1, "8701", "Acme"), bank("b2", "11", 1, "8702", "Acme"),
+                erp("e1", "11", 0, null, "Acme"), erp("e2", "11", 0, null, "Acme"));
+        assertThat(result.groups()).isEmpty();
+        assertThat(result.open().values()).containsOnly(BreakReason.AMBIGUOUS);
+    }
+
+    @Test
+    @DisplayName("fees of two days, booked as one sum for each day: the nearest day wins")
+    void sumOfADay() {
+        List<Item> items = new ArrayList<>(List.of(erp("e0", "-66", 0, null, "Big Bank"), erp("e1", "-66", 1, null, "Big Bank")));
+        for (int i = 0; i < 12; i++) {
+            items.add(bank("b" + i, "-11", i / 6, "87010" + i, "Big Bank"));
+        }
+        MatchResult result = match(items);
+        assertThat(result.open()).isEmpty();
+        assertThat(result.groups()).hasSize(2).allSatisfy(group -> {
+            assertThat(group.rule()).isEqualTo(MatchRule.AGGREGATE);
+            assertThat(group.bank()).hasSize(6).allMatch(item -> item.date().equals(group.erp().getFirst().date()));
+        });
+    }
+
+    @Test
+    @DisplayName("two equal sums on one day: which one it is, only a person knows")
+    void sumOfADayThatIsThereTwice() {
+        List<Item> items = new ArrayList<>(List.of(erp("e0", "-66", 0, "A-100", "Big Bank"), erp("e1", "-66", 0, "A-101", "Big Bank")));
+        for (int i = 0; i < 6; i++) {
+            items.add(bank("b" + i, "-11", 0, null, "Big Bank"));
+        }
+        assertThat(match(items).groups()).isEmpty();
     }
 
     @Test

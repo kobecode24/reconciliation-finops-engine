@@ -398,7 +398,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "NO_CANDIDATE", "DATE_OUT_OF_WINDOW", "AMOUNT_OUT_OF_TOLERANCE", "COUNTERPARTY_MISMATCH", "AMBIGUOUS", "TOO_MANY_CANDIDATES", "FX_RATE_MISSING", "REJECTED", "UNMATCHED" ]
+            "enum" : [ "NO_CANDIDATE", "DATE_OUT_OF_WINDOW", "AMOUNT_OUT_OF_TOLERANCE", "COUNTERPARTY_MISMATCH", "AMBIGUOUS", "SURPLUS", "TOO_MANY_CANDIDATES", "FX_RATE_MISSING", "REJECTED", "UNMATCHED" ]
           }
         }, {
           "in" : "query",
