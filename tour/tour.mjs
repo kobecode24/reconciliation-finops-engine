@@ -241,7 +241,9 @@ let suggestions
 const scenes = {
     async start() {
         await card('Does the bank agree with the books?', 'A tour through a system that compares bank statements with the ledger, explains every difference, '
-            + 'and keeps working when parts of it break. Everything runs live, on one machine that plays four.', [], 6)
+            + 'and keeps working when parts of it break. Everything runs live, on one machine that plays four.', [
+            ['Level 1', 'both sides are real and were published separately: the banks, and the owners of the accounts'], ['Level 2', 'only one side is real. Not used in this film'],
+            ['Level 3', 'made up. Not used in this film'], ['Bottom right', 'each scene with data says which level it is']], 8)
         picture = Date.now() / 1000 - 1
     },
 
@@ -455,7 +457,8 @@ const scenes = {
 
     async end() {
         await card('Everything you saw is in the repository', 'One command starts it on your own machine:  make demo  for the application,  make cluster  for the four machines,  make tour  for this film.',
-            [['Java, Python, React', 'services, workers and dashboard'], ['Temporal, Kafka, PostgreSQL', 'nothing gets lost'], ['Istio, OPA, Kyverno, Argo CD', 'encrypted, authorized, signed, from Git'], ['Terraform', 'prepared for AWS, not yet used in a real account']], 7)
+            [['Java, Python, React', 'services, workers and dashboard'], ['Temporal, Kafka, PostgreSQL', 'nothing gets lost'], ['Istio, OPA, Kyverno, Argo CD', 'encrypted, authorized, signed, from Git'], ['Terraform', 'prepared for AWS, not yet used in a real account'],
+            ['The payments', 'Tribunal Superior Eleitoral (TSE), Creative Commons Attribution, only organizations']], 8)
     },
 }
 

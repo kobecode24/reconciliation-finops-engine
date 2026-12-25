@@ -10,7 +10,7 @@ proposes the rest, a second person approves, and an audit log records everything
   </picture>
 </a>
 
-*This is a preview. [The whole film](tour/finops-tour.mp4) is @@LEN@@ long, without sound (@@MB@@ MB, GitHub offers it as a download). Everything was recorded live in the cluster on one computer, one scene at a
+*This is a preview. [The whole film](tour/finops-tour.mp4) is 4 minutes long, without sound (3.7 MB, GitHub offers it as a download). Everything was recorded live in the cluster on one computer, one scene at a
 time; waiting times run faster, and it says how much. **The payments are real**: bank statements and books of political parties in Brazil, published by the electoral court (Tribunal Superior Eleitoral,
 Creative Commons Attribution; changed: only payments between organizations). [How real is each file?](samples/README.md)*
 

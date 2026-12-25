@@ -65,6 +65,9 @@ a time on 4 cores.
   payments with persons were taken out.
 - Most rows are bank fees, not invoices, and these are parties in Brazil. Other organizations can give other numbers.
 
+**One more fix came after this.** The same files did not always give the same result: with other ids for their rows, 26 of the 4,260 accounts of 2022 differed by a match or two. Now all are equal, and a test
+checks it. For 2023 the first column stays the same. Without the numbers, 32,435 are right, 131 wrong and 1,060 open.
+
 **Read one by one.** We also read 200 random matches and 100 random open rows of 2023:
 
 | | Right | Wrong | Cannot be told |
