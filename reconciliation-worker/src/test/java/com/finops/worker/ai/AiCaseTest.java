@@ -8,6 +8,7 @@ import com.finops.worker.matching.Side;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
@@ -33,11 +34,13 @@ class AiCaseTest {
     @ValueSource(strings = {"dev", "test"})
     @DisplayName("no case can be solved by the rules, otherwise it would never reach the model")
     void rulesSolveNoCase(String split) {
-        assertThat(AiCase.read(split)).filteredOn(c -> {
-            List<Item> items = new ArrayList<>(c.ledger());
-            items.add(c.bank());
-            return !Matcher.match(items, RuleSet.DEFAULT, (from, to, date) -> Optional.empty()).groups().isEmpty();
-        }).extracting(AiCase::id).isEmpty();
+        assertThat(AiCase.read(split)).filteredOn(AiCaseTest::solvedByRules).extracting(AiCase::id).isEmpty();
+    }
+
+    private static boolean solvedByRules(AiCase c) {
+        List<Item> items = new ArrayList<>(c.ledger());
+        items.add(c.bank());
+        return !Matcher.match(items, RuleSet.DEFAULT, (from, to, date) -> Optional.empty()).groups().isEmpty();
     }
 
     @ParameterizedTest
@@ -55,6 +58,17 @@ class AiCaseTest {
         System.out.printf("%s: right answer offered in %d of %d cases, missing %s%n",
                 split, cases.size() - missing.size(), cases.size(), missing);
         assertThat(missing.size()).as("missing %s", missing).isLessThanOrEqualTo(cases.size() / 20);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"real-cases, dev, 60, 0, 1", "real-cases, test, 339, 4, 26", "more-cases, dev, 222, 2, 15"})
+    @DisplayName("the real cases are complete, the rules solve hardly any, and the right answer is offered as often as documented")
+    void realCases(String file, String split, int count, int solved, int missing) {
+        List<AiCase> cases = AiCase.read(file, split);
+        assertThat(cases).hasSize(count);
+        assertThat(cases).filteredOn(AiCaseTest::solvedByRules).hasSizeLessThanOrEqualTo(solved);
+        assertThat(cases).filteredOn(c -> c.answer() != null && !Candidates.closest(c.bank(), c.ledger(), List.of(), 8).contains(c.answer()))
+                .hasSizeLessThanOrEqualTo(missing);
     }
 
     /** 3000 ledger items of other companies with amounts between 20 and 9000. */

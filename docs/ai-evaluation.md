@@ -30,12 +30,15 @@ to 8 candidates with a fitting amount, date and currency. The model only says wh
 | Made up (level 3), now | 119 of 121 (98%) | 119 of 147 (81%) | 2 of 215 |
 
 All four measured on the same machine (4 cores, no graphics card), one answer each. The real cases were split before the model saw any of them. The 339 for the result were
-asked twice: once with the first version and once with the final one. Everything was tuned with 283 other real cases; no payer is in both.
+asked twice: once with the first version and once with the final one. Everything was tuned with 282 other real cases; no payer is in both. The rules now match 4 of the 339 by
+themselves, all 4 rightly, so in daily work these would not reach the model.
 
 **Where the real cases come from.** In the USA a committee that pays another one reports it to the Federal Election Commission, and the receiver reports it too, in its own
 words and with its own date. Both name the official id of the other, which gives the right answer. The bank side is the receiver's report, the ledger is what all payers
 reported to the same receiver. So the wrong candidates are real as well. Neither side is a bank statement: no bank wrote these names. Only committees of companies, unions,
-trade associations and cooperatives are used, and no person.
+trade associations and cooperatives are used, and no person. The commission allows this: its
+[restriction](https://www.fec.gov/updates/sale-or-use-contributor-information/) is only about individual contributors, "any person may compile and sell the names of political
+committees" (read on 2026-12-25).
 
 | Kind | Cases | Right before | Right now | Wrong before | Wrong now |
 |---|---|---|---|---|---|
