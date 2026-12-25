@@ -29,7 +29,7 @@ Open <http://localhost:5173> and sign in. The password is the user name plus `12
 | User | Organization | May |
 |---|---|---|
 | `maker` | Acme | create accounts, upload, start reconciliations, propose matches, correct |
-| `analyst` | Acme | the same, but no new accounts: the button **New** is there, but ends in an error message |
+| `analyst` | Acme | the same, but no new accounts |
 | `checker` | Acme | approve, reject, settle open items, sign off |
 | `auditor` | Acme | read everything, including history and audit log |
 | `operator` | none | see the state of the platform on the page *System*, for all organizations together, but no payment |
