@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { createDemo, getStats, listBreaks, listPending, listRuns } from '@/api/finops'
-import type { Stats } from '@/api/types'
+import type { Break, Match, Stats } from '@/api/types'
 import { RunItem } from '@/components/finops/Reconciliations'
 import { OpenRow, PairRow, Sides } from '@/components/finops/Sides'
 import { RoleGuard } from '@/components/layout/RoleGuard'
-import { Button, Card, Dialog, Empty, ErrorNote, Field, Loading, PageHeader } from '@/components/ui'
+import { Button, Card, Dialog, Empty, ErrorNote, Field, Loading, PageHeader, type ListQuery } from '@/components/ui'
 import { MAKERS } from '@/lib/constants'
 import { buttonClass, inputClass, linkClass } from '@/lib/styles'
 
@@ -29,39 +29,41 @@ export function DashboardPage() {
     const [demo, setDemo] = useState(false)
     const stats = useQuery({ queryKey: ['stats'], queryFn: getStats, refetchInterval: 15_000 })
     const runs = useQuery({ queryKey: ['runs', 'latest'], queryFn: () => listRuns({ size: 5 }), refetchInterval: 15_000 })
+    const pending = useQuery({ queryKey: ['review', 'first'], queryFn: () => listPending('', 0, 3), refetchInterval: 15_000 })
+    const open = useQuery({ queryKey: ['breaks', 'first'], queryFn: () => listBreaks({ status: 'OPEN', size: 12 }), refetchInterval: 15_000 })
+    // Shown together, otherwise each part pushes the next one down while somebody wants to click on it
+    const waiting = [stats, runs, pending, open].some((query) => query.isPending)
     return (
         <div className="space-y-7">
-            <PageHeader title="Dashboard" subtitle={stats.data ? summary(stats.data) : 'What is reconciled and what still needs you.'}>
+            <PageHeader title="Dashboard" subtitle={!waiting && stats.data ? summary(stats.data) : 'What is reconciled and what still needs you.'}>
                 <RoleGuard allowedRoles={MAKERS}>
                     <Button onClick={() => setDemo(true)}>Demo data</Button>
                     <Link to="/runs/new" className={buttonClass('primary')}>New reconciliation</Link>
                 </RoleGuard>
             </PageHeader>
             <ErrorNote error={stats.error} retry={stats.refetch} />
-            {stats.data && (stats.data.overdueItems > 0 || stats.data.failedBatches > 0) && (
+            {!waiting && stats.data && (stats.data.overdueItems > 0 || stats.data.failedBatches > 0) && (
                 <p className="rounded-lg bg-todo-soft px-4 py-3">
                     {stats.data.overdueItems > 0 && <><Link to="/breaks?overdue=1" className="font-semibold underline">{count(stats.data.overdueItems, 'open item is', 'open items are')} overdue</Link>. </>}
                     {stats.data.failedBatches > 0 && <><Link to="/files?status=FAILED" className="font-semibold underline">{count(stats.data.failedBatches, 'file was', 'files were')} not imported</Link>.</>}
                 </p>
             )}
-            <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <NeedsAPerson />
+            {waiting ? <Card sheet><Loading rows={8} /></Card> : <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <NeedsAPerson pending={pending} open={open} />
                 <Card sheet title="Latest reconciliations" actions={<Link to="/runs" className={linkClass}>All</Link>}>
                     {runs.data ? runs.data.content.length
                         ? <ul className="divide-y divide-border">{runs.data.content.map((run) => <RunItem key={run.id} run={run} />)}</ul>
                         : <Empty title="No reconciliation yet. Start one, or create demo data." />
                         : runs.error ? <div className="p-4"><ErrorNote error={runs.error} retry={runs.refetch} /></div> : <Loading rows={3} />}
                 </Card>
-            </div>
+            </div>}
             {demo && <DemoDialog onClose={() => setDemo(false)} />}
         </div>
     )
 }
 
 /** First what only needs a yes or no, then the items that wait the longest */
-function NeedsAPerson() {
-    const pending = useQuery({ queryKey: ['review', 'first'], queryFn: () => listPending('', 0, 3), refetchInterval: 15_000 })
-    const open = useQuery({ queryKey: ['breaks', 'first'], queryFn: () => listBreaks({ status: 'OPEN', size: 12 }), refetchInterval: 15_000 })
+function NeedsAPerson({ pending, open }: { pending: ListQuery<Match>; open: ListQuery<Break> }) {
     const proposals = pending.data?.content ?? []
     const items = (open.data?.content ?? []).filter((item) => item.matchStatus !== 'PROPOSED').slice(0, 6 - proposals.length)
     const error = pending.error ?? open.error
@@ -72,7 +74,7 @@ function NeedsAPerson() {
                 <Link to="/review" className={linkClass}>All proposals</Link><Link to="/breaks" className={linkClass}>All open items</Link>
             </span>
         )}>
-            {!loaded ? error ? <div className="p-4"><ErrorNote error={error} retry={() => { void pending.refetch(); void open.refetch() }} /></div> : <Loading />
+            {!loaded ? error ? <div className="p-4"><ErrorNote error={error} retry={() => { void pending.refetch?.(); void open.refetch?.() }} /></div> : <Loading />
                 : proposals.length + items.length === 0 ? <Empty title="Nothing waits for you">New proposals and open items appear here after a reconciliation.</Empty> : (
                     <Sides label="Needs a person">
                         {proposals.map((match) => <PairRow key={match.id} match={match} />)}

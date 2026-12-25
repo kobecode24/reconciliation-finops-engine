@@ -10,7 +10,11 @@ const ask = (page: Page, path: string) => page.evaluate(async (address) => {
 }, `/api/v1${path}`)
 
 test('one organization sees nothing of another one, and only the operator sees totals', async ({ browser }) => {
-    const [acme, globex, operator, admin] = await Promise.all(['maker', 'globex-maker', 'operator', 'admin'].map((name) => login(browser, name)))
+    // One after the other: the public demo limits the requests of one address
+    const acme = await login(browser, 'maker')
+    const globex = await login(browser, 'globex-maker')
+    const operator = await login(browser, 'operator')
+    const admin = await login(browser, 'admin')
     const run = JSON.parse((await ask(acme, '/runs')).body).content[0].id
     expect((await ask(acme, `/runs/${run}/timeline`)).status).toBe(200)
     expect((await ask(globex, `/runs/${run}/timeline`)).status).toBe(404)
