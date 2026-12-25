@@ -16,13 +16,15 @@ import time
 import urllib.request
 import zipfile
 
-from organizations import is_company_number, is_organization, is_short_for, may_be_a_person_number, plain
+from organizations import is_company_number, is_organization, is_short_for, may_be_a_person_number, only_words_of_persons, plain
 
 CACHE = pathlib.Path(__file__).resolve().parent.parent / ".cache" / "tse"
 CDN = "https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas_anual_partidaria/"
 STATEMENTS, DECLARED = "extrato_bancario_partido_{}", "prestacao_contas_anual_partidaria_{}"
 # What the court delivered on 2026-12-25. It publishes new files every week, so another sum is no error.
 KNOWN_SHA256 = {
+    "extrato_bancario_partido_2022.zip": "7cf214ea179ac9c8ecdc8cde6a591992c71c2a61f3d56627f569ad5b4ca175a6",
+    "prestacao_contas_anual_partidaria_2022.zip": "c2241aba322853822c94b07216fce374ed16ca59e41fd92fe41a87c354eba198",
     "extrato_bancario_partido_2023.zip": "505e6f2f6de8c8f8928c9fe0f04d45f6e6c00a257fd81d6e66ee89d0428e8bdc",
     "extrato_bancario_partido_2024.zip": "6b4b557ebad6092002a8b35f5edb4773998a5ab9a8e8416afdf98945a6111d5f",
     "extrato_bancario_partido_2025.zip": "ddf4efed4130029944e1c2947f4369fa9d994c656c395bb54e125336f2e85450",
@@ -48,6 +50,11 @@ class Row:
     def __init__(self, holder, account, fund, number, date, cents, reference, name, text, kind, line):
         self.holder, self.account, self.fund, self.number, self.date, self.cents = holder, account, fund, number, date, cents
         self.reference, self.name, self.text, self.kind, self.line = reference, name, text, kind, line
+
+    @property
+    def company(self):
+        """The first eight digits of the company number. The rest is the branch: tax offices and power companies have many."""
+        return self.number[:8] if len(self.number) == 14 else ""
 
     @property
     def key(self):
@@ -122,23 +129,34 @@ def declared(year):
 
 # ── Only organizations ───────────────────────────────────────────────────
 
+def words_of_persons(rows):
+    """Words that at least three different names of persons have, and not fewer than the names of companies."""
+    count = {11: collections.Counter(), 14: collections.Counter()}
+    for size, name in {(len(row.number), plain(row.name)) for row in rows if len(row.number) in count}:
+        count[size].update(set(re.split(r"[^A-Z0-9]+", name)))
+    return {word for word, times in count[11].items() if times >= 3 and times >= count[14][word]}
+
+
 def full_names(rows):
-    """For each company number the names that show an organization."""
-    names = collections.defaultdict(set)
-    for row in rows:
-        if is_company_number(row.number) and is_organization(row.name):
-            names[row.number].add(row.name)
-    return names
+    """For each company number the names that show an organization. None if one of its names is probably a person."""
+    persons, names, doubtful = words_of_persons(rows), collections.defaultdict(set), set()
+    for number, name in {(row.number, row.name) for row in rows if len(row.number) == 14}:
+        if is_company_number(number) and is_organization(name):
+            names[number].add(name)
+            if only_words_of_persons(name, persons):
+                doubtful.add(number)
+    return {number: found for number, found in names.items() if number not in doubtful}
 
 
 def named(row, names):
-    return is_company_number(row.number) and (is_organization(row.name) or any(is_short_for(row.name, full) for full in names.get(row.number, ())))
+    return row.number in names and (is_organization(row.name) or any(is_short_for(row.name, full) for full in names[row.number]))
 
 
 def organizations_only(bank, books):
     """@return the rows that are left, and for each side why the others were dropped"""
     bank, books = list(bank), list(books)
     names = full_names(bank + books)
+    parties = {row.holder[:8] for row in bank + books}
     count, holders = collections.Counter(), collections.defaultdict(set)
     for row in bank:
         count[row.text] += 1
@@ -154,6 +172,8 @@ def organizations_only(bank, books):
                 reason = "amount is zero"
             elif len(row.number) == 11:
                 reason = "other side is a person"
+            elif row.company in parties:
+                reason = "transfer within a party"
             elif not own and not named(row, names):
                 reason = "other side is not clearly an organization"
             elif may_be_a_person_number(row.reference):
@@ -175,7 +195,7 @@ def organizations_only(bank, books):
 
 def proven(bank, books):
     """What belongs together because both sides published the same two numbers: the one of the document and the one of
-    the company. Names, amounts and dates are not used, so they can be checked with it.
+    the company (see Row.company). Names, amounts and dates are not used, so they can be checked with it.
 
     @param bank, books rows of the same holder, a document number means nothing outside of it
     @return {row: proof} for the rows that have a partner. The same proof stands for the same document
@@ -184,8 +204,8 @@ def proven(bank, books):
     for rows in (bank, books):
         keys = collections.defaultdict(list)
         for row in rows:
-            if row.key and row.number:
-                keys[row.key, row.number].append(row)
+            if row.key and row.company:
+                keys[row.key, row.company].append(row)
         sides.append(keys)
     both = sorted(sides[0].keys() & sides[1].keys())
     return {row: f"document {number}" for number, key in enumerate(both, 1) for keys in sides for row in keys[key]}

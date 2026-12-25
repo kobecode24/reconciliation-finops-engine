@@ -1,0 +1,133 @@
+{
+ "level": 1,
+ "source": {
+  "name": "Prestação de Contas Partidárias - 2025",
+  "publisher": "Tribunal Superior Eleitoral (TSE), Portal de Dados Abertos",
+  "licence": "Creative Commons Attribution",
+  "licenceLink": "http://www.opendefinition.org/licenses/cc-by",
+  "link": "https://dadosabertos.tse.jus.br/dataset/prestacao-de-contas-partidarias-2025",
+  "attribution": "Source: Tribunal Superior Eleitoral (TSE), Portal de Dados Abertos, \"Prestação de Contas Partidárias - 2025\", licensed under Creative Commons Attribution. Changed: a few accounts and months were chosen, and rows whose other side may be a private person and transfers within a party were left out.",
+  "years": "2025",
+  "sha256": {
+   "extrato_bancario_partido_2025.zip": "ddf4efed4130029944e1c2947f4369fa9d994c656c395bb54e125336f2e85450",
+   "prestacao_contas_anual_partidaria_2025.zip": "f77b0821ae7203f009eb0ad02ba6e6fdf90bdaaf36e39c99fe5c7d5b8eb48c94"
+  }
+ },
+ "currency": "BRL",
+ "cases": [
+  {
+   "name": "Party account A",
+   "folder": "a-2025-07",
+   "from": "2025-07-01",
+   "to": "2025-07-31",
+   "bankRows": 21,
+   "ledgerRows": 24,
+   "proven": 4,
+   "facts": {
+    "rows": 45,
+    "proven": 4,
+    "companies": 9,
+    "fees": 1,
+    "other name": 5,
+    "one for several": 1,
+    "small difference": 1,
+    "left out": 38
+   }
+  },
+  {
+   "name": "Party account A",
+   "folder": "a-2025-08",
+   "from": "2025-08-01",
+   "to": "2025-08-31",
+   "bankRows": 19,
+   "ledgerRows": 22,
+   "proven": 8,
+   "facts": {
+    "rows": 41,
+    "proven": 8,
+    "companies": 8,
+    "fees": 1,
+    "other name": 1,
+    "one for several": 1,
+    "small difference": 0,
+    "left out": 28
+   }
+  },
+  {
+   "name": "Party account B",
+   "folder": "b-2025-02",
+   "from": "2025-02-01",
+   "to": "2025-02-28",
+   "bankRows": 19,
+   "ledgerRows": 17,
+   "proven": 6,
+   "facts": {
+    "rows": 36,
+    "proven": 6,
+    "companies": 9,
+    "fees": 6,
+    "other name": 1,
+    "one for several": 0,
+    "small difference": 1,
+    "left out": 21
+   }
+  },
+  {
+   "name": "Party account C",
+   "folder": "c-2025-01",
+   "from": "2025-01-01",
+   "to": "2025-01-31",
+   "bankRows": 15,
+   "ledgerRows": 27,
+   "proven": 7,
+   "facts": {
+    "rows": 42,
+    "proven": 7,
+    "companies": 10,
+    "fees": 2,
+    "other name": 1,
+    "one for several": 0,
+    "small difference": 1,
+    "left out": 34
+   }
+  },
+  {
+   "name": "Party account D",
+   "folder": "d-2025-03",
+   "from": "2025-03-01",
+   "to": "2025-03-31",
+   "bankRows": 21,
+   "ledgerRows": 34,
+   "proven": 9,
+   "facts": {
+    "rows": 55,
+    "proven": 9,
+    "companies": 12,
+    "fees": 1,
+    "other name": 1,
+    "one for several": 0,
+    "small difference": 1,
+    "left out": 29
+   }
+  },
+  {
+   "name": "Party account E",
+   "folder": "e-2025-04",
+   "from": "2025-04-01",
+   "to": "2025-04-30",
+   "bankRows": 14,
+   "ledgerRows": 19,
+   "proven": 5,
+   "facts": {
+    "rows": 33,
+    "proven": 5,
+    "companies": 12,
+    "fees": 0,
+    "other name": 3,
+    "one for several": 0,
+    "small difference": 1,
+    "left out": 32
+   }
+  }
+ ]
+}

@@ -19,9 +19,18 @@ ORGANIZATION = re.compile(
 PERSON = re.compile(
     r"\d{8}|\d{3}\.\d{3}|\d{2}\.\d{3}|^ELEICAO|^EL \d|\b(CANDIDAT[OA]|INDIVIDUAL|MEI|ESPOLIO|ADVOGAD[OA]S?|ADVOCACIA|ADV|CARTORIO|TABELIAO|"
     r"JUNIOR|FILHO|FILHA|NETO|SOBRINHO|TABELIONATO|OFICIO|NOTAS|LEILOEIR[OA]|VEREADORA?|DEPUTAD[OA] (FEDERAL|ESTADUAL)|PREFEIT[OA])\b")
-# "J EXEMPLO SERVICOS LTDA" is a person with an initial, "J E M SERVICOS LTDA" and "J & M SERVICOS LTDA" are not
-INITIAL = re.compile(r"[A-Z]\.? (?!(E|AND) [A-Z]\b)[A-Z]{2,}")
-# A company that begins with a given name is often only a person with a legal form behind
+# "J EXEMPLO SERVICOS LTDA" and "J. M. EXEMPLO LTDA" are persons with initials, "J M SERVICOS LTDA" is not.
+# "EXEMPLO & MODELO LTDA" are the surnames of two partners. So a word of a trade has to follow
+INITIALS = re.compile(r"^(?:[A-Z]\b[ .&/-]*(?:E )?)+(?:(?:DA|DE|DO|DOS|DAS) )?([A-Z]{2,})")
+PARTNERS = re.compile(r"(?:&| E ) ?([A-Z]+)(?: (?:LTDA|LIMITADA|EIRELI|ME|EPP|S/?S|- ?ME)\b.*)?$")
+TRADES = set("""
+    SERVICO SERVICOS COMERCIO COMERCIAL INDUSTRIA INDUSTRIAL EVENTOS COMUNICACAO COMUNICACOES TRANSPORTE TRANSPORTES TELECOMUNICACOES TELECOM TURISMO VIAGENS
+    CONSULTORIA ASSESSORIA CONTABILIDADE CONTABEIS GRAFICA GRAFICOS EDITORA PUBLICIDADE PROPAGANDA MARKETING PRODUCOES PRODUCAO PRODUTORA INFORMATICA
+    TECNOLOGIA SISTEMAS COPIADORAS COPIADORA PAPELARIA CONFECCOES CONSTRUCOES CONSTRUTORA ENGENHARIA IMOVEIS EMPREENDIMENTOS PARTICIPACOES LOCACAO LOCACOES
+    LOCADORA HOTEL HOTEIS POSTO COMBUSTIVEIS ALIMENTOS RESTAURANTE SEGURANCA DISTRIBUIDORA REPRESENTACOES ADMINISTRACAO ADMINISTRADORA NEGOCIOS SOLUCOES
+    MATERIAIS EQUIPAMENTOS MOVEIS PRESENTES ACESSORIOS LOGISTICA BRINDES IMPRESSAO IMPRESSOES ESGOTO ESGOTOS ESTRATEGIA PESQUISA PESQUISAS PLANEJAMENTO
+    """.split())
+# A name that begins with a given name is often a person, and a small company with one in its name often belongs to that person
 GIVEN_NAMES = set("""
     ABEL ADAO ADELIA ADEMAR ADEMIR ADILSON ADRIANA ADRIANO AGNALDO AILTON ALAN ALBERTO ALDO ALESSANDRA ALESSANDRO ALEX ALEXANDRE ALEXSANDRO ALFREDO
     ALICE ALINE ALISSON ALOISIO ALTAIR ALVARO AMANDA AMAURI ANA ANDERSON ANDRE ANDREA ANDREIA ANDRESSA ANGELA ANGELICA ANGELO ANTONIA ANTONIO
@@ -50,6 +59,9 @@ GIVEN_NAMES = set("""
     VALDEMIR VALDIR VALERIA VALMIR VALTER VANDERLEI VANDERSON VANESSA VANIA VERA VERONICA VICENTE VICTOR VILMA VINICIUS VITOR VITORIA VIVIAN VIVIANE
     WAGNER WALDEMAR WALDIR WALLACE WALTER WANDERLEY WASHINGTON WELLINGTON WESLEY WILIAM WILLIAM WILLIAN WILSON YAGO YARA YASMIN YURI ZELIA ZENAIDE
     """.split())
+
+
+LEGAL_FORMS = {"LTDA", "LIMITADA", "EIRELI", "EPP"}
 
 
 def plain(name):
@@ -84,17 +96,35 @@ def _check(number, highest):
     return number[-2:]
 
 
+def only_initials_or_partners(text):
+    """What comes after the initials, or after the "&" at the end, is no trade: probably a surname."""
+    return any(found and found.group(1) not in TRADES for found in (INITIALS.search(text), PARTNERS.search(text)))
+
+
 def is_organization(name):
     """The name alone shows it."""
     text = plain(name)
-    first = re.split(r"[^A-Z0-9]+", text.lstrip(" .-"))[0]
-    return bool(ORGANIZATION.search(text)) and not PERSON.search(text) and first not in GIVEN_NAMES and not INITIAL.match(text)
+    words = _words(name)
+    small = LEGAL_FORMS & set(words)
+    return bool(ORGANIZATION.search(text)) and not PERSON.search(text) and not GIVEN_NAMES & set(words if small else words[:1]) \
+        and not only_initials_or_partners(text)
+
+
+def only_words_of_persons(name, person_words):
+    """Everything before the legal form also occurs in names of persons: "EXEMPLO MODELO DA SILVA LTDA" is one person with
+    a company. A joint-stock company (S.A.) is never that.
+
+    @param person_words words that occur in the names of persons in the same data
+    """
+    text = plain(name)
+    left = [word for word in _words(name) if word not in LEGAL_FORMS]
+    return not re.search(r"\bS\s?/\s?A\b|\bS\.\s?A\b", text) and all(word in person_words and word not in TRADES for word in left)
 
 
 def is_short_for(name, full):
     """The other side wrote the full name of the organization, this one is only shorter: "ENERGIA NORTE" and "ENERGIA NORTE S.A."."""
     short, long = _words(name), _words(full)
-    return is_organization(full) and bool(short) and not PERSON.search(plain(name)) and not GIVEN_NAMES & set(short) \
+    return is_organization(full) and bool(short) and not PERSON.search(plain(name)) and not only_initials_or_partners(plain(name)) and not GIVEN_NAMES & set(short) \
         and all(any(other.startswith(word) for other in long) for word in short)
 
 
@@ -105,9 +135,10 @@ def _words(name):
 # ── Examples, all of them invented ──────────────────────────────────────
 
 YES = ["PAPELARIA CENTRAL LTDA", "Energia do Norte S.A.", "ÁGUAS DO VALE S/A", "BANCO EXEMPLO", "PREFEITURA MUNICIPAL DE EXEMPLO",
-       "GRAFICA MODELO EIRELI", "J E M SERVICOS LTDA", "J & M SERVICOS LTDA", "COOPERATIVA DE CREDITO MODELO", "PARTIDO EXEMPLO - DIRETORIO ESTADUAL"]
-NO = ["JOAO EXEMPLO DA SILVA 12345678909", "MARIA EXEMPLO", "MARIA EXEMPLO ME", "JOSE EXEMPLO LTDA", "ELEICAO 2022 ANA EXEMPLO DEPUTADO FEDERAL",
-      "EL 24 ANA EXEMPLO", "EXEMPLO SOCIEDADE INDIVIDUAL DE ADVOCACIA", "PEDRO DE SA", "EXEMPLO SA", "J M EXEMPLO JUNIOR LTDA", "J EXEMPLO SERVICOS LTDA", "L DA SILVA EXEMPLO LTDA", "SILVA EXEMPLO EPP", "12.345.678 ANA EXEMPLO",
+       "GRAFICA MODELO EIRELI", "J E M SERVICOS LTDA", "J & M SERVICOS LTDA", "COMPANHIA DE AGUA E ESGOTO", "COOPERATIVA DE CREDITO MODELO", "PARTIDO EXEMPLO - DIRETORIO ESTADUAL"]
+NO = ["JOAO EXEMPLO DA SILVA 12345678909", "MARIA EXEMPLO", "MARIA EXEMPLO ME", "JOSE EXEMPLO LTDA", "PAPELARIA JOSE EXEMPLO LTDA", "ELEICAO 2022 ANA EXEMPLO DEPUTADO FEDERAL",
+      "EL 24 ANA EXEMPLO", "EXEMPLO SOCIEDADE INDIVIDUAL DE ADVOCACIA", "PEDRO DE SA", "EXEMPLO SA", "J M EXEMPLO JUNIOR LTDA", "J EXEMPLO SERVICOS LTDA", "L DA SILVA EXEMPLO LTDA", "J. M. EXEMPLO SERVICOS LTDA", "EXEMPLO & MODELO LTDA", "COPIAS EXEMPLO E MODELO LTDA - ME",
+      "SILVA EXEMPLO EPP", "12.345.678 ANA EXEMPLO",
       "1 OFICIO DE NOTAS DE EXEMPLO", "", "#NULO#"]
 
 
@@ -119,6 +150,9 @@ def main():
         "short name": is_short_for("ENERGIA DO NOR", "Energia do Norte S.A.") and not is_short_for("ANA EXEMPLO", "PAPELARIA ANA EXEMPLO LTDA")
                       and not is_short_for("OUTRA", "PAPELARIA CENTRAL LTDA"),
     }
+    persons = {"EXEMPLO", "MODELO", "SILVA"}
+    checks["words of persons"] = only_words_of_persons("EXEMPLO DA SILVA MODELO LTDA", persons) and not only_words_of_persons("EXEMPLO TINTAS LTDA", persons) \
+        and not only_words_of_persons("EXEMPLO SERVICOS LTDA", persons) and not only_words_of_persons("EXEMPLO S.A.", persons)
     wrong += [name for name, right in checks.items() if not right]
     if wrong:
         raise SystemExit(f"WRONG: {wrong}")
