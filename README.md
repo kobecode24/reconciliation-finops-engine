@@ -30,7 +30,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 |---|---|---|
 | Speed | 915,066 transactions, built from real payments, in 2 min 45 s. 1,000,000 generated ones in 3 min 21 s. Both with 768 MB of heap | [Load test](docs/load-test.md) |
 | Users | 500 at the same time: no errors, P99 1.4 s. Before the fixes: 85% errors, 21.9 s | [Load test](docs/load-test.md) |
-| Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled | [Chaos report](docs/chaos-report.md) |
+| Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled. A backup with 800,004 transactions is restored in 125 s | [Chaos report](docs/chaos-report.md) |
 | Releases | A bad version gets at most 20% of the visitors and is taken back after 45 s. Open reviews survive a new version of their workflow | [Kubernetes](k8s/README.md) |
 | AI | 124 of 128 proposals right (97%), finds 84% of the matches that the rules cannot find | [AI evaluation](docs/ai-evaluation.md) |
 | Tests | 597 Java, 133 dashboard, 46 Python, 13 for the rights at the entry, 5 in the browser. 95% of the Java lines and 94% of the dashboard, and 86% of 320 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |

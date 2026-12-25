@@ -14,7 +14,7 @@ KEDA asks Temporal every 10 seconds how many tasks are waiting, and starts more 
 
 ## Consequences
 
-- Measured in the local cluster: 40 files with 800,000 rows in 296 seconds, while the workers went from 2 to 6 on 3 machines.
+- Measured in the local cluster: of 40 files with 800,000 rows, 25 were done when the last upload ended, and the other 15 took 147 seconds more. There were up to 8 workers on 3 machines.
 - One more operator. It only looks at our namespace and may read no passwords.
 - If KEDA or Temporal is away, the number of workers should stay as it is: without a number, Kubernetes
   [skips the scaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/). That is from the documentation, we have not tried it.

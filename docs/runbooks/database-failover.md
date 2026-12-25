@@ -85,5 +85,8 @@ kubectl -n finops exec -c postgres postgres-1 -- psql finops -c "SELECT count(*)
 kubectl -n finops get backups
 ```
 
+`k8s/prove.py restore` deletes a small table, restores the database as it was a moment before into a second cluster, and compares. Measured: 800,004 transactions, ready after 125 seconds.
+The definitions it uses, also the network rules that the second cluster needs, are at the end of that file and are a good start in an emergency.
+
 A backup is never restored over the running database. Create a new cluster from it (`bootstrap.recovery`), check it, and then let the services use that one:
 [CloudNativePG: recovery](https://cloudnative-pg.io/docs/1.25/recovery/).

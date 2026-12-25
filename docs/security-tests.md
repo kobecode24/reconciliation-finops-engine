@@ -13,7 +13,7 @@
 
 ## In the cluster
 
-Measured on 2026-12-24 with [`k8s/prove.py`](../k8s/prove.py) in the local cluster.
+Measured on 2026-12-24 and 25 with [`k8s/prove.py`](../k8s/prove.py) in the local cluster.
 
 | Test | Result |
 |---|---|
@@ -21,12 +21,14 @@ Measured on 2026-12-24 with [`k8s/prove.py`](../k8s/prove.py) in the local clust
 | A call without a login | 401, already at the entry |
 | The check of the rights or the login service does not answer | nobody gets in: 503 |
 | Getting around the check at the entry: another host, upper case, encoded and double slashes, `..` in the path | none worked |
-| A right is taken away in Git | the call is refused 81 s after the merge, and no pod restarted |
+| A right is taken away in Git | the call is refused 26 s after the merge, and no pod restarted |
 
 Reading the code for mistakes found another one: somebody **without a login** could fill the memory of the rights check with tokens that name invented keys, because each name was fetched and
 kept. 22,539 such tokens took 279 MB, and the limit is 256. Now 24,000 of them take 52 MB and cause 6 calls to the login service.
 
 At first a call with a double slash was not checked at the entry, only in the service. The gateway now puts such paths in order before it asks, and `k8s/prove.py rights` tries six such ways every time.
+
+Images: one with our signature starts. The same one, changed and without a signature, one from an unknown place and one without a fixed version are refused.
 
 ## Scan of the running system
 

@@ -17,7 +17,7 @@ going back.
 - The CI needs no access to the cluster.
 - A cluster can be built again from the repository. The local one was complete after 12 min 46 s, starting from nothing and without any
   correction by hand. Building the images (about 4 minutes) and most downloads are not in that number.
-- Measured there: a merge is live after 50 seconds, and a change by hand is put back after 14 seconds.
+- Measured there: a merge is live after 26 seconds, and a change by hand is put back after 6 seconds.
 - The first start needs an order: first data, rules and settings, then programs together with the address of the gateway, then workers and the other public addresses. Without it the start stood still, because the workers waited for
   tables that a program behind them in the line creates. Later it stood still again, because the gateway and its public route waited for each other. Nothing reports such a circle,
   only a start from nothing finds it.
@@ -29,7 +29,7 @@ going back.
 
 - A fix at three in the morning also needs a commit. Changes by hand disappear, which surprises whoever does not know it.
 - A wrong commit is applied just as reliably. A canary has to catch it, not Argo CD. Measured: a bad version of the gateway got 20% of the visitors and
-  was taken back after 45 seconds. 124 of 1,808 calls failed until then, none after.
+  was taken back after 45 seconds. No call failed after that.
 - Going back in Git does not take back a database migration. Migrations must work with the version before.
 - For one cluster and one team it is one more system. Flux does the same and is smaller, but has no web page of its own to show.
 
