@@ -2,8 +2,8 @@
 
 How good are the suggestions of the language model, and which model should it be? Measured on 2026-12-23 to 25.
 
-**Result with real names: 95% of the suggestions are right (185 of 195), and they find 69% of the partners that the rules cannot find.** The first version had only 72%
-(183 of 255), although cases that we had made up said 97%. So the made-up cases were too easy, and only the real ones showed what had to change.
+**Result with real bank statements: 96% of the suggestions are right (91 of 95), and they find 65% of the partners that the rules cannot find.** With real American names it is 95% and 69%.
+The first version had only 72% there (183 of 255), although cases that we had made up said 97%. So the made-up cases were too easy, and only the real ones showed what had to change.
 
 The model is Gemma 4 E2B. It runs on a normal processor, needs 3 GB of memory and about 5 seconds per answer on 4 cores. No data leaves the machine.
 
@@ -70,6 +70,32 @@ suggestions are right (108 of 115), as with the American names, but only 47% of 
 - Of the 7 wrong ones, 3 are Polish names, where the written-out legal form is longer than the name.
 - The companies were drawn at random, so most are small and unknown. Greece was left out, because many companies there have the name of a person. The lists are short, so this does not show how
   well the right one gets among the 8 candidates.
+
+**Real bank statements.** 214 cases from [Brazil](../samples/README.md#the-source) (level 1): the bank side is a row of a bank statement of a political party, the ledger is what the party declared to the
+electoral court. The company number is on both sides and gives the right answer; it is not shown to the model. **96% of the suggestions are right (91 of 95), and they find 65% of the partners
+(91 of 139).** These cases were asked twice: the first time it was 86 of 90 and 62%. Then code learned to recognize short forms like "CAGECE", with development cases only.
+
+| Kind | Cases | Right first | Right now | Wrong now | No suggestion now |
+|---|---|---|---|---|---|
+| different: the names have little in common | 30 | 4 | 6 | 0 | 24 |
+| partly: similar, but not enough for the rules | 44 | 20 | 23 | 0 | 21 |
+| late: the same name, but the date does not fit | 65 | 62 | 62 | 0 | 3 |
+| none: the right partner is not in the list | 75 | 71 | 71 | 4 | - |
+
+- If the names differ, a suggestion was always right (29 of 29), but 45 of 74 stay open. The model does not know most of these companies.
+- All 4 wrong ones are cases without a right partner.
+- The same question can get another answer: 1 of 205 changed between the two runs without a change in the code.
+
+**How often does somebody have to know a name?** Rarely. All 230,192 bank rows of 2025 between organizations: the rules match 110,880. The other 119,312:
+
+| Why it is open | Rows | |
+|---|---|---|
+| The bank names no company (fees and so on) | 36,449 | 31% |
+| Nothing fitting is open from this company in the books | 45,305 | 38% |
+| The name is nearly equal, but the rules did not match it (date, amount or several possible) | 30,248 | 25% |
+| **The company is there under another name** | **7,310** | **6%** |
+
+Only the last row really needs somebody who knows names: 3% of all bank rows.
 
 ## What the real names showed
 
@@ -152,7 +178,8 @@ Time and memory: four questions each on an otherwise idle machine with 4 cores a
 
 - **The mix of the kinds is chosen, not found.** Hard cases and "none" are more frequent here than in daily work. 95% is not a rate for your data: the more often the right
   partner is missing, the more suggestions are wrong. How good it is on your data shows *Accepted by people* on the overview dashboard.
-- The real cases are reports to an authority, not bank statements. Real bank texts also have card numbers and shop names, which only the made-up cases have.
+- The texts of real bank statements are not in the cases, because they can name persons. Card numbers and shop names are only in the made-up ones. References are empty in the bank cases.
+- The American, made-up and register numbers are from the version before short forms were recognized. Code would now answer 31, 9 and 8 of those cases, all rightly.
 - The 339 real cases are American, and nearly all have the same general words.
 - The second question is careful: of the 116 names from the register without a suggestion, it stopped 35. And the rules know the legal forms of few countries (GmbH, Ltd, Ltda, ...).
 - The right answer is the id that the receiver wrote. Some write a wrong one, so a case only counts if the payer was once registered under this name or a second receiver wrote

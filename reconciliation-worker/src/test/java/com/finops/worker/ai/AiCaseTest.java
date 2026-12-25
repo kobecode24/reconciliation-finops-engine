@@ -61,7 +61,8 @@ class AiCaseTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"real-cases, dev, 60, 0, 1", "real-cases, test, 339, 4, 26", "more-cases, dev, 222, 2, 15"})
+    @CsvSource({"real-cases, dev, 60, 0, 1", "real-cases, test, 339, 4, 26", "more-cases, dev, 222, 2, 15",
+            "bank-cases, dev, 54, 0, 0", "bank-cases, test, 214, 0, 0", "register-cases, test, 304, 0, 0"})
     @DisplayName("the real cases are complete, the rules solve hardly any, and the right answer is offered as often as documented")
     void realCases(String file, String split, int count, int solved, int missing) {
         List<AiCase> cases = AiCase.read(file, split);

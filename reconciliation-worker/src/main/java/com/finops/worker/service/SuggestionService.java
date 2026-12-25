@@ -134,6 +134,11 @@ public class SuggestionService {
             return Optional.empty();
         }
         String question = MatchAssistant.question(bank, candidates, past);
+        Optional<Suggestion> shortForm = assistant.orElseThrow().shortForm(question, candidates);
+        if (shortForm.isPresent()) {
+            count("short_form");
+            return shortForm;
+        }
         String everything = assistant.orElseThrow().instructions() + question;
         Optional<AnswerCache.Answer> known = cache.find(everything, model);
         if (known.isPresent()) {

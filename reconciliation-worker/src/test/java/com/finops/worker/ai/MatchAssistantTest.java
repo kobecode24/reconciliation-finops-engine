@@ -97,6 +97,7 @@ class MatchAssistantTest {
             assertThat(suggestion.candidate()).isSameAs(water.get(1));
             assertThat(suggestion.reason()).isEqualTo("One of the names is the short form of the other: Csbesp and "
                     + "Companhia de Saneamento Basico do Estado de Sao Paulo.");
+            assertThat(suggestion.model()).isEqualTo("short form of the name");
         });
         verify(model, times(0)).call(any(Prompt.class));
         answers("NONE");
