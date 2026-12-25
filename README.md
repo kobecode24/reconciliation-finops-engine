@@ -28,7 +28,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 
 | | Result | How |
 |---|---|---|
-| Speed | 915,066 transactions, built from real payments, in 2 min 45 s. 1,000,000 generated ones in 1 min 53 s, in an earlier run 3 min 21 s. All with 768 MB of heap | [Load test](docs/load-test.md) |
+| Speed | 915,066 transactions, built from real payments, in 2 min 45 s. 1,000,000 generated ones in 1 min 53 s, in an earlier run 3 min 21 s. All with 768 MB of heap and without Kubernetes: in the cluster on one computer the real payments took 18 min | [Load test](docs/load-test.md) |
 | Users | 500 at the same time: no errors, P99 1.4 s. Before the fixes: 85% errors, 21.9 s | [Load test](docs/load-test.md) |
 | Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled. A backup with 915,066 transactions is restored in 242 s | [Chaos report](docs/chaos-report.md) |
 | Releases | A bad version gets at most 20% of the visitors and is taken back after 45 s. Open reviews survive a new version of their workflow | [Kubernetes](k8s/README.md) |
