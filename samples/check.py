@@ -171,7 +171,9 @@ def judge(folder, case, matches):
         rows = [row for row in answers if row[0] == side]
         count[f"{side} rows"] += len(rows)
         count[f"{side} open"] += sum(row not in found for row in rows)
-    return count, rules, wrong, [{"case": case["name"], "row": row} for row in answers if row not in found]
+    for match in matches:
+        match["case"] = case["name"]
+    return count, rules, wrong, [{"case": case["name"], "row": row} for row in answers if row not in found], matches
 
 
 def main():
@@ -191,14 +193,15 @@ def main():
 
     def work(case):
         return judge(options.folder, case, reconcile(api, options.folder, case, known["currency"], options.hide_references, out))
-    count, rules, wrong, still_open = Counter(), defaultdict(Counter), [], []
+    count, rules, wrong, still_open, found = Counter(), defaultdict(Counter), [], [], []
     with ThreadPoolExecutor(options.at_once) as pool:
-        for part, by_rule, mistakes, rest in pool.map(work, cases):
+        for part, by_rule, mistakes, rest, matches in pool.map(work, cases):
             count += part
             for rule, numbers in by_rule.items():
                 rules[rule] += numbers
             wrong += mistakes
             still_open += rest
+            found += matches
     seconds = time.time() - start
 
     def share(part, whole):
@@ -213,7 +216,8 @@ def main():
         print(f"  {rule:20} {numbers['matches']:>8,} matches, another company in {numbers['other company']:,}")
     generator = random.Random(7)
     result = {"source": known["source"], "level": known["level"], "cases": len(cases), "references hidden": options.hide_references, "seconds": round(seconds),
-              "count": dict(count), "rules": rules, "wrong": wrong, "open, 100 of them": generator.sample(still_open, min(100, len(still_open)))}
+              "count": dict(count), "rules": rules, "wrong": wrong, "matches, 200 of them": generator.sample(found, min(200, len(found))),
+              "open, 100 of them": generator.sample(still_open, min(100, len(still_open)))}
     (out / f"check{'-hidden' if options.hide_references else ''}.json").write_text(json.dumps(result, indent=1) + "\n")
 
 

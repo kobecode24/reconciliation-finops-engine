@@ -1,5 +1,6 @@
 """Talks to the cluster of k8s/cluster.sh: like a user through the public address, and like an operator with kubectl."""
 import base64
+import csv
 import json
 import pathlib
 import socket
@@ -13,6 +14,7 @@ import urllib.request
 
 CONTEXT = "kind-finops"
 REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume/tse"
+MONTHS = pathlib.Path(__file__).resolve().parent.parent / "samples/real-pairs/tse"
 DASHBOARD, LOGIN, GIT = (f"https://{name}finops.localhost:8443" for name in ("", "login.", "git."))
 API = f"{DASHBOARD}/api/v1"
 
@@ -186,6 +188,21 @@ def real_payments(files, rows):
     return json.loads((REAL / "out/source.json").read_text()), [slices.file(number) for number in range(files)]
 
 
+def proposals(run, folder):
+    """
+    What a person finds out about the proposals of a run who knows the registration number of every company. The system does not.
+
+    @return for the id of each proposal the reason to reject it, or an empty text
+    """
+    with (MONTHS / folder / "answers.csv").open(encoding="utf-8", newline="") as file:
+        partners = {(row["side"], int(row["row"])): row["partner"] for row in csv.DictReader(file)}
+    result = {}
+    for match in Client("checker").get(f"/review/pending?runId={run}&size=100")["content"]:
+        other = len({partners[member["side"], member["rowNumber"]] for member in match["members"]}) > 1
+        result[match["id"]] = "Another company" if other else "The amount is another one" if float(match["residual"]) else ""
+    return result
+
+
 class Client:
     def __init__(self, user="maker"):
         self.user = user
@@ -216,6 +233,17 @@ class Client:
 
     def start(self, batch):
         self.post(f"/batches/{batch}/confirm")
+
+    def reconcile(self, folder):
+        """Uploads a real month of samples/real-pairs, the bank and the books, and starts the run. @return its id"""
+        known = json.loads((MONTHS / "cases.json").read_text())
+        case = next(case for case in known["cases"] if case["folder"] == folder)
+        account = self.post("/accounts", {"name": f"{case['name']}, {time.strftime('%H:%M')}", "currency": known["currency"]})["id"]
+        batches = [self.upload(f"{name}-{folder[2:]}.csv", (MONTHS / folder / f"{name}.csv").read_bytes(), account, side)
+                   for name, side in (("bank", "BANK"), ("ledger", "ERP"))]
+        for batch in batches:
+            self.wait_for(f"/batches/{batch}", ("IMPORTED",))
+        return self.post("/runs", {"accountId": account, "from": case["from"], "to": case["to"]})["id"]
 
     def wait_for(self, path, states, seconds=600):
         end = time.time() + seconds

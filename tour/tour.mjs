@@ -111,7 +111,7 @@ async function open(address, state) {
 const people = {}
 
 /** Signs in through Keycloak once per person. */
-async function person(name) {
+async function person(name, firstPage = 'Dashboard') {
     if (people[name]) return people[name]
     const opened = people[name] = await open(URL)
     await opened.getByRole('button', { name: 'Sign in with Keycloak' }).click()
@@ -119,7 +119,7 @@ async function person(name) {
     await opened.locator('#kc-login').click()
     await opened.locator('#password').fill(`${name}123`)
     await opened.locator('#kc-login').click()
-    await expect(opened.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+    await expect(opened.getByRole('heading', { name: firstPage })).toBeVisible()
     return opened
 }
 
@@ -225,25 +225,18 @@ async function proof(script, name, facts, onTick = async () => { /* nothing */ }
 
 // ── The scenes ───────────────────────────────────────────────────────
 
-const day = ago => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
-const file = (name, lines) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n') + '\n') })
-// Days ago, amount, name and reference on the bank statement, and what belongs to it in the ledger
-const MONTH = [
-    [27, '5240.00', 'NORTHWIND TRADERS', 'INV-20118', ['5240.00', 'Northwind Traders', 'INV-20118']],
-    [26, '-1310.00', 'HANSEN SHIPPING', 'RE-7731', ['-1310.00', 'Hansen Shipping', 'RE-7731']],
-    [25, '1884.30', 'SILVERLINE GLASS', 'INV-20119', ['1884.30', 'Silverline Glass', 'INV-20119']],
-    [21, '912.60', 'OSPREY AVIATION', 'INV-20122', ['912.60', 'Osprey Aviation', 'INV-20122']],
-    [18, '8450.00', 'KINGSWAY MOTORS', '', ['3100.00', 'Kingsway Motors', 'INV-20123'], ['2850.00', 'Kingsway Motors', 'INV-20124'], ['2500.00', 'Kingsway Motors', 'INV-20125']],
-    [6, '2040.00', 'VOSS PUMPEN', '', ['2400.00', 'Voss Pumpen', 'INV-20131']],
-]
-// Only the model can tell who they are, for the rules these names are too different (NameSimilarity below 0.88).
-// After a decision the system remembers them, so every tour needs a new one
-const RIDDLES = [['VW LEASING', 'Volkswagen Financial Services'], ['MTRPLTN OFC SPLY', 'Metropolitan Office Supply'], ['BKR MCHNBAU', 'Becker Maschinenbau'],
-    ['STDTWRKE MUC', 'Stadtwerke München'], ['NTL GRID GAS', 'National Grid'], ['GNRL ELCTRC', 'General Electric'], ['DT BAHN FERNV', 'Deutsche Bahn'],
-    ['MSFT IRELAND', 'Microsoft Ireland Operations'], ['LUFTHANSA CGO', 'Deutsche Lufthansa']]
+// Real months of real accounts, with both sides, see samples/README.md
+const MONTHS = 'samples/real-pairs/tse'
+const { cases } = JSON.parse(readFileSync(join(ROOT, MONTHS, 'cases.json')))
+const month = folder => cases.find(one => one.folder === folder)
+const file = (folder, name) => ({ name: `${name}-${folder.slice(2)}.csv`, mimeType: 'text/csv', buffer: readFileSync(join(ROOT, MONTHS, folder, `${name}.csv`)) })
+// In these the AI has something to suggest. The system remembers what people decided about a name, so every tour takes the next one
+const FOR_THE_AI = ['b-2025-02', 'e-2025-04', 'c-2025-01', 'd-2025-03']
+const python = code => run('python3', ['-c', `import sys; sys.path.insert(0, "chaos"); import cluster\n${code}`], { cwd: ROOT }).then(result => result.stdout.trim())
+const money = value => Number(value).toLocaleString('en-US', { minimumFractionDigits: 2 })
 // The largest organizations of the year, as many as fit into a scene
 const ORGANIZATIONS = 300
-let reconciliation, riddle
+let suggestions
 
 const scenes = {
     async start() {
@@ -253,54 +246,75 @@ const scenes = {
     },
 
     async books() {
+        // A colleague is already done with uploading another account. The model thinks about it while we look at this one
+        const known = await sql("SELECT name FROM accounts")
+        const other = month(FOR_THE_AI.find(folder => !known.includes(month(folder).name)) ?? '')
+        if (!other) throw new Error('This cluster has seen all months with work for the AI. Start a new one: make cluster-down cluster')
+        suggestions = { folder: other.folder, run: await python(`print(cluster.Client().reconcile("${other.folder}"))`) }
+        const { folder, from, to, bankRows, ledgerRows } = month('a-2025-07')
         await show(await person('maker'))
-        await say('Two files, one question', 'Maker, an accountant, uploads the statement of the bank and the ledger.', 2)
+        await say('One real account in Brazil', 'The bank reported what was paid, and the owner of the account declared what was bought. Two sides, from two hands.', 2)
         await click(page.getByRole('link', { name: 'New reconciliation' }))
         await click('New')
-        await type('Name', `Operating account ${new Date().toISOString().slice(11, 16)}`)
+        await type('Name', `Party account A, ${new Date().toISOString().slice(11, 16)}`)
+        await page.getByLabel('Currency').fill('BRL')
         await click('Create')
         const inputs = page.locator('input[type=file]')
         await expect(inputs).toHaveCount(2)
-        const known = (await sql("SELECT DISTINCT counterparty FROM transactions")).split('\n')
-        riddle = RIDDLES.find(([name]) => !known.includes(name))
-        if (!riddle) throw new Error('Add another name to RIDDLES: the system knows all of them by now')
-        const month = [...MONTH, [13, '-486.20', riddle[0], '', ['-486.20', riddle[1], 'RE-7740']]]
-        const bank = month.map(([ago, amount, name, reference]) => `${day(ago)},${amount},${name},${reference}`)
-        const books = month.flatMap(([ago, , , , ...items]) => items.map(([amount, name, reference]) => `${day(ago + 1)},${amount},${name},${reference}`))
-        await inputs.nth(0).setInputFiles(file('bank.csv', ['date,amount,counterparty,reference', ...bank]))
-        await inputs.nth(1).setInputFiles(file('ledger.csv', ['date,amount,counterparty,reference', ...books]))
-        await say('Two files, one question', 'SWIFT MT940, camt.053, BAI2, NACHA, ABA, CFONB, CNAB, Excel, CSV and scanned PDF are read.')
+        await inputs.nth(0).setInputFiles(file(folder, 'bank'))
+        await inputs.nth(1).setInputFiles(file(folder, 'ledger'))
+        await say('One real account in Brazil', `${bankRows} rows from the bank, ${ledgerRows} from the books. It also reads SWIFT MT940, camt.053, BAI2, NACHA, ABA, CFONB, CNAB, Excel and scanned PDF.`)
         await expect(page.getByText('Imported', { exact: true })).toHaveCount(2)
-        await page.getByLabel('From').fill(day(30))
-        await page.getByLabel('To', { exact: true }).fill(day(1))
+        await page.getByLabel('From').fill(from)
+        await page.getByLabel('To', { exact: true }).fill(to)
         await sleep(1.5)
         await click('Start reconciliation')
         await say('First the rules, then the AI', 'Rules match what is certain. Only what is left goes to a language model, here on the same machine.')
-        await at(6)
-        await expect(page.getByText('Needs review').first()).toBeVisible({ timeout: 600_000 })
+        await at(16)
+        await expect(page.getByText(/^(Needs review|Completed)$/).first()).toBeVisible({ timeout: 900_000 })
         await at(1)
-        reconciliation = page.url()
-        await say('Matched, and every rest has a reason', 'One payment of 8,450.00 settles three invoices. A customer paid 360.00 too little. That stays open.', 2)
-        await look(page.getByText('VOSS PUMPEN').first(), 2)
-        await look(page.getByText('KINGSWAY MOTORS').first(), 3.5)
+        const id = page.url().split('/').pop()
+        const [name, amount, parts] = (await sql(`SELECT max(t.counterparty) FILTER (WHERE t.side = 'BANK'), abs(sum(t.amount) FILTER (WHERE t.side = 'BANK')), count(*) FILTER (WHERE t.side = 'ERP') `
+            + `FROM match_groups g JOIN match_group_members m ON m.group_id = g.id JOIN transactions t ON t.row_id = m.transaction_id WHERE g.run_id = '${id}' AND g.status = 'CONFIRMED' `
+            + `GROUP BY g.id HAVING count(*) FILTER (WHERE t.side = 'BANK') = 1 AND count(*) FILTER (WHERE t.side = 'ERP') > 1 ORDER BY 2 DESC LIMIT 1`)).split('|')
+        await say('Bank left, books right', 'A line connects what belongs together. What has no partner stays open, with the reason.', 1)
+        await look(page.getByRole('region', { name: 'Open items' }).or(page.getByText('Open items', { exact: true })).first(), 3)
+        await say('One payment, several invoices', `${name} got ${money(amount)} in one payment. In the books that is ${parts} entries.`)
+        await look(page.getByRole('button', { name, exact: true }).first(), 4)
+        await say('What happened, step by step', 'Import, rules, AI and the decision of a person: how long each took, and how often it was tried.')
+        await look(page.getByRole('heading', { name: 'Timeline' }), 0.5)
+        await page.mouse.wheel(0, 400)
+        await sleep(4)
     },
 
     async review() {
         const checker = await person('checker')
-        await checker.goto(reconciliation.replace('/runs/', '/review?run='))
-        await expect(checker.getByRole('article').first()).toBeVisible()
+        for (let state = ''; state !== 'AWAITING_REVIEW'; await sleep(2)) {
+            state = await sql(`SELECT status FROM reconciliation_runs WHERE id = '${suggestions.run}'`)
+            if (['COMPLETED', 'FAILED'].includes(state)) throw new Error('The model suggested nothing')
+        }
+        await checker.goto(`${URL}/review?run=${suggestions.run}`)
+        const ai = checker.getByRole('article', { name: 'AI' }).filter({ hasText: 'gemma' })
+        await expect(ai.first()).toBeVisible()
         await show(checker)
-        const ai = page.getByRole('article', { name: 'AI' })
-        if (!(await ai.first().innerText()).includes('gemma')) throw new Error('This suggestion is not from the model')
-        await say('The AI suggests, a second person decides', `The model found that ${riddle[0]} is ${riddle[1]}. Its answer is checked before it gets here.`)
+        await say('The AI suggests, a second person decides', 'Another account. The payments came weeks after the invoices, or under a shorter name, so the rules did not dare to match them.')
         await look(ai.first(), 5)
+        await say('It can be wrong', 'The model only says which company it is. Whether that is right, a person decides. Maker, who uploaded the files, may not do that.')
+        // Checker knows the registration numbers of the companies, which the system does not see
+        const doubts = Object.values(JSON.parse(await python(`import json; print(json.dumps(cluster.proposals("${suggestions.run}", "${suggestions.folder}")))`)))
         const waiting = page.getByRole('article')
-        for (let left = await waiting.count(); left > 0; left--) {
-            await click((await ai.count() ? ai : waiting).first().getByRole('button', { name: 'Approve' }), 0)
-            await expect(waiting).toHaveCount(left - 1)
+        await expect(waiting).toHaveCount(doubts.length)
+        for (const [i, doubt] of doubts.entries()) { // the page has them in the same order
+            if (!doubt) await click(waiting.first().getByRole('button', { name: 'Approve' }), 0)
+            else {
+                await click(waiting.first().getByRole('button', { name: 'Reject' }))
+                await page.getByLabel('Reason').pressSequentially(doubt, { delay: 40 })
+                await click(page.getByRole('dialog').getByRole('button', { name: 'Reject' }), 0)
+            }
+            await expect(waiting).toHaveCount(doubts.length - 1 - i)
         }
         await expect(page.getByText('Nothing is waiting.')).toBeVisible()
-        await page.goto(reconciliation)
+        await page.goto(`${URL}/runs/${suggestions.run}`)
         await expect(page.getByRole('button', { name: 'Sign off' })).toBeVisible()
         await say('Signed off', 'From now on this reconciliation cannot be changed. The report is stored with its check sum.', 1)
         await click('Sign off')
@@ -332,6 +346,12 @@ const scenes = {
         let done, wrong
         const work = run('python3', ['-c', program], { cwd: ROOT, env: { ...process.env, GATEWAY: URL, KEYCLOAK: LOGIN.replace('/realms/finops', '') } })
             .then(result => { done = result.stdout }, error => { wrong = error })
+        await sleep(20) // until there is something to see
+        await say('What happens in the background', 'The page of the person who runs the platform: every service with its copies and machines, and what is being worked on now. It shows no payment, and only what was measured.')
+        await show(await person('operator', 'System'))
+        await sleep(7)
+        await look(page.getByText('Rows imported per second'), 4)
+        await say('Now a whole country', 'Each account is reconciled by itself. While work waits, more workers start.')
         let first = true
         while (done === undefined && !wrong) {
             try {
@@ -342,7 +362,7 @@ const scenes = {
                     ['From the banks', `${number(bank)} rows`], ['Declared by the parties', `${number(ledger)} rows`], ['Imported', `${number(rows)} rows`],
                     ['Reconciled', `${finished} of ${chosen.length} accounts`], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`]]])
             } catch (error) { if (first) throw error } // one question without an answer must not cost the scene
-            if (first) { await show(screen); await sleep(5); await at(16); first = false }
+            if (first) { await show(screen); await sleep(4); await at(16); first = false }
             await sleep(1)
         }
         await work
