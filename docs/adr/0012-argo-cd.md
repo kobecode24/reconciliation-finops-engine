@@ -23,6 +23,8 @@ going back.
   only a start from nothing finds it.
 - It says "Healthy" about kinds of objects that it does not know. It needs a check for each of them, or a broken release looks fine.
 - Secrets do not belong into Git, so they need a way of their own. Argo CD's documentation advises to let the cluster fetch them.
+- It deletes what is no longer in Git, also settings that an old version of the worker still needs ([record 13](0013-pinned-workflow-versions.md)). These are marked so that they stay, and nobody cleans
+  them up.
 - Fields that another controller changes, such as the number of pods, have to be excluded. Otherwise the two fight.
 
 ## What speaks against it

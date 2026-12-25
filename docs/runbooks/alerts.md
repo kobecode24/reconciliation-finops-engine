@@ -10,6 +10,9 @@ Every alert in Slack links to its section here. The commands are for Docker Comp
 
 Grafana is at <https://grafana.finops.localhost:8443> and the workflows are at <https://temporal.finops.localhost:8443>. `k8s/cluster.sh passwords` shows the passwords.
 
+**A pod does not start and says `CreateContainerConfigError`:** settings that it refers to are missing. Put the old settings back into the files and publish them (`k8s/cluster.sh publish`). In a test, a review that hung
+because of this was completed 71 seconds later.
+
 **A machine is gone** (`kubectl get nodes`): the rest goes on by itself. Bring it back, and do not restart another one before the file storage has repaired its disks. It survives one machine, not two.
 A job looks for files with missing copies every 10 minutes and repairs them. To do it at once:
 
