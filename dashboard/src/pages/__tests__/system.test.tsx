@@ -130,7 +130,7 @@ describe('the timeline of a run', () => {
         show({ ...timeline, state: 'NOT_MEASURED', measuredAt: null, steps: [] })
         expect(await screen.findByText('No answer yet')).toBeVisible()
         answer({ '/runs/r1/timeline': timeline })
-        expect(await screen.findByText('Matching with the rules', {}, { timeout: 4_500 })).toBeVisible()
+        expect(await screen.findByText('Questions to the AI', {}, { timeout: 4_500 })).toBeVisible()
         expect(screen.queryByText('No answer yet')).toBeNull()
     })
 })
