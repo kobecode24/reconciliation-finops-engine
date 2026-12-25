@@ -171,11 +171,15 @@ class Client:
     def get(self, path):
         return self.request("GET", path)
 
-    def upload(self, name, content, account, side="BANK"):
+    def upload(self, name, content, account, side="BANK", start=True):
         ticket = self.post("/batches/initiate", {"filename": name, "sizeBytes": len(content), "accountId": account, "side": side})
         call("PUT", ticket["presignedUrl"], content, retry=30)
-        self.post(f"/batches/{ticket['batchId']}/confirm")
+        if start:
+            self.start(ticket["batchId"])
         return ticket["batchId"]
+
+    def start(self, batch):
+        self.post(f"/batches/{batch}/confirm")
 
     def wait_for(self, path, states, seconds=600):
         end = time.time() + seconds
