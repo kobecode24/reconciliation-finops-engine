@@ -6,6 +6,8 @@ scripts/ai_cases.py --real > .../ai/real-cases.jsonl  real payments (level 1), d
 scripts/ai_cases.py --more > .../ai/more-cases.jsonl  the same from older years, for development only
 scripts/ai_cases.py --register > .../ai/register-cases.jsonl  real names of companies in many countries (level 2)
 
+scripts/ai_cases.py --bank > .../ai/bank-cases.jsonl   real bank statements and the books for them (level 1)
+
 Every case is one open bank item, the open ledger items around it and the right answer. The rules cannot
 solve any of the cases, a test checks that. Prompts are tuned on the split "dev" only.
 
@@ -13,6 +15,7 @@ Made up: the names are chosen by hand; amounts, dates and the other ledger items
 Real: see the second half of this file. Nothing in these cases is written by us.
 """
 import collections
+import contextlib
 import csv
 import hashlib
 import io
@@ -24,6 +27,7 @@ import sys
 import unicodedata
 import urllib.request
 import zipfile
+import zlib
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -476,7 +480,7 @@ def confirmed(bank, writers, names):
 def rating(bank, item):
     """Candidates.rate for a payment without a text."""
     difference = abs(bank["amount"] - item["amount"])
-    amount = 1 if difference == 0 else 0.6 * (1 - difference / max(MAX_FEE, 0.05 * item["amount"]))
+    amount = 1 if difference == 0 else 0.6 * (1 - difference / max(MAX_FEE, 0.05 * abs(item["amount"])))
     return (2 * max(0, similarity(bank["name"], item["name"]) - 0.6) / 0.4 + amount
             + 0.3 * (1 - abs((bank["date"] - item["date"]).days) / MAX_DAYS))
 
@@ -585,7 +589,7 @@ def kind_of(bank, own):
 
 def solved_by_rules(bank, near):
     """Another or the same company with a similar name, the same amount and nearly the same day."""
-    return any(abs(i["amount"] - bank["amount"]) <= min(5, 0.005 * i["amount"]) and abs((i["date"] - bank["date"]).days) <= WINDOW
+    return any(abs(i["amount"] - bank["amount"]) <= min(5, 0.005 * abs(i["amount"])) and abs((i["date"] - bank["date"]).days) <= WINDOW
                and similarity(bank["name"], i["name"]) >= SAME_NAME for i in near)
 
 
@@ -797,11 +801,121 @@ def register_cases():
     for key, value in sorted(count.items()):
         print(f"{value:>8}  {key}", file=sys.stderr)
 
+# ── Real bank statements ─────────────────────────────────────────────────────────────────────────
+#
+# The banks of Brazil send the statements of all political parties to the electoral court (TSE), and the parties declare
+# their payments themselves. samples/real-pairs/tse reads both files and drops everything that may be a person.
+#
+#   bank side    the statement: the name as the bank wrote it, date, amount
+#   ledger side  all payments that the same holder declared, near in amount and date. So the wrong candidates are real too
+#   right answer the company number, which both sides wrote. It and the document numbers are left out of the case
+#
+# This is about bookkeeping: whose account it is does not matter, so it is not in the case.
+# Source: Tribunal Superior Eleitoral (TSE), Portal de Dados Abertos, "Prestação de Contas Partidárias" 2022 to 2025,
+# licensed under Creative Commons Attribution. Changed: cases were chosen, numbers and whose account it is were left out.
+
+BANK_YEARS = (2025, 2024, 2023, 2022)
+BANK_KINDS = {"different": (15, 200), "partly": (25, 200), "wording": (5, 40), "late": (10, 50), "none": (20, 70)}
+FEWEST_OTHERS, MOST_ROWS = 3, 40
+# The payment may have gone through another office: then the partner is there under another number
+SAME_PAYMENT_DAYS = 10
+REFUSED_AT_BANK = set()
+
+
+def bank_year(year):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "samples/real-pairs/tse"))
+    import source
+    with contextlib.redirect_stdout(sys.stderr):
+        bank, books, _ = source.organizations_only(source.statements(year), source.declared(year))
+    ledgers, names, count = collections.defaultdict(list), collections.defaultdict(lambda: collections.defaultdict(set)), collections.Counter()
+    for side, rows in (("bank", bank), ("books", books)):
+        for row in rows:
+            if row.name and row.company:
+                names[row.company][row.name].add((side, row.holder))
+    for row in books:
+        if row.name and row.company:
+            ledgers[row.holder].append(row)
+    bank_side = collections.defaultdict(list)
+    for row in bank:
+        if row.name and row.company and row.kind not in source.OWN_BOOKINGS:
+            bank_side[row.holder, row.company, row.cents].append(row)
+    cases = []
+    for (holder, company, cents), rows in bank_side.items():
+        for row in rows:
+            near = [i for i in ledgers[holder] if (i.cents > 0) == (cents > 0) and abs(i.cents - cents) <= 100 * MAX_FEE
+                    and abs(i.cents - cents) < abs(cents) and abs((i.date - row.date).days) <= MAX_DAYS]
+            own = [i for i in near if i.company == company]
+            count["rows of the bank with a company"] += 1
+            known = {core(name) for name in names[company]}
+            others = [i for i in near if i.company != company]
+            if len(own) > 1 or own and (own[0].cents != cents or any(o is not row and abs((o.date - row.date).days) <= MAX_DAYS for o in rows)):
+                count["left out: several payments of the company, or another amount"] += 1
+            elif not FEWEST_OTHERS <= len(others) <= MOST_ROWS:
+                count["left out: fewer than 3 or more than 40 others to choose from"] += 1
+            elif any(same_core(core(i.name), words) for i in others for words in known):
+                count["left out: the same name is in the list under another number"] += 1
+            elif not own and any(i.cents == cents and abs((i.date - row.date).days) <= SAME_PAYMENT_DAYS for i in others):
+                count["left out: nobody has this number, but another one has the same amount at the same time"] += 1
+            elif own and not name_is_known(own[0], names[company]):
+                count["left out: nobody else confirms the name in the books"] += 1
+            else:
+                item = {i: {"name": i.name, "amount": i.cents / 100, "date": i.date, "payer": i.company} for i in near}
+                cases.append((f"TSE {year}", holder, {"name": row.name, "amount": cents / 100, "date": row.date, "payer": company},
+                              [item[i] for i in near], item[own[0]] if own else None))
+    return cases, count
+
+
+def name_is_known(row, names):
+    """Somebody else wrote this name for this number as well, or the bank has one like it. Otherwise it may be a slip."""
+    return any(name == row.name and (side, holder) != ("books", row.holder) or side == "bank" and same_core(core(name), core(row.name))
+               for name, writers in names.items() for side, holder in writers) or len(names[row.name]) > 1
+
+
+def bank_cases():
+    pool, count = collections.defaultdict(list), collections.Counter()
+    with multiprocessing.Pool(2) as workers:
+        for cases, counted in workers.imap(bank_year, BANK_YEARS):
+            count += counted
+            for year, holder, bank, near, own in cases:
+                kind = kind_of(bank, own)
+                if kind == "late" and abs((bank["date"] - own["date"]).days) <= WINDOW or solved_by_rules(bank, near):
+                    count["left out: the rules match it"] += 1
+                elif bank["payer"] not in REFUSED_AT_BANK and not any(i["payer"] in REFUSED_AT_BANK for i in near):
+                    # The accounts of one holder are either for development or for the result
+                    pool[kind, "dev" if zlib.crc32(holder.encode()) % 5 == 0 else "test"].append((year, bank, near, own))
+    r = random.Random(20261228)
+    used, numbers = set(), collections.Counter()
+    chosen = []
+    for kind, (development, final) in BANK_KINDS.items():
+        for split, wanted in (("dev", development), ("test", final)):
+            by_company = collections.defaultdict(list)
+            for case in pool[kind, split]:
+                by_company[case[1]["payer"]].append(case)
+            companies = sorted(set(by_company) - used)
+            count[f"{split}, {kind}: companies"] = len(by_company)
+            r.shuffle(companies)
+            for company in companies[:wanted]:
+                used.add(company)
+                chosen.append((split, kind, r.choice(by_company[company])))
+    for split, kind, (year, bank, near, own) in chosen:
+        numbers[split, kind] += 1
+        near = sorted(near, key=lambda i: (i["date"], i["amount"], i["name"], i["payer"]))
+        r.shuffle(near)
+        print(json.dumps({
+            "id": f"bank-{kind}-{split}-{numbers[split, kind]}", "split": split, "category": kind, "level": 1,
+            "source": f"{year}, company {bank['payer']}", "bank": {**real_row(bank, None), "currency": "BRL"},
+            "ledger": [{"id": f"L{k + 1}", **real_row(i, None), "currency": "BRL"} for k, i in enumerate(near)],
+            "answer": next((f"L{k + 1}" for k, i in enumerate(near) if i is own), None), "attack": None, "history": []}, ensure_ascii=False))
+    for key, value in sorted(count.items()):
+        print(f"{value:>8}  {key}", file=sys.stderr)
+
 if __name__ == "__main__":
     if "--real" in sys.argv:
         real_cases(["24", "22", "20", "18", "16"], REAL_KINDS, 20261225, "real")
     elif "--more" in sys.argv:
         real_cases(["14", "12", "10", "08"], MORE_KINDS, 20261226, "more")
+    elif "--bank" in sys.argv:
+        bank_cases()
     elif "--register" in sys.argv:
         register_cases()
     else:
