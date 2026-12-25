@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
+import { buttonClass } from '@/lib/styles'
 
 interface ErrorBoundaryProps {
     children: ReactNode
@@ -57,43 +57,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     render(): ReactNode {
         if (this.state.hasError) {
             return (
-                <div className="flex h-[70vh] flex-col items-center justify-center gap-6 px-6 text-center">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive/10">
-                        <AlertTriangle className="h-8 w-8 text-destructive" />
-                    </div>
-
-                    <div>
-                        <h2 className="text-xl font-semibold text-foreground">
-                            Something went wrong
-                        </h2>
-                        <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                            An unexpected error occurred while rendering this page.
-                            You can try again or navigate to a different page.
-                        </p>
-                    </div>
-
-                    {/* Error details (dev-friendly) */}
+                <div role="alert" className="max-w-[65ch] space-y-4 py-6">
+                    <h1 className="text-[1.625rem] leading-tight font-bold">Something went wrong</h1>
+                    <p>This page has a mistake and cannot be shown. Your data is not affected. Try again, or go to another page.</p>
                     {this.state.error && (
-                        <pre className="max-w-lg overflow-auto rounded-lg border border-border bg-muted/50 p-4 text-left text-xs text-muted-foreground">
-                            {this.state.error.message}
-                        </pre>
+                        <pre className="overflow-auto rounded-lg bg-muted p-3 text-sm whitespace-pre-wrap">{this.state.error.message}</pre>
                     )}
-
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={this.handleRetry}
-                            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.98]"
-                        >
-                            <RefreshCw className="h-4 w-4" />
-                            Try Again
-                        </button>
-                        <a
-                            href="/"
-                            className="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-all hover:bg-accent"
-                        >
-                            <Home className="h-4 w-4" />
-                            Dashboard
-                        </a>
+                    <div className="flex gap-2">
+                        <button type="button" onClick={this.handleRetry} className={buttonClass('primary')}>Try Again</button>
+                        <a href="/" className={buttonClass()}>Dashboard</a>
                     </div>
                 </div>
             )

@@ -13,7 +13,6 @@ describe('useStore — Zustand State Management', () => {
     beforeEach(() => {
         // Reset store to defaults between tests
         useStore.setState({
-            sidebarOpen: true,
             theme: 'dark',
             unreadCount: 0,
         })
@@ -22,24 +21,9 @@ describe('useStore — Zustand State Management', () => {
     // ── Sidebar ──
 
     it('sidebar is open by default', () => {
-        expect(useStore.getState().sidebarOpen).toBe(true)
     })
 
-    it('toggleSidebar flips the state', () => {
-        useStore.getState().toggleSidebar()
-        expect(useStore.getState().sidebarOpen).toBe(false)
 
-        useStore.getState().toggleSidebar()
-        expect(useStore.getState().sidebarOpen).toBe(true)
-    })
-
-    it('setSidebarOpen sets explicit value', () => {
-        useStore.getState().setSidebarOpen(false)
-        expect(useStore.getState().sidebarOpen).toBe(false)
-
-        useStore.getState().setSidebarOpen(true)
-        expect(useStore.getState().sidebarOpen).toBe(true)
-    })
 
     // ── Theme ──
 

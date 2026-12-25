@@ -1,21 +1,22 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { addComment, assignBreak, closeBreak, correctTransaction, listBreaks, listComments, listUsers } from '@/api/finops'
 import { BREAK_REASONS, type Break } from '@/api/types'
 import { Amount, TextDialog } from '@/components/finops/shared'
 import { useAuth } from '@/hooks/useAuth'
-import { Badge, Button, Card, DataTable, Dialog, ErrorNote, Field, PageHeader, StatusBadge } from '@/components/ui'
+import { Badge, Button, Card, DataTable, Dialog, Empty, ErrorNote, Field, PageHeader, StatusBadge } from '@/components/ui'
 import { AUDITORS, CHECKERS, MAKERS } from '@/lib/constants'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
-import { formatTime } from '@/lib/format'
+import { formatDay, formatTime, runName } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 const EMPTY = { status: 'OPEN', accountId: '', assignee: '', reason: '', overdue: false }
 
 export function BreaksPage() {
-    const [filter, setFilter] = useState(EMPTY)
+    const [params] = useSearchParams()
+    const [filter, setFilter] = useState({ ...EMPTY, overdue: params.has('overdue') })
     const [page, setPage] = useState(0)
     const [openId, setOpenId] = useState<string>()
     const { user } = useAuth()
@@ -31,8 +32,8 @@ export function BreaksPage() {
     return (
         <div className="space-y-6">
             <PageHeader title="Open items" subtitle="Transactions without a match. Each one has a reason, a due date and somebody who takes care." />
-            <Card>
-                <div className="mb-4 flex flex-wrap items-center gap-2">
+            <Card sheet>
+                <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 md:px-5 max-md:[&>select]:min-w-0 max-md:[&>select]:max-w-none max-md:[&>select]:flex-1 max-md:[&>select]:basis-36">
                     <select aria-label="Status" className={cn(inputClass, 'w-auto')} value={filter.status} onChange={(event) => change({ status: event.target.value })}>
                         <option value="OPEN">Open</option><option value="MATCHED">Matched later</option><option value="CLOSED">Settled</option>
                     </select>
@@ -44,27 +45,27 @@ export function BreaksPage() {
                         <option value="">All reasons</option>
                         {Object.entries(BREAK_REASONS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                     </select>
-                    <label className="flex items-center gap-2 px-2 text-sm">
-                        <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!filter.assignee} onChange={(event) => change({ assignee: event.target.checked ? user?.profile.sub ?? '' : '' })} />
+                    <label className="flex items-center gap-2 min-h-10 px-2">
+                        <input type="checkbox" className="h-5 w-5" checked={!!filter.assignee} onChange={(event) => change({ assignee: event.target.checked ? user?.profile.sub ?? '' : '' })} />
                         Mine
                     </label>
-                    <label className="flex items-center gap-2 px-2 text-sm">
-                        <input type="checkbox" className="h-4 w-4 accent-primary" checked={filter.overdue} onChange={(event) => change({ overdue: event.target.checked })} />
+                    <label className="flex items-center gap-2 min-h-10 px-2">
+                        <input type="checkbox" className="h-5 w-5" checked={filter.overdue} onChange={(event) => change({ overdue: event.target.checked })} />
                         Overdue
                     </label>
                 </div>
-                <DataTable query={query} onPage={setPage} empty="No items." columns={[
-                    { header: 'Counterparty', cell: (item) => (
-                        <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => setOpenId(item.id)}>
+                <DataTable label="Open items" query={query} onPage={setPage} empty={<Empty title="No items">Nothing fits the filter. What a reconciliation cannot match appears here.</Empty>} columns={[
+                    { header: 'Counterparty', phone: 'lead', cell: (item) => (
+                        <button type="button" aria-haspopup="dialog" className="min-h-6 text-left font-semibold text-primary underline-offset-3 hover:underline" onClick={() => setOpenId(item.id)}>
                             {item.counterparty ?? item.reference ?? 'Show'}
                         </button>
                     ) },
                     { header: 'Side', cell: (item) => (item.side === 'BANK' ? 'Bank' : 'Ledger') },
-                    { header: 'Reason', cell: (item) => BREAK_REASONS[item.reason] },
-                    { header: 'Age', cell: (item) => `${item.ageDays} d`, right: true },
-                    { header: 'Due', cell: (item) => (item.status === 'OPEN' && item.dueDate < today ? <Badge tone="bad">{item.dueDate}</Badge> : item.dueDate) },
-                    { header: 'Assignee', cell: (item) => userName(item.assignee) },
-                    { header: 'Amount', cell: (item) => <Amount value={item.amount} currency={item.currency} />, right: true },
+                    { header: 'Reason', cell: (item) => BREAK_REASONS[item.reason] ?? item.reason },
+                    { header: 'Age', phone: 'hide', cell: (item) => <span className="whitespace-nowrap">{item.ageDays} {item.ageDays === 1 ? 'day' : 'days'}</span>, right: true },
+                    { header: 'Due', phone: 'label', cell: (item) => (item.status === 'OPEN' && item.dueDate < today ? <Badge tone="warn">{formatDay(item.dueDate)}, overdue</Badge> : <span className="whitespace-nowrap">{formatDay(item.dueDate)}</span>) },
+                    { header: 'Assignee', cell: (item) => (item.assignee ? userName(item.assignee) : <span className="text-muted-foreground">Nobody</span>) },
+                    { header: 'Amount', phone: 'amount', cell: (item) => <Amount value={item.amount} currency={item.currency} />, right: true },
                 ]} />
             </Card>
             {open && <BreakDialog item={open} onClose={() => setOpenId(undefined)} />}
@@ -99,7 +100,7 @@ function BreakDialog({ item, onClose }: { item: Break; onClose: () => void }) {
     if (action === 'settle') {
         return (
             <TextDialog title="Settle without a match" label="How was it settled?" confirm="Settle" onConfirm={(text) => closeBreak(item.id, text)} onClose={onClose}>
-                <p className="text-sm text-muted-foreground">For example a bank fee that was booked by hand. The item is not offered to later runs any more.</p>
+                <p className="text-muted-foreground">For example a bank fee that was booked by hand. The item is not offered to later runs any more.</p>
             </TextDialog>
         )
     }
@@ -107,19 +108,19 @@ function BreakDialog({ item, onClose }: { item: Break; onClose: () => void }) {
 
     return (
         <Dialog wide title={item.counterparty ?? item.reference ?? 'Open item'} onClose={onClose}>
-            <div className="space-y-5 text-sm">
+            <div className="space-y-5">
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {([
-                        ['Amount', <Amount key="a" value={item.amount} currency={item.currency} />], ['Date', `${item.date} (${item.ageDays} days)`],
+                        ['Amount', <Amount key="a" value={item.amount} currency={item.currency} />], ['Date', `${formatDay(item.date)} (${item.ageDays} days ago)`],
                         ['Side', item.side === 'BANK' ? 'Bank' : 'Ledger'], ['Reference', item.reference ?? '—'],
-                        ['Reason', BREAK_REASONS[item.reason]], ['Status', <StatusBadge key="s" status={item.status} />],
-                        ['Reconciliation', <Link key="r" to={`/runs/${item.runId}`} className="text-primary hover:underline">{item.runName}</Link>],
-                        ['History', allowed(AUDITORS) ? <Link key="h" to={`/history?id=${item.logicalTransactionId}`} className="text-primary hover:underline">All versions</Link> : '—'],
+                        ['Reason', BREAK_REASONS[item.reason] ?? item.reason], ['Status', <StatusBadge key="s" status={item.status} />],
+                        ['Reconciliation', <Link key="r" to={`/runs/${item.runId}`} className="font-semibold text-primary underline-offset-3 hover:underline">{runName(item.runName)}</Link>],
+                        ['History', allowed(AUDITORS) ? <Link key="h" to={`/history?id=${item.logicalTransactionId}`} className="font-semibold text-primary underline-offset-3 hover:underline">All versions</Link> : '—'],
                     ] as const).map(([name, value]) => (
-                        <div key={name}><dt className="text-xs text-muted-foreground">{name}</dt><dd className="break-words">{value}</dd></div>
+                        <div key={name}><dt className="text-sm text-muted-foreground">{name}</dt><dd className="break-words">{value}</dd></div>
                     ))}
                 </dl>
-                {item.description && <p className="rounded-lg bg-muted/50 p-3 text-xs">{item.description}</p>}
+                {item.description && <p className="rounded-lg bg-muted p-3 text-sm break-words">{item.description}</p>}
                 {item.closeNote && <p>Settled by {userName(item.closedBy)}: {item.closeNote}</p>}
 
                 {canWork && (
@@ -141,12 +142,12 @@ function BreakDialog({ item, onClose }: { item: Break; onClose: () => void }) {
                 <ErrorNote error={assign.error} />
 
                 <div>
-                    <h4 className="mb-2 font-medium">Comments</h4>
+                    <h3 className="mb-2 font-semibold">Comments</h3>
                     <ErrorNote error={comments.error} />
                     <ul className="space-y-2">
                         {comments.data?.map((entry, index) => (
-                            <li key={index} className="rounded-lg bg-muted/50 p-3">
-                                <p className="text-xs text-muted-foreground">{userName(entry.author)}, {formatTime(entry.createdAt)}</p>
+                            <li key={index} className="rounded-lg bg-muted p-3">
+                                <p className="text-sm text-muted-foreground">{userName(entry.author)}, {formatTime(entry.createdAt)}</p>
                                 <p className="whitespace-pre-wrap">{entry.text}</p>
                             </li>
                         ))}
@@ -189,7 +190,7 @@ function CorrectionDialog({ item, onClose }: { item: Break; onClose: () => void 
     return (
         <Dialog title="Correct transaction" onClose={onClose}>
             <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate() }}>
-                <p className="text-sm text-muted-foreground">The imported version stays in the history.</p>
+                <p className="text-muted-foreground">The imported version stays in the history.</p>
                 <div className="grid grid-cols-2 gap-3">
                     <Field label={`Amount (${item.currency})`}>{input('amount', { required: true, inputMode: 'decimal', pattern: '-?\\d+(\\.\\d{1,4})?', title: 'For example -1250.00' })}</Field>
                     <Field label="Date">{input('date', { type: 'date', required: true })}</Field>

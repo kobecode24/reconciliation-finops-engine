@@ -16,11 +16,6 @@ export interface Notification {
 }
 
 interface AppState {
-    // Sidebar
-    sidebarOpen: boolean
-    toggleSidebar: () => void
-    setSidebarOpen: (open: boolean) => void
-
     // Theme
     theme: 'light' | 'dark'
     toggleTheme: () => void
@@ -36,14 +31,8 @@ interface AppState {
 let notifCounter = 0
 
 export const useStore = create<AppState>((set) => ({
-    // Sidebar
-    // On a phone the menu covers the page, so it starts closed
-    sidebarOpen: window.innerWidth > 768,
-    toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-    setSidebarOpen: (open) => set({ sidebarOpen: open }),
-
-    // Theme — defaults to dark for FinOps
-    theme: (localStorage.getItem('theme') as 'light' | 'dark') || 'dark',
+    // The choice of the user, otherwise that of the computer
+    theme: (localStorage.getItem('theme') as 'light' | 'dark') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     toggleTheme: () =>
         set((s) => {
             const next = s.theme === 'dark' ? 'light' : 'dark'

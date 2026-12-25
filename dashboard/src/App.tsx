@@ -2,23 +2,30 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider, useAuth } from 'react-oidc-context'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { oidcConfig } from '@/lib/oidc-config'
-import { GUEST } from '@/lib/constants'
 import { ResetNote } from '@/components/layout/ResetNote'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
-import { RunsPage } from '@/pages/RunsPage'
-import { NewRunPage } from '@/pages/NewRunPage'
-import { RunPage } from '@/pages/RunPage'
-import { ReviewPage } from '@/pages/ReviewPage'
-import { BreaksPage } from '@/pages/BreaksPage'
-import { FilesPage } from '@/pages/FilesPage'
-import { BatchPage } from '@/pages/BatchPage'
-import { RulesPage } from '@/pages/RulesPage'
-import { HistoryPage } from '@/pages/HistoryPage'
-import { AuditPage } from '@/pages/AuditPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { isAxiosError } from 'axios'
-import { Loader2 } from 'lucide-react'
+import { lazy, type ReactNode } from 'react'
+import { Mark } from '@/components/layout/Header'
+import { SourceNote } from '@/components/layout/SourceNote'
+import { useAuth as useRoles } from '@/hooks/useAuth'
+import { GUEST, MEMBERS, ROLES } from '@/lib/constants'
+import { buttonClass } from '@/lib/styles'
+
+// Each page is loaded when somebody opens it
+const RunsPage = lazy(() => import('@/pages/RunsPage').then((page) => ({ default: page.RunsPage })))
+const NewRunPage = lazy(() => import('@/pages/NewRunPage').then((page) => ({ default: page.NewRunPage })))
+const RunPage = lazy(() => import('@/pages/RunPage').then((page) => ({ default: page.RunPage })))
+const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((page) => ({ default: page.ReviewPage })))
+const BreaksPage = lazy(() => import('@/pages/BreaksPage').then((page) => ({ default: page.BreaksPage })))
+const FilesPage = lazy(() => import('@/pages/FilesPage').then((page) => ({ default: page.FilesPage })))
+const BatchPage = lazy(() => import('@/pages/BatchPage').then((page) => ({ default: page.BatchPage })))
+const RulesPage = lazy(() => import('@/pages/RulesPage').then((page) => ({ default: page.RulesPage })))
+const HistoryPage = lazy(() => import('@/pages/HistoryPage').then((page) => ({ default: page.HistoryPage })))
+const AuditPage = lazy(() => import('@/pages/AuditPage').then((page) => ({ default: page.AuditPage })))
+const SystemPage = lazy(() => import('@/pages/SystemPage').then((page) => ({ default: page.SystemPage })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,87 +38,69 @@ const queryClient = new QueryClient({
   },
 })
 
+/** The page before the login. The two sides that belong together are what this program is about */
+function Entrance({ children }: { children: ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col bg-shell text-shell-ink">
+      <div className="mx-auto flex w-full max-w-[82.5rem] flex-1 flex-col justify-center gap-10 px-5 py-10 md:px-10 lg:flex-row lg:items-center lg:gap-20">
+        <div className="flex-1">
+          <p className="flex items-center gap-3 text-lg font-bold"><Mark /> FinOps Reconciliation</p>
+          <p className="mt-5 max-w-[18ch] text-[2.25rem] leading-[1.1] font-bold text-balance md:text-[3rem]">Does the bank agree with the books?</p>
+          <p className="mt-5 max-w-[48ch] text-lg">Rules match what is certain. A model on our own machine proposes the rest. A second person decides, and every step is recorded.</p>
+        </div>
+        <div className="w-full max-w-md rounded-xl bg-card p-6 text-foreground md:p-8">{children}</div>
+      </div>
+      <SourceNote className="px-5 pb-5 text-sm md:px-10" />
+    </main>
+  )
+}
+
 function AuthenticatedApp() {
   const auth = useAuth()
+  const { roles } = useRoles()
 
   if (auth.isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Authenticating...</p>
-        </div>
-      </div>
-    )
+    return <Entrance><p role="status" className="py-6 text-center">Authenticating...</p></Entrance>
   }
 
   if (auth.error) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="max-w-md rounded-xl border border-destructive/50 bg-card p-8 text-center">
-          <h2 className="mb-2 text-lg font-semibold text-destructive">
-            Authentication Error
-          </h2>
-          <p className="mb-4 text-sm text-muted-foreground">
-            {auth.error.message}
-          </p>
-          <button
-            onClick={() => auth.signinRedirect()}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Retry Login
-          </button>
-        </div>
-      </div>
+      <Entrance>
+        <h1 className="text-xl font-bold">You are not signed in</h1>
+        <p className="mt-2">The login did not work. Try again. If it happens once more, tell the person who runs the system what is written here:</p>
+        <p role="alert" className="mt-3 rounded-lg bg-bad-soft px-4 py-3 break-words">{auth.error.message}</p>
+        <button type="button" onClick={() => auth.signinRedirect()} className={`${buttonClass('primary')} mt-5 w-full`}>Retry Login</button>
+      </Entrance>
     )
   }
 
   if (!auth.isAuthenticated) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="max-w-md rounded-xl border border-border bg-card p-10 text-center shadow-2xl">
-          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10">
-            <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <h1 className="mb-2 text-2xl font-bold text-foreground">
-            FinOps Reconciliation
-          </h1>
-          <p className="mb-8 text-sm text-muted-foreground">
-            Sign in with your organizational account to access the dashboard
-          </p>
-          {GUEST && (
-            <div className="mb-3">
-              <button
-                onClick={() => auth.signinRedirect({ login_hint: GUEST })}
-                className="w-full rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl active:scale-[0.98]"
-              >
-                Look around as guest
-              </button>
-              <p className="mt-2 text-sm text-foreground">
-                User name and password: <code className="font-mono font-semibold">{GUEST}</code>
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">Guests see everything and change nothing.</p>
-              <ResetNote className="mt-1 text-xs text-muted-foreground" />
-            </div>
-          )}
-          <button
-            onClick={() => auth.signinRedirect()}
-            className={GUEST ? 'text-sm text-muted-foreground underline hover:text-foreground'
-              : 'w-full rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-xl active:scale-[0.98]'}
-          >
-            Sign in with Keycloak
-          </button>
-        </div>
-      </div>
+      <Entrance>
+        <h1 className="text-xl font-bold">Sign in</h1>
+        {GUEST ? (
+          <>
+            <p className="mt-2">Guests see everything and change nothing. User name and password: <code className="font-semibold">{GUEST}</code></p>
+            <button type="button" onClick={() => auth.signinRedirect({ login_hint: GUEST })} className={`${buttonClass('primary')} mt-5 w-full`}>Look around as guest</button>
+            <button type="button" onClick={() => auth.signinRedirect()} className={`${buttonClass()} mt-2 w-full`}>Sign in with Keycloak</button>
+            <ResetNote className="mt-4 text-sm text-muted-foreground" />
+          </>
+        ) : (
+          <>
+            <p className="mt-2">With the account of your organization.</p>
+            <button type="button" onClick={() => auth.signinRedirect()} className={`${buttonClass('primary')} mt-5 w-full`}>Sign in with Keycloak</button>
+          </>
+        )}
+      </Entrance>
     )
   }
 
+  // Somebody who runs the platform and belongs to no organization has only one page
+  const onlyOperator = roles.includes(ROLES.OPERATOR) && !MEMBERS.some((role) => roles.includes(role))
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={onlyOperator ? <SystemPage /> : <DashboardPage />} />
         <Route path="runs" element={<RunsPage />} />
         <Route path="runs/new" element={<NewRunPage />} />
         <Route path="runs/:runId" element={<RunPage />} />
@@ -122,6 +111,7 @@ function AuthenticatedApp() {
         <Route path="rules" element={<RulesPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="system" element={<SystemPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

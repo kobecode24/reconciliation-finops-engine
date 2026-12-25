@@ -73,7 +73,7 @@ describe('the application', () => {
         render(<App />)
         await userEvent.click(await screen.findByRole('link', { name: 'To the dashboard' }))
         expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeVisible()
-        await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Files' }))
+        await userEvent.click(within(screen.getAllByRole('navigation')[0]).getByRole('link', { name: 'Files' }))
         expect(await screen.findByText('ledger.csv')).toBeVisible()
     })
 })

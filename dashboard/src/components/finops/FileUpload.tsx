@@ -61,26 +61,26 @@ export function FileUpload({ target, label = 'Drop files here or click to choose
     return (
         <div className="space-y-2">
             <div {...getRootProps()} className={cn(
-                'flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border p-6 text-center text-sm text-muted-foreground transition-colors hover:border-primary',
-                isDragActive && 'border-primary bg-primary/5', disabled && 'cursor-not-allowed opacity-50 hover:border-border')}>
+                'flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-input p-6 text-center transition-colors duration-150 hover:border-primary hover:bg-muted',
+                isDragActive && 'border-primary bg-muted', disabled && 'cursor-not-allowed opacity-50')}>
                 <input {...getInputProps()} aria-label={label} />
                 <Upload className="h-6 w-6" aria-hidden />
                 <span>{label}</span>
             </div>
             <ErrorNote error={rejected} />
             {items.length > 0 && (
-                <ul className="space-y-1 text-sm">
+                <ul className="space-y-1">
                     {items.map((item, index) => (
-                        <li key={index} className="rounded-lg bg-muted/50 px-3 py-2">
+                        <li key={index} className="rounded-lg bg-muted px-3 py-2">
                             {item.error ? <ErrorNote error={`${item.name}: ${item.error}`} /> : (
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="truncate">{item.name}</span>
+                                    <span className="min-w-0 break-all">{item.name}</span>
                                     {item.batchId ? (
-                                        <Link to={`/batch/${item.batchId}`} className="flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">
-                                            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden /> Uploaded, see import
+                                        <Link to={`/batch/${item.batchId}`} className="flex items-center gap-1 whitespace-nowrap font-semibold text-primary underline-offset-3 hover:underline">
+                                            <CheckCircle2 className="h-4 w-4 text-primary" aria-hidden /> Uploaded, see import
                                         </Link>
                                     ) : (
-                                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                        <span className="flex items-center gap-1 text-muted-foreground">
                                             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {item.progress}%
                                         </span>
                                     )}

@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bot, Check, X } from 'lucide-react'
-import { bulkApprove, decide, listPending } from '@/api/finops'
+import { bulkApprove, listPending } from '@/api/finops'
 import type { Match } from '@/api/types'
-import { MatchMembers, TextDialog } from '@/components/finops/shared'
+import { Decide } from '@/components/finops/Decide'
+import { PairRow, Sides } from '@/components/finops/Sides'
 import { useAuth } from '@/hooks/useAuth'
-import { Badge, Button, Card, Dialog, ErrorNote, Field, Loading, PageHeader } from '@/components/ui'
+import { Button, Card, Dialog, Empty, ErrorNote, Field, Loading, PageHeader } from '@/components/ui'
 import { CHECKERS } from '@/lib/constants'
-import { formatCurrency } from '@/lib/currency'
 import { useUserName } from '@/hooks/useLookups'
-import { RULE_NAMES } from '@/lib/format'
-import { inputClass } from '@/lib/styles'
+import { RULE_NAMES, runName } from '@/lib/format'
+import { inputClass, linkClass } from '@/lib/styles'
 
 export function ReviewPage() {
     const [page, setPage] = useState(0)
@@ -29,15 +28,13 @@ export function ReviewPage() {
         <div className="space-y-6">
             <PageHeader title="Review" subtitle={total === undefined ? undefined : `${total} ${total === 1 ? 'proposal waits' : 'proposals wait'} for a second person`}>
                 {runId && <Button onClick={() => { setParams({}); setPage(0) }}>Show all reconciliations</Button>}
-                {canDecide && <Button onClick={() => setBulk(true)}><Bot className="h-4 w-4" aria-hidden /> Approve AI suggestions</Button>}
+                {canDecide && <Button onClick={() => setBulk(true)}>Approve AI suggestions</Button>}
             </PageHeader>
-            {!canDecide && <p className="text-sm text-muted-foreground">Only checkers can decide. You can follow what is waiting.</p>}
-            <ErrorNote error={query.error} />
-            {query.isPending && <Loading />}
-            {query.data?.content.length === 0 && <Card><p className="py-8 text-center text-sm text-muted-foreground">Nothing is waiting.</p></Card>}
-            <div className="space-y-4">
-                {query.data?.content.map((match) => <Proposal key={match.id} match={match} canDecide={canDecide} />)}
-            </div>
+            {!canDecide && <p className="text-muted-foreground">Only checkers can decide. You can follow what is waiting.</p>}
+            {!query.data ? query.error ? <ErrorNote error={query.error} retry={query.refetch} /> : <Card sheet><Loading rows={3} /></Card>
+                : query.data.content.length === 0 ? (
+                    <Card sheet><Empty title="Nothing is waiting.">Proposals of the rules, of the AI and of your colleagues appear here.</Empty></Card>
+                ) : query.data.content.map((match) => <Proposal key={match.id} match={match} canDecide={canDecide} />)}
             {query.data && query.data.page.totalPages > 1 && (
                 <div className="flex justify-end gap-2">
                     <Button disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
@@ -50,36 +47,21 @@ export function ReviewPage() {
 }
 
 function Proposal({ match, canDecide }: { match: Match; canDecide: boolean }) {
-    const queryClient = useQueryClient()
     const userName = useUserName()
-    const [rejecting, setRejecting] = useState(false)
     const unmatch = match.status === 'UNMATCH_PROPOSED'
-    const approve = useMutation({ mutationFn: () => decide(match.id, true, ''), onSuccess: () => queryClient.invalidateQueries() })
+    const name = unmatch ? 'Take apart' : RULE_NAMES[match.rule]
     return (
-        <Card>
-            <article aria-label={unmatch ? 'Take apart' : RULE_NAMES[match.rule]} className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <Badge tone={unmatch ? 'warn' : 'info'}>{unmatch ? 'Take apart' : RULE_NAMES[match.rule]}</Badge>
-                    {match.rule === 'AI' && <span className="text-muted-foreground">{match.confidence}% confident, {match.model ?? 'from earlier decisions'}</span>}
-                    {match.proposedBy && <span className="text-muted-foreground">by {userName(match.proposedBy)}</span>}
-                    {match.discrepancy && <Badge tone="warn">Difference {formatCurrency(match.residual, match.currency)}</Badge>}
-                    <Link to={`/runs/${match.runId}`} className="ml-auto text-xs text-primary hover:underline">{match.runName}</Link>
-                </div>
-                <MatchMembers match={match} />
-                {match.reason && <p className="text-sm text-muted-foreground">{match.reason}</p>}
-                <ErrorNote error={approve.error} />
-                {canDecide && (
-                    <div className="flex justify-end gap-2">
-                        <Button onClick={() => setRejecting(true)}><X className="h-4 w-4" aria-hidden /> Reject</Button>
-                        <Button variant="primary" busy={approve.isPending} onClick={() => approve.mutate()}><Check className="h-4 w-4" aria-hidden /> Approve</Button>
-                    </div>
-                )}
-            </article>
-            {rejecting && (
-                <TextDialog title="Reject this proposal" label="Reason" confirm="Reject" danger
-                    onConfirm={(note) => decide(match.id, false, note)} onClose={() => setRejecting(false)} />
-            )}
-        </Card>
+        <article aria-label={name} className="overflow-clip rounded-xl bg-card shadow-[0_0_0_1px_var(--border)] max-md:-mx-4 max-md:rounded-none">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2.5 md:px-5">
+                <p>
+                    <strong className="font-semibold">{name}</strong>
+                    {match.rule === 'AI' && <span className="text-muted-foreground">, {match.confidence}% confident, {match.model ?? 'from earlier decisions'}</span>}
+                    {match.proposedBy && <> <span className="text-muted-foreground">by {userName(match.proposedBy)}</span></>}
+                </p>
+                <Link to={`/runs/${match.runId}`} className={linkClass}>{runName(match.runName)}</Link>
+            </div>
+            <Sides label={name}><PairRow match={match} below={<Decide match={match} canDecide={canDecide} />} /></Sides>
+        </article>
     )
 }
 
@@ -91,14 +73,14 @@ function BulkDialog({ onClose }: { onClose: () => void }) {
     return (
         <Dialog title="Approve AI suggestions" onClose={onClose}>
             {mutation.data ? (
-                <div className="space-y-4 text-sm">
+                <div className="space-y-4">
                     <p>{mutation.data.approved} approved{mutation.data.skipped > 0 && `, ${mutation.data.skipped} skipped because you uploaded one of the files or somebody was faster`}.</p>
                     <div className="flex justify-end"><Button variant="primary" onClick={onClose}>Close</Button></div>
                 </div>
             ) : (
                 <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate() }}>
                     <Field label={`At least ${confidence}% confident`}>
-                        {(id) => <input id={id} type="range" min={60} max={100} step={5} className="w-full accent-primary" value={confidence} onChange={(event) => setConfidence(Number(event.target.value))} />}
+                        {(id) => <input id={id} type="range" min={60} max={100} step={5} className="h-10 w-full" value={confidence} onChange={(event) => setConfidence(Number(event.target.value))} />}
                     </Field>
                     <Field label="Reason">{(id) => <textarea id={id} required rows={2} className={inputClass} value={note} onChange={(event) => setNote(event.target.value)} />}</Field>
                     <ErrorNote error={mutation.error} />

@@ -4,7 +4,7 @@ import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { listAudit, verifyAudit } from '@/api/finops'
 import type { AuditEntry } from '@/api/types'
 import { RoleGuard } from '@/components/layout/RoleGuard'
-import { Button, Card, DataTable, Dialog, ErrorNote, PageHeader } from '@/components/ui'
+import { Button, Card, DataTable, Dialog, Empty, ErrorNote, PageHeader } from '@/components/ui'
 import { AUDITORS } from '@/lib/constants'
 import { useUserName } from '@/hooks/useLookups'
 import { formatTime } from '@/lib/format'
@@ -44,25 +44,27 @@ function AuditLog() {
             </PageHeader>
             <ErrorNote error={verify.error} />
             {verify.data && (
-                <div role="status" className={`flex items-center gap-2 rounded-lg border p-3 text-sm ${verify.data.intact ? 'border-success/40 bg-success/10' : 'border-destructive/40 bg-destructive/10'}`}>
-                    {verify.data.intact ? <ShieldCheck className="h-4 w-4 text-success" aria-hidden /> : <ShieldAlert className="h-4 w-4 text-destructive" aria-hidden />}
-                    {verify.data.intact
-                        ? `All ${verify.data.entries.toLocaleString('en')} entries are unchanged${verify.data.digest === 'MATCH' ? `, also compared with the digest of ${verify.data.digestDate}` : '. There is no stored digest to compare with yet'}.`
-                        : verify.data.brokenAt !== null ? `The log was changed at position ${verify.data.brokenAt}.` : `The log does not fit the digest of ${verify.data.digestDate}. It was rewritten.`}
+                <div role="status" className={cn('flex items-start gap-3 rounded-lg px-4 py-3', verify.data.intact ? 'bg-muted' : 'bg-bad-soft')}>
+                    {verify.data.intact ? <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden /> : <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-bad" aria-hidden />}
+                    <span>
+                        {verify.data.intact
+                            ? `All ${verify.data.entries.toLocaleString('en')} entries are unchanged${verify.data.digest === 'MATCH' ? `, also compared with the digest of ${verify.data.digestDate}` : '. There is no stored digest to compare with yet'}.`
+                            : verify.data.brokenAt !== null ? `The log was changed at position ${verify.data.brokenAt}.` : `The log does not fit the digest of ${verify.data.digestDate}. It was rewritten.`}
+                    </span>
                 </div>
             )}
-            <Card>
-                <div className="mb-4 flex flex-wrap gap-2">
+            <Card sheet>
+                <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 md:px-5 max-md:[&>select]:min-w-0 max-md:[&>select]:max-w-none max-md:[&>select]:flex-1 max-md:[&>select]:basis-36">
                     <select aria-label="Action" className={cn(inputClass, 'w-auto')} value={filter.action} onChange={(event) => change({ action: event.target.value })}>
                         <option value="">All actions</option>
                         {Object.entries(ACTIONS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                     </select>
-                    <input aria-label="From" type="date" className={cn(inputClass, 'w-auto')} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
-                    <input aria-label="To" type="date" className={cn(inputClass, 'w-auto')} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
+                    <input aria-label="From" title="From" type="date" className={cn(inputClass, 'w-auto')} value={filter.from} onChange={(event) => change({ from: event.target.value })} />
+                    <input aria-label="To" title="To" type="date" className={cn(inputClass, 'w-auto')} value={filter.to} onChange={(event) => change({ to: event.target.value })} />
                 </div>
-                <DataTable query={query} onPage={setPage} empty="No entries." columns={[
+                <DataTable label="Entries" query={query} onPage={setPage} empty={<Empty title="No entries">No entry fits the filter.</Empty>} columns={[
                     { header: 'Time', cell: (entry) => formatTime(entry.createdAt) },
-                    { header: 'What', cell: (entry) => <button type="button" className="text-left text-primary hover:underline" onClick={() => setShown(entry)}>{readable(entry.eventType)}</button> },
+                    { header: 'What', phone: 'lead', cell: (entry) => <button type="button" aria-haspopup="dialog" className="min-h-6 text-left font-semibold text-primary underline-offset-3 hover:underline" onClick={() => setShown(entry)}>{readable(entry.eventType)}</button> },
                     { header: 'Who', cell: (entry) => userName(entry.actor) },
                     { header: 'Action', cell: (entry) => ACTIONS[entry.action as keyof typeof ACTIONS] ?? entry.action },
                 ]} />
@@ -70,11 +72,11 @@ function AuditLog() {
             {shown && (
                 <Dialog wide title={readable(shown.eventType)} onClose={() => setShown(undefined)}>
                     <p className="mb-3 text-sm text-muted-foreground">{formatTime(shown.createdAt)}, {userName(shown.actor)}{shown.ipAddress && ` from ${shown.ipAddress}`}</p>
-                    <p className="mb-3 font-mono text-xs text-muted-foreground">{shown.entityType} {shown.entityId}</p>
+                    <p className="mb-3 text-sm break-all text-muted-foreground">{shown.entityType} {shown.entityId}</p>
                     {([['Before', shown.previousState], ['After', shown.newState]] as const).map(([label, state]) => state && (
                         <div key={label} className="mb-3">
-                            <h4 className="mb-1 text-xs font-medium text-muted-foreground">{label}</h4>
-                            <pre className="max-h-64 overflow-auto rounded-lg bg-muted/50 p-3 text-xs">{JSON.stringify(state, null, 2)}</pre>
+                            <h3 className="mb-1 font-medium">{label}</h3>
+                            <pre tabIndex={0} aria-label={label} className="max-h-64 overflow-auto rounded-lg bg-muted p-3 text-[13px]">{JSON.stringify(state, null, 2)}</pre>
                         </div>
                     ))}
                 </Dialog>

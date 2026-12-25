@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from '@/store/useStore'
+import { answer } from '@/test/render'
 import { Header } from '../Header'
-import { Sidebar } from '../Sidebar'
+import { TopNavigation } from '../Navigation'
 
 const auth = { roles: ['finops-maker'], displayName: 'jane', tenant: 'acme', accessToken: 'token-1', signoutRedirect: vi.fn() }
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }))
@@ -28,26 +29,32 @@ const show = (element: React.ReactElement) => render(
 
 beforeEach(() => {
     auth.roles = ['finops-maker']
-    useStore.setState({ sidebarOpen: true, notifications: [], unreadCount: 0 })
+    useStore.setState({ notifications: [], unreadCount: 0 })
 })
 
-describe('Sidebar', () => {
+describe('the menu', () => {
     it('shows history and audit log only to auditors and admins', () => {
-        const { unmount } = show(<Sidebar />)
+        const { unmount } = show(<TopNavigation />)
         expect(screen.getByRole('link', { name: 'Reconciliations' })).toBeVisible()
         expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull()
         unmount()
         auth.roles = ['finops-auditor']
-        show(<Sidebar />)
+        show(<TopNavigation />)
         expect(screen.getByRole('link', { name: 'Audit log' })).toBeVisible()
         expect(screen.getByRole('link', { name: 'History' })).toBeVisible()
     })
 
-    it('keeps the names of the links when it is collapsed', () => {
-        show(<Sidebar />)
-        fireEvent.click(screen.getByRole('button', { name: 'Collapse menu' }))
-        expect(screen.queryByText('Open items')).toBeNull()
-        expect(screen.getByRole('link', { name: 'Open items' })).toBeVisible()
+    it('shows the operator nothing but the system', () => {
+        auth.roles = ['finops-operator']
+        show(<TopNavigation />)
+        expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['System'])
+    })
+
+    it('says how much is waiting, without changing the name of the link', async () => {
+        answer({ '/batches/stats': { pendingReviews: 3, openItems: 0 } })
+        show(<TopNavigation />)
+        await waitFor(() => expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('aria-description', '3 waiting'))
+        expect(screen.getByRole('link', { name: 'Open items' })).not.toHaveAttribute('aria-description')
     })
 })
 
@@ -71,7 +78,28 @@ describe('Header', () => {
 
     it('signs out', () => {
         show(<Header />)
+        fireEvent.click(screen.getByRole('button', { name: 'Account' }))
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
         expect(auth.signoutRedirect).toHaveBeenCalled()
+    })
+
+    it('closes a panel with Escape and gives the focus back', () => {
+        show(<Header />)
+        const menu = screen.getByRole('button', { name: 'Menu' })
+        fireEvent.click(menu)
+        expect(screen.getByRole('navigation', { name: 'All pages' })).toBeVisible()
+        fireEvent.keyDown(document, { key: 'Escape' })
+        expect(screen.queryByRole('navigation', { name: 'All pages' })).toBeNull()
+        expect(menu).toHaveFocus()
+    })
+
+    it('changes the colours', () => {
+        useStore.setState({ theme: 'light' })
+        show(<Header />)
+        fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Dark colours' }))
+        expect(document.documentElement).toHaveClass('dark')
+        fireEvent.click(screen.getByRole('button', { name: 'Light colours' }))
+        expect(document.documentElement).not.toHaveClass('dark')
     })
 })

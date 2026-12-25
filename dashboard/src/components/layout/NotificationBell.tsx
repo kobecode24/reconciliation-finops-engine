@@ -1,198 +1,73 @@
-import { useState, useRef, useEffect } from 'react'
-import { useStore, type Notification } from '@/store/useStore'
-import { Bell, X, CheckCheck, Trash2, AlertTriangle, CheckCircle2, Info, AlertCircle } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Bell, CheckCircle2, Info, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import { useStore, type Notification } from '@/store/useStore'
+import { Popover } from './Popover'
 
-/**
- * NotificationBell — Dropdown notification center (P0.3).
- *
- * Features:
- * - Bell icon with unread badge
- * - Dropdown panel with recent notifications (bounded to 50)
- * - Mark all as read / Clear all actions
- * - Color-coded severity indicators
- * - Click-outside-to-close behavior
- */
+const SEVERITY = {
+    info: { icon: Info, color: 'text-primary' },
+    success: { icon: CheckCircle2, color: 'text-primary' },
+    warning: { icon: AlertTriangle, color: 'text-todo' },
+    error: { icon: AlertCircle, color: 'text-bad' },
+}
+
+/** What happened since the page was opened, the newest first */
 export function NotificationBell() {
-    const [isOpen, setIsOpen] = useState(false)
-    const dropdownRef = useRef<HTMLDivElement>(null)
-
     const { notifications, unreadCount, markAllRead, clearNotifications } = useStore()
-
-    // Click outside to close
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setIsOpen(false)
-            }
-        }
-        if (isOpen) {
-            document.addEventListener('mousedown', handleClickOutside)
-        }
-        return () => document.removeEventListener('mousedown', handleClickOutside)
-    }, [isOpen])
-
-    const handleToggle = () => {
-        setIsOpen((prev) => !prev)
-    }
-
-    const handleMarkAllRead = () => {
-        markAllRead()
-    }
-
     return (
-        <div className="relative" ref={dropdownRef}>
-            {/* Bell Button */}
-            <button
-                id="notification-bell"
-                aria-label="Notifications"
-                onClick={handleToggle}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent"
-            >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground animate-in zoom-in-50">
-                        {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                )}
-            </button>
-
-            {/* Dropdown Panel */}
-            {isOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-96 overflow-hidden rounded-xl border border-border bg-card shadow-2xl animate-in fade-in-0 slide-in-from-top-2">
-                    {/* Header */}
-                    <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                        <h3 className="text-sm font-semibold text-foreground">
-                            Notifications
-                        </h3>
-                        <div className="flex items-center gap-1">
-                            {notifications.length > 0 && (
-                                <>
-                                    <button
-                                        onClick={handleMarkAllRead}
-                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                                        title="Mark all as read"
-                                    >
-                                        <CheckCheck className="h-3.5 w-3.5" />
-                                    </button>
-                                    <button
-                                        onClick={() => clearNotifications()}
-                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                                        title="Clear all"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </>
-                            )}
-                            <button
-                                onClick={() => setIsOpen(false)}
-                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                            >
-                                <X className="h-3.5 w-3.5" />
-                            </button>
-                        </div>
+        <Popover id="notification-bell" label="Notifications" icon={
+            <>
+                <Bell className="h-5 w-5" aria-hidden />
+                {unreadCount > 0 && <span className="absolute top-0.5 right-0.5 rounded-full bg-[oklch(0.86_0.1_80)] px-1 text-xs leading-4 font-bold text-[oklch(0.27_0.05_60)]">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            </>
+        }>
+            {(close) => (
+                <>
+                    <div className="flex items-center justify-between border-b border-border py-1.5 pr-2 pl-5">
+                        <h2 className="font-semibold">Notifications</h2>
+                        <Button variant="quiet" aria-label="Close" className="px-2.5" onClick={close}><X className="h-5 w-5" aria-hidden /></Button>
                     </div>
-
-                    {/* Notification List */}
-                    <div className="max-h-96 overflow-y-auto">
-                        {notifications.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-10 text-center">
-                                <Bell className="h-8 w-8 text-muted-foreground/30" />
-                                <p className="mt-2 text-sm text-muted-foreground">
-                                    No notifications yet
-                                </p>
-                                <p className="mt-0.5 text-xs text-muted-foreground/70">
-                                    Real-time updates will appear here
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-border">
-                                {notifications.map((notif) => (
-                                    <Link key={notif.id} to={notif.path ?? '/'} onClick={() => setIsOpen(false)} className="block">
-                                        <NotificationItem notification={notif} />
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Footer */}
-                    {notifications.length > 0 && (
-                        <div className="border-t border-border px-4 py-2">
-                            <p className="text-center text-xs text-muted-foreground">
-                                {notifications.length} notification{notifications.length !== 1 ? 's' : ''}
-                                {unreadCount > 0 && ` · ${unreadCount} unread`}
-                            </p>
+                    {notifications.length === 0 ? (
+                        <div className="px-5 py-8 text-center">
+                            <p className="font-semibold">No notifications yet</p>
+                            <p className="text-muted-foreground">You see here when an import or a reconciliation has finished, as long as this page is open.</p>
                         </div>
+                    ) : (
+                        <>
+                            <ul className="divide-y divide-border">
+                                {notifications.map((item) => <li key={item.id}><Item item={item} onOpen={close} /></li>)}
+                            </ul>
+                            <div className="flex justify-end gap-1 border-t border-border p-1.5">
+                                <Button variant="quiet" title="Mark all as read" onClick={markAllRead}>All read</Button>
+                                <Button variant="quiet" title="Clear all" onClick={clearNotifications}>Clear</Button>
+                            </div>
+                        </>
                     )}
-                </div>
+                </>
             )}
-        </div>
+        </Popover>
     )
 }
 
-// ── Sub-Component ───────────────────────────────────────────────
-
-function NotificationItem({ notification }: { notification: Notification }) {
-    const severityConfig = {
-        info: { icon: Info, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-        success: { icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-        warning: { icon: AlertTriangle, color: 'text-amber-400', bg: 'bg-amber-500/10' },
-        error: { icon: AlertCircle, color: 'text-red-400', bg: 'bg-red-500/10' },
-    }
-
-    const config = severityConfig[notification.severity] ?? severityConfig.info
-    const Icon = config.icon
-
-    const timeAgo = formatTimeAgo(notification.timestamp)
-
+function Item({ item, onOpen }: { item: Notification; onOpen: () => void }) {
+    const { icon: Icon, color } = SEVERITY[item.severity] ?? SEVERITY.info
     return (
-        <div
-            className={cn(
-                'flex gap-3 px-4 py-3 transition-colors hover:bg-accent/50',
-                !notification.read && 'bg-primary/5'
-            )}
-        >
-            <div className={cn('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', config.bg)}>
-                <Icon className={cn('h-3.5 w-3.5', config.color)} />
-            </div>
-            <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                    <p className={cn(
-                        'text-sm',
-                        notification.read ? 'text-muted-foreground' : 'font-medium text-foreground'
-                    )}>
-                        {notification.title}
-                    </p>
-                    {!notification.read && (
-                        <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
-                    )}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
-                    {notification.message}
-                </p>
-                <p className="mt-1 text-[10px] text-muted-foreground/60">
-                    {timeAgo}
-                </p>
-            </div>
-        </div>
+        <Link to={item.path ?? '/'} onClick={onOpen} className={cn('flex gap-3 px-5 py-3 hover:bg-muted', !item.read && 'bg-muted/60')}>
+            <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', color)} aria-hidden />
+            <span className="min-w-0 flex-1">
+                <span className={cn('block', !item.read && 'font-semibold')}>{item.title}</span>
+                <span className="block break-words text-muted-foreground">{item.message}</span>
+                <span className="block text-sm text-muted-foreground">{!item.read && 'New, '}{timeAgo(item.timestamp)}</span>
+            </span>
+        </Link>
     )
 }
 
-// ── Utility ─────────────────────────────────────────────────────
-
-function formatTimeAgo(timestamp: string): string {
-    try {
-        const now = Date.now()
-        const then = new Date(timestamp).getTime()
-        const diffMs = now - then
-
-        if (diffMs < 60_000) return 'Just now'
-        if (diffMs < 3_600_000) return `${Math.floor(diffMs / 60_000)}m ago`
-        if (diffMs < 86_400_000) return `${Math.floor(diffMs / 3_600_000)}h ago`
-        return `${Math.floor(diffMs / 86_400_000)}d ago`
-    } catch {
-        return ''
-    }
+function timeAgo(timestamp: string): string {
+    const minutes = Math.floor((Date.now() - new Date(timestamp).getTime()) / 60_000)
+    if (minutes < 1) return 'just now'
+    if (minutes < 60) return `${minutes} min ago`
+    if (minutes < 1_440) return `${Math.floor(minutes / 60)} h ago`
+    return `${Math.floor(minutes / 1_440)} days ago`
 }

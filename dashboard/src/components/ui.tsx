@@ -5,31 +5,34 @@ import { buttonClass, type VARIANTS } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
-    usePageTitle(title)
+export function PageHeader({ title, period, subtitle, children }: { title: string; period?: string; subtitle?: ReactNode; children?: ReactNode }) {
+    usePageTitle(period ? `${title}, ${period}` : title)
     return (
-        <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
-                {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+            <div className="min-w-0 max-w-[75ch]">
+                <h1 className="text-[1.625rem] leading-tight font-bold break-words">{title}</h1>
+                {period && <p className="text-lg leading-snug">{period}</p>}
+                {subtitle && <div className="mt-1.5 text-muted-foreground">{subtitle}</div>}
             </div>
             {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
         </div>
     )
 }
 
-export function Card({ title, actions, className, children }: {
-    title?: string; actions?: ReactNode; className?: string; children: ReactNode
+/** A part of a page. With `sheet` its content lies on a white sheet that goes to the edge, for lists. */
+export function Card({ title, note, actions, className, sheet, children }: {
+    title?: string; note?: ReactNode; actions?: ReactNode; className?: string; sheet?: boolean; children: ReactNode
 }) {
+    const id = useId()
     return (
-        <section className={cn('rounded-xl border border-border bg-card p-5', className)}>
+        <section aria-labelledby={title && id} className={className}>
             {(title || actions) && (
-                <div className="mb-4 flex items-center justify-between gap-3">
-                    {title ? <h3 className="text-sm font-semibold text-foreground">{title}</h3> : <span />}
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    {title && <h2 id={id} className="text-[17px] font-semibold">{title}{note && <span className="ml-3 text-[15px] font-normal text-muted-foreground">{note}</span>}</h2>}
                     {actions}
                 </div>
             )}
-            {children}
+            <div className={cn('rounded-xl bg-card shadow-[0_0_0_1px_var(--border)] max-md:-mx-4 max-md:rounded-none', sheet ? 'overflow-clip' : 'p-4 md:p-5')}>{children}</div>
         </section>
     )
 }
@@ -45,24 +48,24 @@ export function Button({ variant, busy, className, children, disabled, ...props 
     )
 }
 
+/** Colour is kept for what needs a person. What is done stays quiet. */
 const TONES = {
     neutral: 'bg-muted text-muted-foreground',
-    good: 'bg-success/15 text-emerald-700 dark:text-success',
-    warn: 'bg-warning/15 text-amber-700 dark:text-warning',
-    bad: 'bg-destructive/15 text-red-700 dark:text-red-400',
-    info: 'bg-primary/15 text-blue-700 dark:text-blue-400',
+    good: 'bg-muted text-foreground',
+    warn: 'bg-todo-soft text-todo',
+    bad: 'bg-bad-soft text-bad',
 } as const
 
 const STATUS: Record<string, [keyof typeof TONES, string]> = {
-    PENDING: ['neutral', 'Waiting'], PROCESSING: ['warn', 'Importing'], NEEDS_REVIEW: ['warn', 'Check rows'], IMPORTED: ['good', 'Imported'], FAILED: ['bad', 'Failed'],
-    MATCHING: ['warn', 'Matching'], AWAITING_REVIEW: ['info', 'Needs review'], COMPLETED: ['good', 'Completed'],
-    UNMATCHED: ['neutral', 'Open'], PROPOSED: ['info', 'Proposed'], MATCHED: ['good', 'Matched'], DISCREPANCY: ['warn', 'Accepted difference'],
-    CONFIRMED: ['good', 'Confirmed'], REJECTED: ['bad', 'Rejected'], UNMATCH_PROPOSED: ['warn', 'Unmatch proposed'],
-    OPEN: ['warn', 'Open'], CLOSED: ['neutral', 'Settled'], SIGNED_OFF: ['good', 'Signed off'],
+    PENDING: ['neutral', 'Waiting'], PROCESSING: ['neutral', 'Importing'], NEEDS_REVIEW: ['warn', 'Check rows'], IMPORTED: ['good', 'Imported'], FAILED: ['bad', 'Failed'],
+    MATCHING: ['neutral', 'Matching'], AWAITING_REVIEW: ['warn', 'Needs review'], COMPLETED: ['good', 'Completed'],
+    UNMATCHED: ['neutral', 'Open'], PROPOSED: ['warn', 'Proposed'], MATCHED: ['good', 'Matched'], DISCREPANCY: ['good', 'Accepted difference'],
+    CONFIRMED: ['good', 'Confirmed'], REJECTED: ['neutral', 'Rejected'], UNMATCH_PROPOSED: ['warn', 'Unmatch proposed'],
+    OPEN: ['warn', 'Open'], CLOSED: ['good', 'Settled'], SIGNED_OFF: ['good', 'Signed off'],
 }
 
 export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
-    return <span className={cn('inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', TONES[tone])}>{children}</span>
+    return <span className={cn('inline-flex rounded-md px-2 py-0.5 text-[13px] leading-snug font-semibold whitespace-nowrap', TONES[tone])}>{children}</span>
 }
 
 export function StatusBadge({ status }: { status: string }) {
@@ -70,20 +73,37 @@ export function StatusBadge({ status }: { status: string }) {
     return <Badge tone={tone}>{label}</Badge>
 }
 
-export function ErrorNote({ error }: { error: unknown }) {
+/** @param retry offers another try, for what was asked and not for what the user has entered */
+export function ErrorNote({ error, retry }: { error: unknown; retry?: () => unknown }) {
     if (!error) return null
     return (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
-            <span>{typeof error === 'string' ? error : errorMessage(error)}</span>
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-bad-soft px-4 py-3">
+            <AlertCircle className="h-5 w-5 shrink-0 text-bad" aria-hidden />
+            <span className="min-w-0 flex-1 basis-48 break-words">{typeof error === 'string' ? error : errorMessage(error)}</span>
+            {retry && <Button onClick={() => void retry()}>Try again</Button>}
         </div>
     )
 }
 
-export function Loading() {
+/** Grey rows where the content will be, so that nothing jumps when it comes */
+export function Loading({ rows = 5 }: { rows?: number }) {
     return (
-        <div role="status" aria-label="Loading" className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div role="status" aria-label="Loading" className="divide-y divide-border motion-safe:animate-pulse">
+            {Array.from({ length: rows }, (_, index) => (
+                <div key={index} className="flex items-center justify-between gap-8 px-4 py-4 md:px-5">
+                    <span className="h-3 rounded-sm bg-muted" style={{ width: `${45 - (index * 7) % 20}%` }} />
+                    <span className="h-3 w-20 rounded-sm bg-muted" />
+                </div>
+            ))}
+        </div>
+    )
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+    return (
+        <div className="px-4 py-10 text-center md:px-5">
+            <p className="font-semibold">{title}</p>
+            {children && <div className="mx-auto mt-1 max-w-[60ch] text-muted-foreground">{children}</div>}
         </div>
     )
 }
@@ -92,69 +112,74 @@ export interface Column<T> {
     header: string
     cell: (row: T) => ReactNode
     right?: boolean
+    /** On a phone a row is no table line: the lead and the amount come first, the others below. `label` names a value that says nothing alone */
+    phone?: 'lead' | 'amount' | 'label' | 'hide'
 }
 
-interface Pages {
+export interface Pages {
     page: { number: number; totalPages: number; totalElements: number }
 }
 
-/** A table with loading, error, empty state and paging. */
-export function DataTable<T extends { id: string }>({ columns, query, empty, onPage, selected, onSelect, selectable }: {
+export interface ListQuery<T> {
+    data?: { content: T[] } & Pages
+    isPending: boolean
+    error: unknown
+    refetch?: () => unknown
+}
+
+export function Paging({ page, onPage }: Pages & { onPage: (page: number) => void }) {
+    if (page.totalPages <= 1) return null
+    return (
+        <nav aria-label="Pages" className="flex items-center justify-end gap-2 border-t border-border px-4 py-2.5 text-muted-foreground md:px-5">
+            <span className="mr-auto">{page.totalElements.toLocaleString('en')} entries, page {page.number + 1} of {page.totalPages}</span>
+            <Button aria-label="Previous page" className="px-2.5" disabled={page.number === 0} onClick={() => onPage(page.number - 1)}>
+                <ChevronLeft className="h-5 w-5" aria-hidden />
+            </Button>
+            <Button aria-label="Next page" className="px-2.5" disabled={page.number + 1 >= page.totalPages} onClick={() => onPage(page.number + 1)}>
+                <ChevronRight className="h-5 w-5" aria-hidden />
+            </Button>
+        </nav>
+    )
+}
+
+/** Dense rows with loading, error, empty state and paging. Lives in a Card with `sheet`. */
+export function DataTable<T extends { id: string }>({ label, columns, query, empty, onPage }: {
+    label: string
     columns: Column<T>[]
-    query: { data?: { content: T[] } & Pages; isPending: boolean; error: unknown }
-    empty: string
+    query: ListQuery<T>
+    empty: ReactNode
     onPage?: (page: number) => void
-    selected?: Set<string>
-    onSelect?: (row: T) => void
-    selectable?: (row: T) => boolean
 }) {
-    if (query.error && !query.data) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <div className="p-4"><ErrorNote error={query.error} retry={query.refetch} /></div>
     if (query.isPending || !query.data) return <Loading />
     const { content, page } = query.data
-    if (content.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">{empty}</p>
+    if (content.length === 0) return typeof empty === 'string' ? <Empty title={empty} /> : empty
     return (
         <>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                            {onSelect && <th className="w-8 py-2"><span className="sr-only">Select</span></th>}
+            {/* The roles are repeated, because browsers forget them when CSS turns a table into blocks */}
+            <table role="table" aria-label={label} className="rows w-full border-collapse">
+                <thead role="rowgroup">
+                    <tr role="row" className="border-b border-border text-left text-[13px] text-muted-foreground">
+                        {columns.map((column) => (
+                            <th key={column.header} role="columnheader" scope="col" className={cn('px-2.5 py-2 font-medium first:pl-5 last:pr-5', column.right && 'text-right')}>{column.header}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    {content.map((row) => (
+                        <tr key={row.id} role="row" className="border-b border-border last:border-0 hover:bg-muted/50">
                             {columns.map((column) => (
-                                <th key={column.header} className={cn('px-2 py-2 font-medium', column.right && 'text-right')}>{column.header}</th>
+                                <td key={column.header} role="cell" data-label={column.phone === 'label' ? column.header : undefined}
+                                    className={cn('px-2.5 py-1.5 [overflow-wrap:anywhere] first:pl-5 last:pr-5', column.right && 'text-right',
+                                        column.phone === 'lead' && 'lead', column.phone === 'amount' && 'amount', column.phone === 'hide' && 'not-on-phone')}>
+                                    {column.cell(row)}
+                                </td>
                             ))}
                         </tr>
-                    </thead>
-                    <tbody>
-                        {content.map((row) => (
-                            <tr key={row.id} className="border-b border-border/60 last:border-0 hover:bg-accent/40">
-                                {onSelect && (
-                                    <td className="py-2">
-                                        <input type="checkbox" aria-label="Select row" className="h-4 w-4 accent-primary"
-                                            checked={selected?.has(row.id) ?? false} disabled={selectable && !selectable(row)}
-                                            onChange={() => onSelect(row)} />
-                                    </td>
-                                )}
-                                {columns.map((column) => (
-                                    <td key={column.header} className={cn('px-2 py-2 text-foreground', column.right && 'text-right tabular-nums')}>
-                                        {column.cell(row)}
-                                    </td>
-                                ))}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-            {onPage && page.totalPages > 1 && (
-                <nav aria-label="Pages" className="mt-3 flex items-center justify-end gap-3 text-xs text-muted-foreground">
-                    <span>{page.totalElements.toLocaleString('en')} entries, page {page.number + 1} of {page.totalPages}</span>
-                    <Button aria-label="Previous page" className="p-1.5" disabled={page.number === 0} onClick={() => onPage(page.number - 1)}>
-                        <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <Button aria-label="Next page" className="p-1.5" disabled={page.number + 1 >= page.totalPages} onClick={() => onPage(page.number + 1)}>
-                        <ChevronRight className="h-4 w-4" />
-                    </Button>
-                </nav>
-            )}
+                    ))}
+                </tbody>
+            </table>
+            {onPage && <Paging page={page} onPage={onPage} />}
         </>
     )
 }
@@ -166,9 +191,9 @@ export function Field({ label, hint, className, children }: {
     const id = useId()
     return (
         <div className={className}>
-            <label htmlFor={id} className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
+            <label htmlFor={id} className="mb-1 block font-medium">{label}</label>
             {children(id)}
-            {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+            {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
         </div>
     )
 }
@@ -179,17 +204,18 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
     const titleId = useId()
     useEffect(() => {
         const dialog = ref.current!
+        const before = document.activeElement
         if (!dialog.open) dialog.showModal()
+        // It is taken away and not closed, so the browser does not give the focus back
+        return () => { if (before instanceof HTMLElement && before.isConnected) before.focus() }
     }, [])
     return (
         <dialog ref={ref} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }}
-            className={cn('m-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-card p-6 text-foreground shadow-2xl backdrop:bg-black/60',
+            className={cn('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl bg-card p-5 text-foreground shadow-[0_12px_40px_rgb(0_0_0/0.3)] backdrop:bg-black/55 md:p-6',
                 wide ? 'max-w-3xl' : 'max-w-lg')}>
             <div className="mb-4 flex items-start justify-between gap-4">
-                <h3 id={titleId} className="text-lg font-semibold">{title}</h3>
-                <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-muted-foreground hover:bg-accent">
-                    <X className="h-4 w-4" />
-                </button>
+                <h2 id={titleId} className="min-w-0 pt-1 text-xl leading-tight font-bold break-words">{title}</h2>
+                <Button variant="quiet" onClick={onClose} aria-label="Close" className="-mt-1 -mr-2 px-2.5"><X className="h-5 w-5" aria-hidden /></Button>
             </div>
             {children}
         </dialog>

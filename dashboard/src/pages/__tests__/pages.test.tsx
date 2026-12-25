@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe'
 import type { AxeResults } from 'axe-core'
 import { answer, pageOf, renderPage } from '@/test/render'
 import client from '@/api/client'
-import { openItem, proposal, run } from '@/test/data'
+import { openItem, proposal, run, timeline } from '@/test/data'
 import { AuditPage } from '../AuditPage'
 import { BatchPage } from '../BatchPage'
 import { BreaksPage } from '../BreaksPage'
@@ -48,7 +48,7 @@ function serve(changes: Record<string, unknown> = {}) {
     return answer({
         '/users': [{ id: 'u1', name: 'Jane Maker' }], '/accounts': [{ id: 'a1', name: 'Main', number: null, currency: 'EUR' }],
         '/batches/stats': stats, '/batches': pageOf(batch), '/batches/b1': batch, '/batches/b1/transactions': pageOf(version),
-        '/runs': pageOf(run), '/runs/r1': run, '/runs/r1/matches': pageOf({ ...proposal, status: 'CONFIRMED' }),
+        '/runs': pageOf(run), '/runs/r1': run, '/runs/r1/timeline': timeline, '/runs/r1/matches': pageOf({ ...proposal, status: 'CONFIRMED' }),
         '/breaks': pageOf(openItem('1', 'BANK', 'Alpha'), openItem('2', 'ERP', 'Omega'), openItem('3', 'ERP', 'Sigma')), '/breaks/1/comments': [],
         '/review/pending': pageOf(proposal), '/rules': [{ version: 2, rules, comment: 'fees', createdBy: 'u1', createdAt: '2026-01-01T00:00:00Z' }],
         '/history/l1': [version, { ...version, id: 't1', amount: '100.0000', correctedBy: null, correctionReason: null, systemTo: '2026-04-02T08:00:00Z' }],

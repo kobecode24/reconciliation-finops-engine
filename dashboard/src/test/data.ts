@@ -1,4 +1,4 @@
-import type { Break, Match, RunDetail } from '@/api/types'
+import type { Break, Match, RunDetail, Timeline } from '@/api/types'
 
 export const run: RunDetail = {
     id: 'r1', name: 'Main March', accountId: 'a1', accountName: 'Main', periodFrom: '2026-03-01', periodTo: '2026-03-31',
@@ -22,4 +22,16 @@ export const proposal: Match = {
         { id: 't1', side: 'BANK', reference: 'X1', amount: '985.0000', currency: 'EUR', date: '2026-03-01', counterparty: 'GLOBALPAY', description: null, fileName: 'b', rowNumber: 2, uploadedBy: 'u1' },
         { id: 't2', side: 'ERP', reference: 'X2', amount: '1000.0000', currency: 'EUR', date: '2026-03-01', counterparty: 'GlobalPay Ltd', description: null, fileName: 'l', rowNumber: 2, uploadedBy: 'u1' },
     ],
+}
+
+export const timeline: Timeline = {
+    runId: 'r1', state: 'MEASURED', measuredAt: '2026-04-01T08:05:00Z', filesLeftOut: 0,
+    steps: [
+        { kind: 'IMPORT', fileId: 'b1', waitingSince: '2026-04-01T08:00:00Z', startedAt: '2026-04-01T08:00:05Z', finishedAt: '2026-04-01T08:00:17Z', attempts: 3, progress: 'DONE' },
+        { kind: 'AI', fileId: null, waitingSince: '2026-04-01T08:00:20Z', startedAt: '2026-04-01T08:00:20Z', finishedAt: '2026-04-01T08:01:20Z', attempts: 1, progress: 'DONE' },
+    ],
+    ai: {
+        questions: { value: 4, measuredAt: '2026-04-01T08:05:00Z', state: 'MEASURED' }, suggestions: { value: 2, measuredAt: '2026-04-01T08:05:00Z', state: 'MEASURED' },
+        accepted: { value: 1, measuredAt: '2026-04-01T08:05:00Z', state: 'MEASURED' },
+    },
 }

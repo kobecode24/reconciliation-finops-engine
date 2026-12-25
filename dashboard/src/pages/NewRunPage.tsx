@@ -50,7 +50,7 @@ export function NewRunPage() {
                     <Field label="From">{(id) => <input id={id} type="date" className={inputClass} value={from} max={to} onChange={(event) => setPeriod([event.target.value, to])} />}</Field>
                     <Field label="To">{(id) => <input id={id} type="date" className={inputClass} value={to} min={from} onChange={(event) => setPeriod([from, event.target.value])} />}</Field>
                 </div>
-                <ErrorNote error={accounts.error} />
+                <ErrorNote error={accounts.error} retry={accounts.refetch} />
             </Card>
 
             <Card title="2. Files">
@@ -59,7 +59,7 @@ export function NewRunPage() {
                         <SideFiles key={`${accountId}-bank`} accountId={accountId} side="BANK" title="Bank statements" />
                         <SideFiles key={`${accountId}-erp`} accountId={accountId} side="ERP" title="Ledger exports" />
                     </div>
-                ) : <p className="text-sm text-muted-foreground">Choose an account first.</p>}
+                ) : <p className="text-muted-foreground">Choose an account first.</p>}
             </Card>
 
             <ErrorNote error={start.error} />
@@ -81,10 +81,10 @@ function SideFiles({ accountId, side, title }: { accountId: string; side: Side; 
     const incomplete = !complete && (balances.openingBalance || balances.closingBalance)
     return (
         <div className="space-y-3">
-            <h4 className="text-sm font-medium">{title}</h4>
+            <h3 className="font-semibold">{title}</h3>
             <FileUpload target={{ accountId, side, ...(complete ? balances : {}) }} label={`Drop ${title.toLowerCase()} here or click`} disabled={!!incomplete} />
-            <details className="text-sm">
-                <summary className="cursor-pointer text-xs text-muted-foreground">Check balances of a CSV or Excel file (optional)</summary>
+            <details>
+                <summary className="py-1 text-muted-foreground">Check balances of a CSV or Excel file (optional)</summary>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                     {([['openingBalance', 'Opening balance'], ['closingBalance', 'Closing balance']] as const).map(([key, label]) => (
                         <Field key={key} label={label}>
@@ -93,13 +93,13 @@ function SideFiles({ accountId, side, title }: { accountId: string; side: Side; 
                         </Field>
                     ))}
                 </div>
-                {incomplete && <p className="mt-1 text-xs text-muted-foreground">Enter both balances or none.</p>}
+                {incomplete && <p className="mt-1 text-todo">Enter both balances or none.</p>}
             </details>
-            <ErrorNote error={files.error} />
+            <ErrorNote error={files.error} retry={files.refetch} />
             <ul className="space-y-1">
                 {mine.map((batch) => (
-                    <li key={batch.id} className="flex items-center justify-between gap-2 text-sm">
-                        <Link to={`/batch/${batch.id}`} className="truncate text-primary hover:underline">{batch.fileName}</Link>
+                    <li key={batch.id} className="flex items-center justify-between gap-3">
+                        <Link to={`/batch/${batch.id}`} className="min-w-0 break-all font-semibold text-primary underline-offset-3 hover:underline">{batch.fileName}</Link>
                         <StatusBadge status={batch.status} />
                     </li>
                 ))}

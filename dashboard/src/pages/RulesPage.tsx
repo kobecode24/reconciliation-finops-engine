@@ -29,12 +29,12 @@ export function RulesPage() {
     return (
         <div className="space-y-6">
             <PageHeader title="Matching rules" subtitle="A change applies to new reconciliations. Each run keeps the version it was started with." />
-            <ErrorNote error={query.error} />
+            <ErrorNote error={query.error} retry={query.refetch} />
             {query.isPending && <Loading />}
             {current && <RuleForm key={current.version} current={current} />}
             {query.data && (
                 <Card title="Versions">
-                    <ul className="divide-y divide-border text-sm">
+                    <ul className="divide-y divide-border">
                         {query.data.map((version) => (
                             <li key={version.version} className="flex flex-wrap justify-between gap-2 py-2">
                                 <span><strong>Version {version.version}</strong>: {version.comment}</span>
@@ -98,20 +98,20 @@ function PreviewPanel({ rules, disabled }: { rules: RuleSet; disabled: boolean }
         </tr>
     )
     return (
-        <div className="mt-6 rounded-lg bg-muted/40 p-4">
-            <h4 className="text-sm font-medium">Try on an earlier reconciliation</h4>
+        <div className="mt-6 rounded-lg bg-muted p-4">
+            <h3 className="font-semibold">Try on an earlier reconciliation</h3>
             <div className="mt-2 flex flex-wrap items-center gap-2">
                 <select aria-label="Reconciliation" className={cn(inputClass, 'w-auto max-w-80')} value={runId} onChange={(event) => { setRunId(event.target.value); preview.reset() }}>
                     <option value="">Choose a reconciliation</option>
                     {runs.data?.content.map((run) => <option key={run.id} value={run.id}>{run.name}</option>)}
                 </select>
                 <Button disabled={!runId || disabled} busy={preview.isPending} onClick={() => preview.mutate()}>Compare</Button>
-                <span className="text-xs text-muted-foreground">Nothing is changed.</span>
+                <span className="text-sm text-muted-foreground">Nothing is changed.</span>
             </div>
             <ErrorNote error={preview.error} />
             {preview.data && (
-                <table className="mt-3 w-full max-w-md text-sm">
-                    <thead><tr className="text-xs text-muted-foreground"><th className="text-left font-medium">{preview.data.items} transactions</th><th className="text-right font-medium">Before</th><th className="text-right font-medium">With the change</th></tr></thead>
+                <table className="mt-3 w-full max-w-md">
+                    <thead><tr className="text-sm text-muted-foreground"><th className="text-left font-medium">{preview.data.items} transactions</th><th className="text-right font-medium">Before</th><th className="text-right font-medium">With the change</th></tr></thead>
                     <tbody>
                         {line('Matched', (summary) => summary.matched)}
                         {line('Differences to decide', (summary) => summary.discrepancies)}

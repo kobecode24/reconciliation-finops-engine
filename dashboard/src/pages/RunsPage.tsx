@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { listRuns } from '@/api/finops'
+import { RunItem } from '@/components/finops/Reconciliations'
 import { RoleGuard } from '@/components/layout/RoleGuard'
-import { Card, DataTable, PageHeader, StatusBadge } from '@/components/ui'
-import { MAKERS } from '@/lib/constants'
+import { Card, Empty, ErrorNote, Loading, PageHeader, Paging } from '@/components/ui'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
-import { formatTime } from '@/lib/format'
+import { MAKERS } from '@/lib/constants'
 import { buttonClass, inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +19,6 @@ export function RunsPage() {
         queryKey: ['runs', accountId, page], queryFn: () => listRuns({ accountId, page }),
         placeholderData: keepPreviousData, refetchInterval: 10_000,
     })
-
     return (
         <div className="space-y-6">
             <PageHeader title="Reconciliations" subtitle="Bank statements compared with the ledger">
@@ -27,22 +26,19 @@ export function RunsPage() {
                     <Link to="/runs/new" className={buttonClass('primary')}>New reconciliation</Link>
                 </RoleGuard>
             </PageHeader>
-            <Card actions={
-                <select aria-label="Account" className={cn(inputClass, 'max-w-60')} value={accountId}
-                    onChange={(event) => { setAccountId(event.target.value); setPage(0) }}>
-                    <option value="">All accounts</option>
-                    {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-                </select>
-            }>
-                <DataTable query={runs} onPage={setPage} empty="No reconciliation yet." columns={[
-                    { header: 'Name', cell: (run) => <Link className="font-medium text-primary hover:underline" to={`/runs/${run.id}`}>{run.name}</Link> },
-                    { header: 'Status', cell: (run) => <StatusBadge status={run.signedOffAt ? 'SIGNED_OFF' : run.status} /> },
-                    { header: 'Matched', cell: (run) => run.matched, right: true },
-                    { header: 'Differences', cell: (run) => run.discrepancies, right: true },
-                    { header: 'To decide', cell: (run) => run.pending, right: true },
-                    { header: 'Open', cell: (run) => run.open, right: true },
-                    { header: 'Started', cell: (run) => `${formatTime(run.createdAt)}, ${userName(run.createdBy)}` },
-                ]} />
+            <select aria-label="Account" className={cn(inputClass, 'max-w-80')} value={accountId}
+                onChange={(event) => { setAccountId(event.target.value); setPage(0) }}>
+                <option value="">All accounts</option>
+                {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </select>
+            <Card sheet>
+                {runs.data ? runs.data.content.length ? (
+                    <>
+                        <ul className="divide-y divide-border">{runs.data.content.map((run) => <RunItem key={run.id} run={run} by={userName(run.createdBy)} />)}</ul>
+                        <Paging page={runs.data.page} onPage={setPage} />
+                    </>
+                ) : <Empty title="No reconciliation yet">Upload a bank statement and an export of the ledger, then start the first one.</Empty>
+                    : runs.error ? <div className="p-4"><ErrorNote error={runs.error} retry={runs.refetch} /></div> : <Loading />}
             </Card>
         </div>
     )

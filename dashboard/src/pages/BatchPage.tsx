@@ -9,7 +9,7 @@ import { formatCurrency } from '@/lib/currency'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserName } from '@/hooks/useLookups'
 import { MAKERS } from '@/lib/constants'
-import { formatTime } from '@/lib/format'
+import { formatDay, formatTime } from '@/lib/format'
 
 export function BatchPage() {
     const { batchId = '' } = useParams()
@@ -28,7 +28,7 @@ export function BatchPage() {
         queryKey: ['transactions', batchId, page], queryFn: () => listTransactions(batchId, page),
         placeholderData: keepPreviousData, enabled: batch?.status === 'IMPORTED',
     })
-    if (query.error && !query.data) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} retry={query.refetch} />
     if (!batch) return <Loading />
     const currency = transactions.data?.content[0]?.currency
     return (
@@ -42,22 +42,22 @@ export function BatchPage() {
                 {batch.status === 'IMPORTED' && <DownloadButton path={`/batches/${batch.id}/export.csv`}>CSV</DownloadButton>}
             </PageHeader>
             {batch.status === 'FAILED' && <ErrorNote error={`This file was not imported. ${batch.errorMessage ?? ''}`} />}
-            {(batch.status === 'PENDING' || batch.status === 'PROCESSING') && <Loading />}
+            {(batch.status === 'PENDING' || batch.status === 'PROCESSING') && <Card title={batch.status === 'PENDING' ? 'Waiting for a free worker' : 'The rows are being read'} sheet><Loading /></Card>}
             {batch.status === 'NEEDS_REVIEW' && <StatementReview batch={batch} canEdit={canUpload} />}
             {batch.status === 'IMPORTED' && (
-                <Card title={`${batch.totalRecords?.toLocaleString('en')} transactions`} actions={batch.closingBalance && currency && (
-                    <span className="text-xs text-muted-foreground">
+                <Card sheet title={`${batch.totalRecords?.toLocaleString('en')} transactions`} actions={batch.closingBalance && currency && (
+                    <span className="text-muted-foreground">
                         Balance checked: {batch.openingBalance && formatCurrency(batch.openingBalance, currency)} to {formatCurrency(batch.closingBalance, currency)}
                     </span>
                 )}>
-                    <DataTable query={transactions} onPage={setPage} empty="The file has no transactions." columns={[
-                        { header: 'Row', cell: (row) => row.rowNumber, right: true },
-                        { header: 'Date', cell: (row) => row.date },
+                    <DataTable label="Transactions" query={transactions} onPage={setPage} empty="The file has no transactions." columns={[
+                        { header: 'Row', phone: 'label', cell: (row) => row.rowNumber, right: true },
+                        { header: 'Date', cell: (row) => <span className="whitespace-nowrap">{formatDay(row.date)}</span> },
                         { header: 'Side', cell: (row) => (row.side === 'BANK' ? 'Bank' : 'Ledger') },
-                        { header: 'Counterparty', cell: (row) => row.counterparty ?? '—' },
+                        { header: 'Counterparty', phone: 'lead', cell: (row) => row.counterparty ?? '—' },
                         { header: 'Reference', cell: (row) => row.reference ?? '—' },
                         { header: 'Status', cell: (row) => <StatusBadge status={row.matchStatus} /> },
-                        { header: 'Amount', cell: (row) => <Amount value={row.amount} currency={row.currency} />, right: true },
+                        { header: 'Amount', phone: 'amount', cell: (row) => <Amount value={row.amount} currency={row.currency} />, right: true },
                     ]} />
                 </Card>
             )}

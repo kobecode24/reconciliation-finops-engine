@@ -20,7 +20,7 @@ interface Row {
 /** The page of the statement next to what was read from it, for a person to correct. */
 export function StatementReview({ batch, canEdit }: { batch: Batch; canEdit: boolean }) {
     const query = useQuery({ queryKey: ['draft', batch.id], queryFn: () => getDraft(batch.id), staleTime: Infinity })
-    if (query.error && !query.data) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} retry={query.refetch} />
     if (!query.data) return <Loading />
     return <Editor batch={batch} draft={query.data} canEdit={canEdit} />
 }
@@ -55,14 +55,14 @@ function Editor({ batch, draft, canEdit }: { batch: Batch; draft: StatementDraft
     const doubtful = rows.filter((row) => row.doubt).length
 
     return (
-        <div className="grid items-start gap-6 xl:grid-cols-2">
+        <div className="grid items-start gap-6 xl:grid-cols-2 *:min-w-0">
             <PageView batchId={batch.id} page={page} pages={draft.pages} onPage={setPage} />
             <Card title={`${rows.length} rows, ${doubtful} to check`} actions={canEdit && (
                 <Button onClick={addRow}><Plus className="h-4 w-4" aria-hidden /> Row</Button>
             )}>
-                <p className="mb-4 text-sm text-muted-foreground">
+                <p className="mb-4 text-muted-foreground">
                     {draft.scanned ? 'The text of this scan was recognized.' : 'This PDF was read automatically.'} Compare the marked rows with the page.
-                    {draft.doubts.map((doubt) => <span key={doubt} className="block text-amber-700 dark:text-warning">{doubt}.</span>)}
+                    {draft.doubts.map((doubt) => <span key={doubt} className="block text-todo">{doubt}.</span>)}
                 </p>
                 <div className="mb-4 grid grid-cols-2 gap-3">
                     <Field label="Opening balance">{(id) => <input id={id} className={inputClass} value={opening} disabled={!canEdit} onChange={(event) => setOpening(event.target.value)} />}</Field>
@@ -70,24 +70,24 @@ function Editor({ batch, draft, canEdit }: { batch: Batch; draft: StatementDraft
                 </div>
                 <ol className="max-h-[60vh] space-y-2 overflow-y-auto pr-1" tabIndex={0} aria-label="Rows of the statement">
                     {rows.map((row, index) => (
-                        <li key={row.key} className={cn('rounded-lg border border-border p-2', row.doubt && 'border-warning bg-warning/10')} onFocus={() => setPage(row.page)}>
-                            <div className="flex gap-2">
-                                <input type="date" aria-label={`Date of row ${index + 1}`} className={cn(inputClass, 'w-36 px-2 py-1')} value={row.date} disabled={!canEdit}
+                        <li key={row.key} className={cn('rounded-lg border border-border p-2', row.doubt && 'border-todo bg-todo-soft')} onFocus={() => setPage(row.page)}>
+                            <div className="flex gap-2 max-md:flex-wrap">
+                                <input type="date" aria-label={`Date of row ${index + 1}`} className={cn(inputClass, 'w-38 px-2 py-1')} value={row.date} disabled={!canEdit}
                                     onChange={(event) => change(row.key, { date: event.target.value })} />
-                                <input aria-label={`Text of row ${index + 1}`} className={cn(inputClass, 'flex-1 px-2 py-1')} value={row.text} disabled={!canEdit}
+                                <input aria-label={`Text of row ${index + 1}`} className={cn(inputClass, 'flex-1 px-2 py-1 max-md:order-last max-md:basis-full')} value={row.text} disabled={!canEdit}
                                     onChange={(event) => change(row.key, { text: event.target.value })} />
                                 <input aria-label={`Amount of row ${index + 1}`} inputMode="decimal" value={row.amount} disabled={!canEdit}
-                                    className={cn(inputClass, 'w-28 px-2 py-1 text-right tabular-nums', !isAmount(row.amount) && 'border-destructive')}
+                                    className={cn(inputClass, 'w-32 px-2 py-1 text-right max-md:flex-1', !isAmount(row.amount) && 'border-bad')}
                                     onChange={(event) => change(row.key, { amount: event.target.value })} />
-                                {canEdit && <button type="button" aria-label={`Remove row ${index + 1}`} className="text-muted-foreground hover:text-foreground"
+                                {canEdit && <button type="button" aria-label={`Remove row ${index + 1}`} className="inline-flex min-h-10 min-w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                                     onClick={() => setRows((current) => current.filter((other) => other.key !== row.key))}><Trash2 className="h-4 w-4" aria-hidden /></button>}
                             </div>
-                            {row.doubt && <p className="mt-1 text-xs text-amber-700 dark:text-warning">{row.doubt}</p>}
+                            {row.doubt && <p className="mt-1 text-sm text-todo">{row.doubt}</p>}
                         </li>
                     ))}
                 </ol>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <p role="status" className={cn('text-sm', balanced ? 'text-emerald-700 dark:text-success' : 'text-amber-700 dark:text-warning')}>
+                    <p role="status" className={cn('font-semibold', balanced ? 'text-foreground' : 'text-todo')}>
                         {!complete ? 'Fill in every date and amount, for example -12.50.' : balanced ? 'The balances add up.' : `The balances do not add up, ${difference} is missing.`}
                     </p>
                     {canEdit && (
@@ -112,7 +112,7 @@ function PageView({ batchId, page, pages, onPage }: { batchId: string; page: num
                 <Button aria-label="Next page" disabled={page >= pages} onClick={() => onPage(page + 1)}><ChevronRight className="h-4 w-4" aria-hidden /></Button>
             </span>
         )}>
-            {query.error ? <ErrorNote error={query.error} /> : query.data ? <img src={query.data} alt={`Page ${page} of the statement`} className="w-full rounded border border-border bg-white" /> : <Loading />}
+            {query.error ? <ErrorNote error={query.error} retry={query.refetch} /> : query.data ? <img src={query.data} alt={`Page ${page} of the statement`} className="w-full rounded border border-border bg-white" /> : <Loading />}
         </Card>
     )
 }

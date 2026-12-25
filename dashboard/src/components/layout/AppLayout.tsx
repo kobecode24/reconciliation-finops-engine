@@ -1,41 +1,26 @@
+import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { Sidebar } from './Sidebar'
-import { Header } from './Header'
-import { ResetNote } from './ResetNote'
+import { Loading } from '@/components/ui'
 import { ErrorBoundary } from './ErrorBoundary'
-import { useStore } from '@/store/useStore'
-import { cn } from '@/lib/utils'
-import { useEffect } from 'react'
+import { Header } from './Header'
+import { BottomNavigation } from './Navigation'
+import { ResetNote } from './ResetNote'
 
 export function AppLayout() {
-    const { sidebarOpen } = useStore()
     const location = useLocation()
-
-    useEffect(() => {
-        document.body.setAttribute('data-hydration-state', 'complete')
-        return () => document.body.removeAttribute('data-hydration-state')
-    }, [])
-
     return (
-        <div className="flex h-screen overflow-hidden bg-background">
-            <Sidebar />
-
-            <div
-                className={cn(
-                    'flex flex-1 flex-col transition-all duration-300',
-                    sidebarOpen ? 'ml-64' : 'ml-16'
-                )}
-            >
-                <Header />
-                <ResetNote className="border-b border-border bg-muted px-6 py-2 text-sm text-muted-foreground" />
-
-                <main className="flex-1 overflow-y-auto p-6">
+        <div className="flex h-dvh flex-col">
+            <a href="#content" className="sr-only z-50 rounded-lg bg-card px-4 py-2 font-semibold focus:not-sr-only focus:absolute focus:top-2 focus:left-2">Skip to the content</a>
+            <Header />
+            <ResetNote className="border-b border-border bg-muted px-4 py-1.5 text-sm md:px-6" />
+            <main id="content" tabIndex={0} className="min-w-0 flex-1 overflow-x-clip overflow-y-auto -outline-offset-2">
+                <div className="mx-auto max-w-[82.5rem] px-4 py-6 md:px-8 md:py-8">
                     <ErrorBoundary resetKey={location.key}>
-                        <Outlet />
+                        <Suspense fallback={<Loading />}><Outlet /></Suspense>
                     </ErrorBoundary>
-                </main>
-            </div>
+                </div>
+            </main>
+            <BottomNavigation />
         </div>
     )
 }
-

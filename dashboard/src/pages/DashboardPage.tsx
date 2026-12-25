@@ -1,61 +1,56 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { createDemo, getStats, listRuns } from '@/api/finops'
-import { ReconciliationPieChart } from '@/components/charts/ReconciliationPieChart'
+import { createDemo, getStats, listBreaks, listPending, listRuns } from '@/api/finops'
+import type { Stats } from '@/api/types'
+import { RunItem } from '@/components/finops/Reconciliations'
+import { OpenRow, PairRow, Sides } from '@/components/finops/Sides'
 import { RoleGuard } from '@/components/layout/RoleGuard'
-import { Button, Card, DataTable, Dialog, ErrorNote, Field, Loading, PageHeader, StatusBadge } from '@/components/ui'
+import { Button, Card, Dialog, Empty, ErrorNote, Field, Loading, PageHeader } from '@/components/ui'
 import { MAKERS } from '@/lib/constants'
-import { formatTime } from '@/lib/format'
-import { buttonClass, inputClass } from '@/lib/styles'
+import { buttonClass, inputClass, linkClass } from '@/lib/styles'
 
 const FORMATS = {
     MT940: 'SWIFT MT940', CAMT053: 'ISO 20022 camt.053', BAI2: 'BAI2 (US)', NACHA: 'NACHA (US)', ABA: 'ABA (Australia)',
     CFONB120: 'CFONB 120 (France)', CNAB: 'CNAB 240 (Brazil)', CSV: 'CSV', XLSX: 'Excel',
+}
+const count = (value: number, one: string, many: string) => `${value.toLocaleString('en')} ${value === 1 ? one : many}`
+
+/** The state of everything in two sentences */
+function summary(stats: Stats): string {
+    if (stats.transactions === 0) return 'What is reconciled and what still needs you.'
+    const waiting = stats.pendingReviews || stats.openItems
+        ? `${count(stats.pendingReviews, 'proposal waits', 'proposals wait')} for a second person, ${count(stats.openItems, 'item is', 'items are')} open.`
+        : 'Nothing waits for a person.'
+    return `${waiting} ${stats.matchRate}% of ${count(stats.transactions, 'row is', 'rows are')} matched.`
 }
 
 export function DashboardPage() {
     const [demo, setDemo] = useState(false)
     const stats = useQuery({ queryKey: ['stats'], queryFn: getStats, refetchInterval: 15_000 })
     const runs = useQuery({ queryKey: ['runs', 'latest'], queryFn: () => listRuns({ size: 5 }), refetchInterval: 15_000 })
-    const data = stats.data
-
     return (
-        <div className="space-y-6">
-            <PageHeader title="Dashboard" subtitle="What is reconciled and what still needs you">
+        <div className="space-y-7">
+            <PageHeader title="Dashboard" subtitle={stats.data ? summary(stats.data) : 'What is reconciled and what still needs you.'}>
                 <RoleGuard allowedRoles={MAKERS}>
                     <Button onClick={() => setDemo(true)}>Demo data</Button>
                     <Link to="/runs/new" className={buttonClass('primary')}>New reconciliation</Link>
                 </RoleGuard>
             </PageHeader>
-
-            <ErrorNote error={stats.error} />
-            {data ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Tile label="Match rate" value={data.matchRate === null ? '—' : `${data.matchRate}%`}
-                        note={`of ${data.transactions.toLocaleString('en')} transactions`} to="/runs" />
-                    <Tile label="Waiting for review" value={data.pendingReviews} note="proposed matches" to="/review" />
-                    <Tile label="Open items" value={data.openItems} note={`${data.overdueItems} overdue`} alert={data.overdueItems > 0} to="/breaks" />
-                    <Tile label="Failed files" value={data.failedBatches} note={`of ${data.totalBatches} files`} alert={data.failedBatches > 0} to="/files" />
-                </div>
-            ) : !stats.error && <Loading />}
-
-            <div className="grid gap-6 lg:grid-cols-3">
-                <Card title="Transactions">
-                    <div className="h-64">
-                        {data && <ReconciliationPieChart matched={data.matched} discrepancy={data.discrepancies}
-                            unmatched={data.transactions - data.matched - data.discrepancies} />}
-                    </div>
-                </Card>
-                <Card title="Latest reconciliations" className="lg:col-span-2"
-                    actions={<Link to="/runs" className="text-xs text-primary hover:underline">All</Link>}>
-                    <DataTable query={runs} empty="No reconciliation yet. Start one, or create demo data." columns={[
-                        { header: 'Name', cell: (run) => <Link className="text-primary hover:underline" to={`/runs/${run.id}`}>{run.name}</Link> },
-                        { header: 'Status', cell: (run) => <StatusBadge status={run.signedOffAt ? 'SIGNED_OFF' : run.status} /> },
-                        { header: 'Matched', cell: (run) => run.matched, right: true },
-                        { header: 'Open', cell: (run) => run.open, right: true },
-                        { header: 'Started', cell: (run) => formatTime(run.createdAt) },
-                    ]} />
+            <ErrorNote error={stats.error} retry={stats.refetch} />
+            {stats.data && (stats.data.overdueItems > 0 || stats.data.failedBatches > 0) && (
+                <p className="rounded-lg bg-todo-soft px-4 py-3">
+                    {stats.data.overdueItems > 0 && <><Link to="/breaks?overdue=1" className="font-semibold underline">{count(stats.data.overdueItems, 'open item is', 'open items are')} overdue</Link>. </>}
+                    {stats.data.failedBatches > 0 && <><Link to="/files?status=FAILED" className="font-semibold underline">{count(stats.data.failedBatches, 'file was', 'files were')} not imported</Link>.</>}
+                </p>
+            )}
+            <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <NeedsAPerson />
+                <Card sheet title="Latest reconciliations" actions={<Link to="/runs" className={linkClass}>All</Link>}>
+                    {runs.data ? runs.data.content.length
+                        ? <ul className="divide-y divide-border">{runs.data.content.map((run) => <RunItem key={run.id} run={run} />)}</ul>
+                        : <Empty title="No reconciliation yet. Start one, or create demo data." />
+                        : runs.error ? <div className="p-4"><ErrorNote error={runs.error} retry={runs.refetch} /></div> : <Loading rows={3} />}
                 </Card>
             </div>
             {demo && <DemoDialog onClose={() => setDemo(false)} />}
@@ -63,13 +58,28 @@ export function DashboardPage() {
     )
 }
 
-function Tile({ label, value, note, to, alert }: { label: string; value: string | number; note: string; to: string; alert?: boolean }) {
+/** First what only needs a yes or no, then the items that wait the longest */
+function NeedsAPerson() {
+    const pending = useQuery({ queryKey: ['review', 'first'], queryFn: () => listPending('', 0, 3), refetchInterval: 15_000 })
+    const open = useQuery({ queryKey: ['breaks', 'first'], queryFn: () => listBreaks({ status: 'OPEN', size: 12 }), refetchInterval: 15_000 })
+    const proposals = pending.data?.content ?? []
+    const items = (open.data?.content ?? []).filter((item) => item.matchStatus !== 'PROPOSED').slice(0, 6 - proposals.length)
+    const error = pending.error ?? open.error
+    const loaded = pending.data && open.data
     return (
-        <Link to={to} className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
-            <p className="text-xs font-medium text-muted-foreground">{label}</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{typeof value === 'number' ? value.toLocaleString('en') : value}</p>
-            <p className={alert ? 'mt-1 text-xs text-red-700 dark:text-red-400' : 'mt-1 text-xs text-muted-foreground'}>{note}</p>
-        </Link>
+        <Card sheet title="Needs a person" actions={loaded && (
+            <span className="flex gap-4">
+                <Link to="/review" className={linkClass}>All proposals</Link><Link to="/breaks" className={linkClass}>All open items</Link>
+            </span>
+        )}>
+            {!loaded ? error ? <div className="p-4"><ErrorNote error={error} retry={() => { void pending.refetch(); void open.refetch() }} /></div> : <Loading />
+                : proposals.length + items.length === 0 ? <Empty title="Nothing waits for you">New proposals and open items appear here after a reconciliation.</Empty> : (
+                    <Sides label="Needs a person">
+                        {proposals.map((match) => <PairRow key={match.id} match={match} />)}
+                        {items.map((item) => <OpenRow key={item.id} item={item} />)}
+                    </Sides>
+                )}
+        </Card>
     )
 }
 
@@ -84,7 +94,7 @@ function DemoDialog({ onClose }: { onClose: () => void }) {
     return (
         <Dialog title="Create demo data" onClose={onClose}>
             {mutation.data ? (
-                <div className="space-y-4 text-sm">
+                <div className="space-y-4">
                     <p>
                         The account <strong>{mutation.data.accountName}</strong> with a bank statement and a ledger export is on its way.
                         {broken ? ' The import of the bank file will fail, see Files.' : ' The reconciliation starts by itself.'}
@@ -95,7 +105,7 @@ function DemoDialog({ onClose }: { onClose: () => void }) {
                 </div>
             ) : (
                 <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate() }}>
-                    <p className="text-sm text-muted-foreground">Invented companies and payments. No real data is used.</p>
+                    <p className="text-muted-foreground">Invented companies and payments. No real data is used.</p>
                     <Field label="Format of the bank file">
                         {(id) => (
                             <select id={id} className={inputClass} value={format} onChange={(event) => setFormat(event.target.value)}>
@@ -103,8 +113,8 @@ function DemoDialog({ onClose }: { onClose: () => void }) {
                             </select>
                         )}
                     </Field>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" className="h-4 w-4 accent-primary" checked={broken} onChange={(event) => setBroken(event.target.checked)} />
+                    <label className="flex min-h-10 items-center gap-2.5">
+                        <input type="checkbox" className="h-5 w-5 shrink-0" checked={broken} onChange={(event) => setBroken(event.target.checked)} />
                         Damage the bank file, to see how errors are reported
                     </label>
                     <ErrorNote error={mutation.error} />

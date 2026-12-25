@@ -1,185 +1,185 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
-/* ═══════════════════════════════════════════ */
-/*  FinOps Design System — CSS-First Config   */
-/* ═══════════════════════════════════════════ */
-
+/* The system behind these values is described in DESIGN.md */
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
+  --shell: oklch(0.31 0.045 210);
+  --shell-active: oklch(0.41 0.05 208);
+  --shell-ink: oklch(0.97 0.012 200);
 
-  /* Light Theme — Clean Professional */
-  --background: hsl(0 0% 100%);
-  --foreground: hsl(222.2 84% 4.9%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(222.2 84% 4.9%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(222.2 84% 4.9%);
-  --primary: hsl(210 100% 56%);
-  --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(210 40% 96.1%);
-  --secondary-foreground: hsl(222.2 47.4% 11.2%);
-  --muted: hsl(210 40% 96.1%);
-  --muted-foreground: hsl(215.4 16.3% 46.9%);
-  --accent: hsl(210 40% 96.1%);
-  --accent-foreground: hsl(222.2 47.4% 11.2%);
-  --destructive: hsl(0 84.2% 60.2%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(214.3 31.8% 91.4%);
-  --input: hsl(214.3 31.8% 91.4%);
-  --ring: hsl(210 100% 56%);
-  --success: hsl(152 69% 46%);
-  --success-foreground: hsl(0 0% 100%);
-  --warning: hsl(38 92% 50%);
-  --warning-foreground: hsl(0 0% 100%);
-  --chart-1: hsl(210 100% 56%);
-  --chart-2: hsl(152 69% 46%);
-  --chart-3: hsl(38 92% 50%);
-  --chart-4: hsl(0 84% 60%);
-  --chart-5: hsl(270 60% 55%);
-  --sidebar: hsl(0 0% 98%);
-  --sidebar-foreground: hsl(222.2 84% 4.9%);
-  --sidebar-border: hsl(214.3 31.8% 91.4%);
+  --background: oklch(0.985 0.004 200);
+  --card: oklch(1 0 0);
+  --foreground: oklch(0.25 0.025 215);
+  --muted-foreground: oklch(0.46 0.025 215);
+  --muted: oklch(0.95 0.012 205);
+  --border: oklch(0.89 0.012 210);
+  --input: oklch(0.6 0.02 212);
+
+  --primary: oklch(0.45 0.085 212);
+  --primary-hover: oklch(0.39 0.08 212);
+  --primary-foreground: oklch(1 0 0);
+  --join: oklch(0.58 0.07 208);
+
+  --todo: oklch(0.47 0.115 55);
+  --todo-soft: oklch(0.95 0.045 75);
+  --bad: oklch(0.47 0.17 27);
+  --bad-soft: oklch(0.955 0.025 25);
+  --bad-foreground: oklch(1 0 0);
 }
 
 .dark {
-  color-scheme: dark; /* also for the controls of the browser */
-  /* Dark Theme — FinOps Navy */
-  --background: hsl(222 47% 7%);
-  --foreground: hsl(210 40% 98%);
-  --card: hsl(222 30% 12%);
-  --card-foreground: hsl(210 40% 98%);
-  --popover: hsl(222 30% 12%);
-  --popover-foreground: hsl(210 40% 98%);
-  --primary: hsl(210 100% 56%);
-  --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(217.2 32.6% 17.5%);
-  --secondary-foreground: hsl(210 40% 98%);
-  --muted: hsl(217.2 32.6% 17.5%);
-  --muted-foreground: hsl(215 20.2% 65.1%);
-  --accent: hsl(217.2 32.6% 17.5%);
-  --accent-foreground: hsl(210 40% 98%);
-  --destructive: hsl(0 84.2% 60.2%);
-  --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(222 20% 18%);
-  --input: hsl(222 20% 18%);
-  --ring: hsl(210 100% 56%);
-  --success: hsl(152 69% 46%);
-  --success-foreground: hsl(0 0% 100%);
-  --warning: hsl(38 92% 50%);
-  --warning-foreground: hsl(0 0% 100%);
-  --chart-1: hsl(210 100% 66%);
-  --chart-2: hsl(152 69% 56%);
-  --chart-3: hsl(38 92% 60%);
-  --chart-4: hsl(0 84% 65%);
-  --chart-5: hsl(270 60% 65%);
-  --sidebar: hsl(222 40% 9%);
-  --sidebar-foreground: hsl(210 40% 98%);
-  --sidebar-border: hsl(222 20% 18%);
-}
+  --shell: oklch(0.245 0.035 212);
+  --shell-active: oklch(0.36 0.045 210);
 
-/* ═══════════════════════════════════════════ */
-/*  Tailwind v4 — @theme inline mapping       */
-/* ═══════════════════════════════════════════ */
+  --background: oklch(0.19 0.018 215);
+  --card: oklch(0.235 0.02 214);
+  --foreground: oklch(0.94 0.01 205);
+  --muted-foreground: oklch(0.75 0.02 210);
+  --muted: oklch(0.29 0.026 211);
+  --border: oklch(0.36 0.022 212);
+  --input: oklch(0.58 0.025 212);
+
+  --primary: oklch(0.79 0.09 205);
+  --primary-hover: oklch(0.86 0.075 205);
+  --primary-foreground: oklch(0.2 0.03 215);
+  --join: oklch(0.66 0.07 206);
+
+  --todo: oklch(0.83 0.12 75);
+  --todo-soft: oklch(0.32 0.05 65);
+  --bad: oklch(0.79 0.12 25);
+  --bad-soft: oklch(0.31 0.06 25);
+  --bad-foreground: oklch(0.2 0.05 25);
+}
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-
+  --color-shell: var(--shell);
+  --color-shell-active: var(--shell-active);
+  --color-shell-ink: var(--shell-ink);
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-muted: var(--muted);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-join: var(--join);
+  --color-todo: var(--todo);
+  --color-todo-soft: var(--todo-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-foreground: var(--bad-foreground);
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* The menu needs this much room for all its entries in one line */
+  --breakpoint-menu: 1180px;
 }
-
-/* ═══════════════════════════════════════════ */
-/*  Base Styles                                */
-/* ═══════════════════════════════════════════ */
 
 @layer base {
-  * {
-    @apply border-border;
-  }
-
+  * { @apply border-border; }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; } /* also for the controls of the browser */
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
+    font-feature-settings: "tnum"; /* amounts below each other */
+    accent-color: var(--primary);
   }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .bg-shell :focus-visible { outline-color: var(--shell-ink); }
 }
 
-/* ═══════════════════════════════════════════ */
-/*  Mobile Responsive Sidebar (P2.13)         */
-/*  Using @media queries, NOT JS resize       */
-/* ═══════════════════════════════════════════ */
+/* ── Two sides: bank, the line between them, ledger ───────────────
+   Every entry has a point next to its name. --line-top is where it is */
 
-@media (max-width: 768px) {
-  /* Sidebar: overlay instead of push layout */
-  aside {
-    transform: translateX(-100%);
-    z-index: 50 !important;
-    width: 16rem !important;
-  }
+.sides { --line-top: 1.4rem; --line: var(--join); width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sides tbody { border-top: 1px solid var(--border); }
+.sides tbody[data-kind="todo"] { --line: var(--todo); }
+.sides tbody[data-kind="open"] { --line: var(--muted-foreground); }
+.sides th { padding: 0.5rem 0; text-align: left; font-size: 0.8125rem; font-weight: 500; color: var(--muted-foreground); }
+.sides td { padding: 0; vertical-align: top; }
+.sides .side { height: 1px; } /* so that the content can fill the cell */
+.sides .between { width: 10rem; height: 1px; }
+.sides .choose { width: 3.25rem; vertical-align: middle; text-align: center; }
+.sides :is(th, td):first-child:not(.choose) { padding-left: 1.25rem; }
+.sides :is(th, td):last-child { padding-right: 1.25rem; }
+.sides .full { padding-top: 0.25rem; padding-bottom: 0.75rem; }
 
-  aside[data-open="true"] {
-    transform: translateX(0);
-  }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-content: start; padding: 0.6rem 0; }
 
-  /* Main content: no margin offset on mobile */
-  .ml-64,
-  .ml-16 {
-    margin-left: 0 !important;
-  }
+.joint { position: relative; height: 100%; min-height: 3.6rem; margin: 0 0.75rem; }
+.joint svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translateY(var(--line-top)); stroke: var(--line); stroke-width: 2; }
+.joint i { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--line); }
+[data-kind="todo"] .joint line { stroke-dasharray: 6 5; }
 
-  /* Mobile backdrop when sidebar is open */
-  .sidebar-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(2px);
-  }
+@media (max-width: 767px) {
+  .sides, .sides tbody, .sides td { display: block; }
+  .sides thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sides tbody { padding: 0.4rem 1rem; }
+  .sides tr { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .sides tr:has(.choose) { grid-template-columns: 2.25rem minmax(0, 1fr); }
+  .sides tr:has(.choose) > :not(.choose) { grid-column: 2; }
+  .sides .choose { grid-row: 1 / 4; align-self: center; width: auto; text-align: left; }
+  .sides :is(.side, .between) { width: auto; height: auto; }
+  .sides :is(th, td):first-child:not(.choose), .sides :is(th, td):last-child { padding-inline: 0; }
+  .sides .between { order: 3; padding-left: 1.5rem; }
+  .sides .nothing { display: none; }
+  .joint { height: auto; min-height: 0; margin: 0; }
+  .joint svg, .joint i { display: none; }
 
-  .sidebar-backdrop[data-visible="true"] {
-    display: block;
-  }
-
-  /* Stack header actions */
-  header {
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
-  }
+  .entry { position: relative; padding-left: 1.5rem; }
+  .entry::before { content: ""; position: absolute; left: 0; top: calc(var(--line-top) - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+  .entry::after { content: ""; position: absolute; left: 3.5px; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+  [data-kind="todo"] .entry::after { border-left-style: dashed; }
+  [data-kind="open"] .entry::after { content: none; }
+  .entry[data-first]::after { top: var(--line-top); }
+  .entry[data-last]::after { bottom: auto; height: var(--line-top); }
 }
+
+/* ── Rows of a table on a phone: name and amount on top, the rest below ── */
+
+@media (max-width: 767px) {
+  .rows, .rows tbody { display: block; }
+  .rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rows tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; padding: 0.625rem 1rem; }
+  .rows td { display: block; padding: 0; text-align: left; font-size: 0.875rem; color: var(--muted-foreground); }
+  .rows td:empty, .rows .not-on-phone { display: none; }
+  .rows .lead { order: -3; flex: 1 1 55%; font-size: 1rem; color: var(--foreground); }
+  .rows .amount { order: -2; margin-left: auto; font-size: 1rem; color: var(--foreground); }
+  .rows .choose { order: -4; align-self: center; }
+  .rows tr::after { content: ""; order: -1; flex-basis: 100%; }
+  .rows td[data-label]:not(.lead, .amount)::before { content: attr(data-label) " "; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ── The way of a file, on the page System ──────────────────────── */
+
+.path { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0 0.75rem; }
+.path li { position: relative; padding-top: 1.75rem; }
+.path li::before { content: ""; position: absolute; top: 0.5rem; left: 0; right: -0.75rem; height: 2px; background: var(--join); }
+.path li:last-child::before { content: none; }
+.path-dot { position: absolute; top: calc(0.5rem - 7px); left: 0; width: 16px; height: 16px; border: 4px solid var(--join); border-radius: 50%; background-color: var(--card); }
+@media (max-width: 1179px) {
+  .path { grid-template-columns: minmax(0, 1fr); }
+  .path li { padding: 0 0 1.1rem 1.9rem; }
+  .path li:last-child { padding-bottom: 0; }
+  .path li::before { top: 0.75rem; bottom: -0.75rem; left: 7px; right: auto; width: 2px; height: auto; }
+  .path-dot { top: 0.2rem; }
+}
+.path-busy { background-color: var(--join); }
+.path-person { border-color: var(--todo); background-color: var(--todo); }
