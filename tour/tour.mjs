@@ -231,10 +231,11 @@ const MONTH = [
     [18, '8450.00', 'KINGSWAY MOTORS', '', ['3100.00', 'Kingsway Motors', 'INV-20123'], ['2850.00', 'Kingsway Motors', 'INV-20124'], ['2500.00', 'Kingsway Motors', 'INV-20125']],
     [6, '2040.00', 'VOSS PUMPEN', '', ['2400.00', 'Voss Pumpen', 'INV-20131']],
 ]
-// Only the model can tell who they are. After a decision the system remembers them, so every tour needs a new one
+// Only the model can tell who they are, for the rules these names are too different (NameSimilarity below 0.88).
+// After a decision the system remembers them, so every tour needs a new one
 const RIDDLES = [['VW LEASING', 'Volkswagen Financial Services'], ['MTRPLTN OFC SPLY', 'Metropolitan Office Supply'], ['BKR MCHNBAU', 'Becker Maschinenbau'],
-    ['STDTWRKE MUC', 'Stadtwerke München'], ['NTL GRID GAS', 'National Grid'], ['AIR FRNCE KLM', 'Air France-KLM'], ['PST LOGISTK', 'Post Logistik'],
-    ['BRTSH TELCM', 'British Telecom'], ['GNRL ELCTRC', 'General Electric'], ['SCHNDR ELEC', 'Schneider Electric']]
+    ['STDTWRKE MUC', 'Stadtwerke München'], ['NTL GRID GAS', 'National Grid'], ['GNRL ELCTRC', 'General Electric'], ['DT BAHN FERNV', 'Deutsche Bahn'],
+    ['MSFT IRELAND', 'Microsoft Ireland Operations'], ['LUFTHANSA CGO', 'Deutsche Lufthansa']]
 let reconciliation, riddle
 
 const scenes = {
