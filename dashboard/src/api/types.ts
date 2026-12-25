@@ -156,6 +156,7 @@ export const BREAK_REASONS = {
     AMOUNT_OUT_OF_TOLERANCE: 'Amount differs too much',
     COUNTERPARTY_MISMATCH: 'Other counterparty',
     AMBIGUOUS: 'Several candidates',
+    SURPLUS: 'More often than on the other side',
     TOO_MANY_CANDIDATES: 'Too many combinations',
     FX_RATE_MISSING: 'No exchange rate',
     REJECTED: 'Match was rejected',

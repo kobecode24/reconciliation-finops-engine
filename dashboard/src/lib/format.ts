@@ -1,4 +1,4 @@
-import type { Match } from '@/api/types'
+import { BREAK_REASONS, type Break, type Match } from '@/api/types'
 
 export const formatTime = (value: string | null) =>
     value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -46,4 +46,10 @@ export function nextReset(at: string, now: Date): Date {
     next.setUTCHours(hours, minutes, 0, 0)
     if (next <= now) next.setUTCDate(next.getUTCDate() + 1)
     return next
+}
+
+/** Why an item is open. One reason reads differently on the two sides. A reason that is newer than this page is shown as it is */
+export function reasonOf({ reason, side }: Pick<Break, 'reason' | 'side'>): string {
+    if (reason === 'SURPLUS') return side === 'BANK' ? 'Paid more often than booked' : 'Booked more often than paid'
+    return BREAK_REASONS[reason] ?? reason
 }

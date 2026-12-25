@@ -1,10 +1,13 @@
-import { Fragment, type ReactNode } from 'react'
-import { BREAK_REASONS, type Break, type Match, type Side } from '@/api/types'
-import { formatDay, RULE_NAMES } from '@/lib/format'
+import { Fragment, useState, type ReactNode } from 'react'
+import { type Break, type Match, type Side } from '@/api/types'
+import { formatDay, reasonOf, RULE_NAMES } from '@/lib/format'
+import { Button } from '@/components/ui'
 import { Amount } from './shared'
 
 /** What an entry of the bank or of the ledger needs to be shown */
 type Entry = Pick<Break, 'id' | 'counterparty' | 'reference' | 'amount' | 'currency' | 'date'>
+
+const FEW = 6
 
 /** done: a line. todo: a dashed line that waits for a person. open: only one side has a point */
 type Kind = 'done' | 'todo' | 'open'
@@ -64,19 +67,28 @@ function Joint({ bank, ledger, children }: { bank: number; ledger: number; child
 function Row({ kind, bank, ledger, reason, choose, name, below, missing = 'No partner found' }: {
     kind: Kind; bank: Entry[]; ledger: Entry[]; reason: ReactNode; choose?: ReactNode; name?: ReactNode; below?: ReactNode; missing?: string
 }) {
+    // All payments of one day can belong together. More than a few would hide the row, so the others open with a button
+    const [all, setAll] = useState(false)
+    const hidden = all ? 0 : Math.max(0, bank.length - FEW) + Math.max(0, ledger.length - FEW)
+    const some = (entries: Entry[]) => (all ? entries : entries.slice(0, FEW))
     const nothing = <p className="nothing py-2.5 text-muted-foreground">{missing}</p>
     return (
         <tbody role="rowgroup" data-kind={kind}>
             <tr role="row">
                 {choose !== undefined && <td role="cell" className="choose">{choose}</td>}
                 <td role="cell" className="side">
-                    {bank.length ? <Entries entries={bank} first last={ledger.length === 0} name={name} /> : nothing}
+                    {bank.length ? <Entries entries={some(bank)} first last={ledger.length === 0} name={name} /> : nothing}
                 </td>
-                <td role="cell" className="between"><Joint bank={bank.length} ledger={ledger.length}>{reason}</Joint></td>
+                <td role="cell" className="between"><Joint bank={some(bank).length} ledger={some(ledger).length}>{reason}</Joint></td>
                 <td role="cell" className="side">
-                    {ledger.length ? <Entries entries={ledger} first={bank.length === 0} last name={bank.length ? undefined : name} /> : nothing}
+                    {ledger.length ? <Entries entries={some(ledger)} first={bank.length === 0} last name={bank.length ? undefined : name} /> : nothing}
                 </td>
             </tr>
+            {hidden > 0 && (
+                <tr role="row"><td role="cell" colSpan={choose === undefined ? 3 : 4} className="full text-right">
+                    <Button variant="quiet" onClick={() => setAll(true)}>Show {hidden} more</Button>
+                </td></tr>
+            )}
             {below && <tr role="row"><td role="cell" colSpan={choose === undefined ? 3 : 4} className="full">{below}</td></tr>}
         </tbody>
     )
@@ -103,7 +115,7 @@ export function OpenRow({ item, choose }: { item: Break; choose?: ReactNode }) {
         <Row kind="open" bank={item.side === 'BANK' ? [item] : []} ledger={item.side === 'ERP' ? [item] : []} choose={choose} missing={proposed ? 'Waits for a decision' : undefined} reason={
             <Fragment>
                 <span className="text-muted-foreground md:hidden">{item.side === 'BANK' ? 'Only on the bank side. ' : 'Only in the ledger. '}</span>
-                <span className={proposed ? 'font-semibold text-todo' : 'text-muted-foreground'}>{proposed ? 'Match proposed' : BREAK_REASONS[item.reason] ?? item.reason}</span>
+                <span className={proposed ? 'font-semibold text-todo' : 'text-muted-foreground'}>{proposed ? 'Match proposed' : reasonOf(item)}</span>
             </Fragment>
         } />
     )

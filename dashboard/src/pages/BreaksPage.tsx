@@ -8,7 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Badge, Button, Card, DataTable, Dialog, Empty, ErrorNote, Field, PageHeader, StatusBadge } from '@/components/ui'
 import { AUDITORS, CHECKERS, MAKERS } from '@/lib/constants'
 import { useAccounts, useUserName } from '@/hooks/useLookups'
-import { formatDay, formatTime, runName } from '@/lib/format'
+import { formatDay, formatTime, reasonOf, runName } from '@/lib/format'
 import { inputClass } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -61,7 +61,7 @@ export function BreaksPage() {
                         </button>
                     ) },
                     { header: 'Side', cell: (item) => (item.side === 'BANK' ? 'Bank' : 'Ledger') },
-                    { header: 'Reason', cell: (item) => BREAK_REASONS[item.reason] ?? item.reason },
+                    { header: 'Reason', cell: reasonOf },
                     { header: 'Age', phone: 'hide', cell: (item) => <span className="whitespace-nowrap">{item.ageDays} {item.ageDays === 1 ? 'day' : 'days'}</span>, right: true },
                     { header: 'Due', phone: 'label', cell: (item) => (item.status === 'OPEN' && item.dueDate < today ? <Badge tone="warn">{formatDay(item.dueDate)}, overdue</Badge> : <span className="whitespace-nowrap">{formatDay(item.dueDate)}</span>) },
                     { header: 'Assignee', cell: (item) => (item.assignee ? userName(item.assignee) : <span className="text-muted-foreground">Nobody</span>) },
@@ -113,7 +113,7 @@ function BreakDialog({ item, onClose }: { item: Break; onClose: () => void }) {
                     {([
                         ['Amount', <Amount key="a" value={item.amount} currency={item.currency} />], ['Date', `${formatDay(item.date)} (${item.ageDays} days ago)`],
                         ['Side', item.side === 'BANK' ? 'Bank' : 'Ledger'], ['Reference', item.reference ?? '—'],
-                        ['Reason', BREAK_REASONS[item.reason] ?? item.reason], ['Status', <StatusBadge key="s" status={item.status} />],
+                        ['Reason', reasonOf(item)], ['Status', <StatusBadge key="s" status={item.status} />],
                         ['Reconciliation', <Link key="r" to={`/runs/${item.runId}`} className="font-semibold text-primary underline-offset-3 hover:underline">{runName(item.runName)}</Link>],
                         ['History', allowed(AUDITORS) ? <Link key="h" to={`/history?id=${item.logicalTransactionId}`} className="font-semibold text-primary underline-offset-3 hover:underline">All versions</Link> : '—'],
                     ] as const).map(([name, value]) => (
@@ -121,6 +121,7 @@ function BreakDialog({ item, onClose }: { item: Break; onClose: () => void }) {
                     ))}
                 </dl>
                 {item.description && <p className="rounded-lg bg-muted p-3 text-sm break-words">{item.description}</p>}
+                {item.reason === 'SURPLUS' && <p className="text-muted-foreground">The other side has the same payment, but it already belongs to another item.</p>}
                 {item.closeNote && <p>Settled by {userName(item.closedBy)}: {item.closeNote}</p>}
 
                 {canWork && (
