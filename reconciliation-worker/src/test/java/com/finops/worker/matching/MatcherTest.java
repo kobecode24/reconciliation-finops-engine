@@ -67,6 +67,22 @@ class MatcherTest {
     }
 
     @Test
+    @DisplayName("an exact sum explains a small difference, so it comes before one invoice with that difference")
+    void exactSumBeforeSmallDifference() {
+        assertMatch(match(bank("b", "1894.82", 0, null, "Acme"), erp("e1", "1893.11", -1, null, "ACME Ltd"),
+                erp("e2", "1.71", -1, null, "ACME Ltd")), MatchRule.AGGREGATE, "0", false);
+    }
+
+    @Test
+    @DisplayName("a sum without the close invoice does not explain its difference")
+    void otherSumIsNoExplanation() {
+        MatchResult result = match(bank("b", "99.50", 0, null, "Acme"), erp("e1", "100", 0, null, "ACME Ltd"),
+                erp("e2", "60", 0, null, "ACME Ltd"), erp("e3", "39.50", 0, null, "ACME Ltd"));
+        assertThat(result.groups()).singleElement().satisfies(group -> assertThat(group.rule()).isEqualTo(MatchRule.TOLERANCE));
+        assertThat(result.open()).containsOnlyKeys(id("e2"), id("e3"));
+    }
+
+    @Test
     void onePaymentForThreeInvoices() {
         MatchResult result = match(bank("b", "600", 0, null, "Acme"), erp("e1", "100", -20, null, "ACME Ltd"),
                 erp("e2", "200", -10, null, "ACME Ltd"), erp("e3", "300", -5, null, "ACME Ltd"),
@@ -170,6 +186,21 @@ class MatcherTest {
     void names(String a, String b, boolean similar) {
         double similarity = NameSimilarity.of(NameSimilarity.normalize(a), NameSimilarity.normalize(b));
         assertThat(similarity >= RuleSet.DEFAULT.nameSimilarity()).as("similarity %s", similarity).isEqualTo(similar);
+    }
+
+    @Test
+    @DisplayName("a word that many names in the ledger have does not make two of them the same")
+    void commonWords() {
+        List<Item> items = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            items.add(erp("other" + i, "7", 0, null, Integer.toString(40_000 + 977 * i, 36) + "x Facility Services"));
+        }
+        items.add(erp("e", "100", 0, null, "Alder Facility Services"));
+        items.add(bank("wrong", "100", 0, null, "Facility Services"));
+        assertThat(match(items).groups()).isEmpty();
+        items.add(bank("right", "100", 0, null, "ALDER FACILITY SERV"));
+        assertThat(match(items).groups()).singleElement().satisfies(group ->
+                assertThat(group.bank()).extracting(Item::id).containsExactly(id("right")));
     }
 
     // ── Properties, checked with random data ──────────────────────────

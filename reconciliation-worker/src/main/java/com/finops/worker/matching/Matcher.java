@@ -42,6 +42,8 @@ public final class Matcher {
 
     /** More candidates than this would make the search for combinations slow and the result random. */
     private static final int MAX_GROUP_CANDIDATES = 20;
+    /** With fewer different names in the ledger, nobody can say which words are common. */
+    private static final int MIN_NAMES = 50;
 
     private final RuleSet rules;
     private final ExchangeRates rates;
@@ -50,6 +52,7 @@ public final class Matcher {
     private final Map<UUID, BreakReason> reasons = new HashMap<>();
     private final Map<String, String> normalizedNames = new HashMap<>();
     private final Map<String, Double> similarities = new HashMap<>();
+    private final Map<String, Double> weights;
     private final List<MatchResult.Group> groups = new ArrayList<>();
 
     private Matcher(Collection<Item> items, RuleSet rules, ExchangeRates rates) {
@@ -59,12 +62,27 @@ public final class Matcher {
         open.put(Side.ERP, new LinkedHashMap<>());
         items.stream().sorted(Comparator.comparing(Item::id))
                 .forEach(item -> open.get(item.side()).put(item.id(), item));
+        weights = wordWeights();
+    }
+
+    /**
+     * Only the names in the ledger are counted. There every company has one name, at the bank the same shop can have
+     * hundreds: "AMZN 2K4LM", "AMZN 7TR01". Its own name would look like a common word.
+     */
+    private Map<String, Double> wordWeights() {
+        Set<String> names = new HashSet<>();
+        open.get(Side.ERP).values().forEach(item -> names.add(name(item)));
+        names.remove("");
+        return names.size() < MIN_NAMES ? Map.of() : NameSimilarity.weights(names);
     }
 
     public static MatchResult match(Collection<Item> items, RuleSet rules, ExchangeRates rates) {
         Matcher matcher = new Matcher(items, rules, rates);
         matcher.matchReferences();
         matcher.matchExact();
+        if (rules.maxGroupSize() > 1) {
+            matcher.matchExplainedDifferences();
+        }
         matcher.matchTolerant();
         if (rules.maxGroupSize() > 1) {
             matcher.matchGroups();
@@ -236,31 +254,58 @@ public final class Matcher {
     // ── Pass 4: one item settles several ──────────────────────────────
 
     private void matchGroups() {
-        List<Combination> combinations = new ArrayList<>();
-        for (Side side : Side.values()) {
-            Map<String, List<Item>> othersByName = itemsByName(side.other());
-            for (Item single : items(side)) {
-                combinations.addAll(findCombinations(single, othersByName));
-            }
-        }
-        // An item that is part of more than one solution makes all of them doubtful
-        Map<UUID, Integer> uses = new HashMap<>();
-        combinations.forEach(combination -> combination.all()
-                .forEach(item -> uses.merge(item.id(), 1, Integer::sum)));
+        List<Combination> combinations = combinations(true);
+        Map<UUID, Integer> uses = uses(combinations);
         for (Combination combination : combinations) {
-            if (combination.all().stream().allMatch(item -> uses.get(item.id()) == 1)) {
-                List<Item> single = List.of(combination.single());
-                boolean bankPays = combination.single().side() == Side.BANK;
-                accept(MatchRule.AGGREGATE, bankPays ? single : combination.parts(),
-                        bankPays ? combination.parts() : single, BigDecimal.ZERO,
-                        combination.single().currency(), false);
+            if (combination.isOnly(uses)) {
+                accept(combination);
             } else {
                 combination.all().forEach(item -> reasons.put(item.id(), BreakReason.AMBIGUOUS));
             }
         }
     }
 
-    private List<Combination> findCombinations(Item single, Map<String, List<Item>> othersByName) {
+    /**
+     * One part alone is so close to the payment that the next pass would take it and leave the other parts open. A sum
+     * that is exact explains the difference, so it comes first. In doubt, the later passes decide.
+     */
+    private void matchExplainedDifferences() {
+        List<Combination> combinations = combinations(false);
+        Map<UUID, Integer> uses = uses(combinations);
+        combinations.stream().filter(combination -> combination.isOnly(uses) && combination.parts().stream().anyMatch(part ->
+                combination.single().amount().subtract(part.amount()).abs().compareTo(rules.tolerance(part.amount())) <= 0))
+                .forEach(this::accept);
+    }
+
+    /** @param explain whether to note why an item stays open */
+    private List<Combination> combinations(boolean explain) {
+        List<Combination> combinations = new ArrayList<>();
+        for (Side side : Side.values()) {
+            Map<String, List<Item>> othersByName = itemsByName(side.other());
+            for (Item single : items(side)) {
+                combinations.addAll(findCombinations(single, othersByName, explain));
+            }
+        }
+        return combinations;
+    }
+
+    /** An item that is part of more than one solution makes all of them doubtful. */
+    private static Map<UUID, Integer> uses(List<Combination> combinations) {
+        Map<UUID, Integer> uses = new HashMap<>();
+        combinations.forEach(combination -> combination.all()
+                .forEach(item -> uses.merge(item.id(), 1, Integer::sum)));
+        return uses;
+    }
+
+    private void accept(Combination combination) {
+        List<Item> single = List.of(combination.single());
+        boolean bankPays = combination.single().side() == Side.BANK;
+        accept(MatchRule.AGGREGATE, bankPays ? single : combination.parts(),
+                bankPays ? combination.parts() : single, BigDecimal.ZERO,
+                combination.single().currency(), false);
+    }
+
+    private List<Combination> findCombinations(Item single, Map<String, List<Item>> othersByName, boolean explain) {
         List<Item> candidates = similarNames(single, othersByName).stream()
                 .filter(other -> other.currency().equals(single.currency())
                         && sameDirection(single, other)
@@ -269,7 +314,9 @@ public final class Matcher {
                 .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::id))
                 .toList();
         if (candidates.size() > MAX_GROUP_CANDIDATES) {
-            reasons.put(single.id(), BreakReason.TOO_MANY_CANDIDATES);
+            if (explain) {
+                reasons.put(single.id(), BreakReason.TOO_MANY_CANDIDATES);
+            }
             return List.of();
         }
         long[] amounts = candidates.stream().mapToLong(item -> units(item.amount())).toArray();
@@ -289,6 +336,10 @@ public final class Matcher {
             List<Item> all = new ArrayList<>(parts);
             all.add(single);
             return all;
+        }
+
+        boolean isOnly(Map<UUID, Integer> uses) {
+            return all().stream().allMatch(item -> uses.get(item.id()) == 1);
         }
     }
 
@@ -513,7 +564,7 @@ public final class Matcher {
 
     private double similarity(String a, String b) {
         String key = a.compareTo(b) < 0 ? a + '|' + b : b + '|' + a;
-        return similarities.computeIfAbsent(key, k -> NameSimilarity.of(a, b));
+        return similarities.computeIfAbsent(key, k -> NameSimilarity.of(a, b, weights));
     }
 
     private static boolean sameDirection(Item a, Item b) {

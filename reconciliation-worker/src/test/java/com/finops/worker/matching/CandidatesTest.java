@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -75,6 +76,39 @@ class CandidatesTest {
         Item bank = item(Side.BANK, "-100", null, "X", null);
         Item ledger = new Item(UUID.randomUUID(), Side.ERP, bank.amount(), currency, DAY.plusDays(days), null, "X", null);
         assertThat(Candidates.closest(bank, List.of(ledger), List.of(), 5).isEmpty()).isEqualTo(!possible);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            # name                              | shown                | why
+            Harbour Dental Services Group       | Harbour Dental       | most candidates have the last two words
+            Services Group                      | Services Group       | nothing would be left
+            Quarry (Services Group) Ltd         | Quarry Ltd           | no empty brackets
+            Olsen                               | Olsen                | nothing in common
+            """)
+    void commonWordsAreLeftOut(String name, String shown, String why) {
+        List<Item> candidates = Stream.of("Alder", "Birch", "Cedar", "Dogwood", "Elm", "Fir")
+                .map(tree -> item(Side.ERP, "-100", null, tree + " Services Group", null)).toList();
+        assertThat(Candidates.withoutCommonWords(name, candidates)).as(why).isEqualTo(shown);
+        assertThat(Candidates.withoutCommonWords(name, candidates.subList(0, 5))).as("too few to tell").isEqualTo(name);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            IBEW                 | International Brotherhood of Electrical Workers | true
+            I.B.E.W. Local 3     | International Brotherhood of Electrical Workers | true
+            Alder Timber Company | Alder Timber                                    | true
+            Birch Services Group | Alder Services Group                            | false
+            Services Group       | Alder Services Group                            | false
+            ASG                  | Alder Services Group                            | true 
+            EW                   | Electrical Workers                              | false
+            Olsen Group          | Gum Research On Unusual Plants                  | false
+            """)
+    @DisplayName("words that many names share do not make two names the same")
+    void sameName(String bank, String ledger, boolean same) {
+        List<Item> candidates = Stream.of("Alder Services Group", "Cedar Services Group", "Dogwood Services Group", "Elm Services Group",
+                "Fir Services Group", "Gum Services Group", ledger).map(name -> item(Side.ERP, "-100", null, name, null)).toList();
+        assertThat(Candidates.sameName(bank, candidates.getLast(), candidates)).isEqualTo(same);
     }
 
     private static Item parse(String text) {

@@ -4,11 +4,19 @@ import org.apache.commons.text.similarity.JaroWinklerSimilarity;
 
 import java.math.BigDecimal;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Finds the ledger items that could belong to an open bank item, for a person or a model to choose
@@ -28,6 +36,15 @@ public final class Candidates {
     /** More different than one missing or two swapped digits: another invoice. */
     private static final double SAME_NUMBER = 0.9;
 
+    /** From here on a model does not have to confirm that two names are the same. Stricter than the rules: they also compare the amount. */
+    private static final double SAME_NAME = 0.95;
+    /** How similar a name and its initials are, compared with 1 for the same name. */
+    private static final double INITIALS = 0.9;
+    private static final Set<String> SMALL_WORDS = Set.of("of", "and", "the", "for", "in", "und", "fuer", "de", "des", "du", "et", "da", "do", "e", "y");
+
+    /** With fewer different names, nobody can say which words are common. */
+    private static final int MIN_NAMES = 6;
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Pattern NUMBER = Pattern.compile("\\d{4,}");
     private static final JaroWinklerSimilarity JARO_WINKLER = new JaroWinklerSimilarity();
 
@@ -42,12 +59,53 @@ public final class Candidates {
         String name = NameSimilarity.normalize(bank.name());
         String text = NameSimilarity.normalize(bank.description());
         List<String> numbers = numbers(bank);
-        return ledger.stream()
-                .filter(item -> possible(bank, item))
-                .map(item -> new Rated(item, rate(bank, name, text, numbers, item, partners)))
+        List<Item> possible = ledger.stream().filter(item -> possible(bank, item)).toList();
+        Map<String, Double> weights = NameSimilarity.weights(names(possible));
+        Set<String> initials = initials(possible);
+        return possible.stream()
+                .map(item -> new Rated(item, rate(bank, name, text, numbers, item, partners, weights, initials)))
                 .sorted(Comparator.comparingDouble(Rated::rating).reversed()
                         .thenComparing(rated -> rated.item().date()).thenComparing(rated -> rated.item().id()))
                 .limit(count).map(Rated::item).toList();
+    }
+
+    /**
+     * The names say it without a model: they are similar in the words that make them special, or one has the initials of
+     * the other.
+     *
+     * @param candidates all that could be chosen. What many of them have in common does not count
+     */
+    public static boolean sameName(String name, Item candidate, Collection<Item> candidates) {
+        return NameSimilarity.of(NameSimilarity.normalize(name), NameSimilarity.normalize(candidate.name()),
+                NameSimilarity.weights(names(candidates))) >= SAME_NAME || sameInitials(name, candidate.name(), initials(candidates));
+    }
+
+    /**
+     * Leaves out the words that at least half of the candidates have. They say nothing about who it is, but models take
+     * them for a similarity.
+     *
+     * @return the name itself if nothing else would be left, or if there are too few candidates to tell
+     */
+    public static String withoutCommonWords(String name, Collection<Item> candidates) {
+        Set<String> names = names(candidates);
+        if (name == null || names.size() < MIN_NAMES) {
+            return name;
+        }
+        Map<String, Long> count = names.stream().flatMap(other -> Arrays.stream(other.split(" ")).distinct())
+                .collect(Collectors.groupingBy(word -> word, Collectors.counting()));
+        Predicate<String> common = word -> 2 * count.getOrDefault(word, 0L) >= names.size();
+        if (Arrays.stream(NameSimilarity.normalize(name).split(" ")).allMatch(common)) {
+            return name;
+        }
+        String rest = WORD.matcher(name).replaceAll(word -> common.test(NameSimilarity.normalize(word.group())) ? ""
+                : Matcher.quoteReplacement(word.group()));
+        return rest.replaceAll("\\([^\\p{L}\\p{N}]*\\)", "").replaceAll("\\s+", " ").replaceAll(" (?=[,.;)])", "")
+                .replaceAll("^[ ,;/&'-]+|[ ,;/&'-]+$", "");
+    }
+
+    private static Set<String> names(Collection<Item> items) {
+        return items.stream().map(item -> NameSimilarity.normalize(item.name())).filter(name -> !name.isEmpty())
+                .collect(Collectors.toSet());
     }
 
     static boolean possible(Item bank, Item ledger) {
@@ -80,10 +138,11 @@ public final class Candidates {
     }
 
     private static double rate(Item bank, String name, String text, List<String> numbers, Item item,
-                               Collection<String> partners) {
+                               Collection<String> partners, Map<String, Double> weights, Set<String> initials) {
         String other = NameSimilarity.normalize(item.name());
         double party = partners.contains(item.name()) ? 1
-                : Math.max(NameSimilarity.of(name, other), NameSimilarity.of(text, other));
+                : Math.max(Math.max(NameSimilarity.of(name, other, weights), NameSimilarity.of(text, other, weights)),
+                        sameInitials(bank.name(), item.name(), initials) ? INITIALS : 0);
         double reference = numbers.stream()
                 .flatMap(a -> numbers(item).stream().map(b -> (double) JARO_WINKLER.apply(a, b)))
                 .max(Double::compare).orElse(0.0);
@@ -93,6 +152,30 @@ public final class Candidates {
         // Weak similarities are noise: any two names share a few letters
         return 2 * Math.max(0, party - 0.6) / 0.4 + 2 * Math.max(0, reference - 0.8) / 0.2
                 + (bank.amount().compareTo(item.amount()) == 0 ? 1 : 0.6 * amount) + 0.3 * days;
+    }
+
+    /** "IBEW" is International Brotherhood of Electrical Workers. Letters that many others have as well, as a word or as initials, say nothing. */
+    private static boolean sameInitials(String a, String b, Set<String> others) {
+        return hasInitials(a, initials(b), others) || hasInitials(b, initials(a), others);
+    }
+
+    private static boolean hasInitials(String name, String initials, Set<String> others) {
+        // "I.B.E.W." and "AT&T" are one word as well
+        return name != null && Arrays.stream(name.toLowerCase(Locale.ROOT).replaceAll("(?<=\\p{L})[.&](?=\\p{L})", "").split("[^\\p{L}\\p{N}]+"))
+                .filter(word -> word.length() >= 3 && initials.contains(word))
+                .anyMatch(word -> others.stream().filter(other -> other.contains(word)).count() <= Math.max(2, others.size() / 20));
+    }
+
+    /** For each different name its initials and its words. */
+    private static Set<String> initials(Collection<Item> items) {
+        return items.stream().map(Item::name).filter(Objects::nonNull)
+                .map(name -> initials(name) + " " + name.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+    }
+
+    private static String initials(String name) {
+        return name == null ? "" : Arrays.stream(name.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
+                .filter(word -> !word.isEmpty() && !SMALL_WORDS.contains(word)).map(word -> word.substring(0, 1))
+                .collect(Collectors.joining());
     }
 
     private static List<String> numbers(Item item) {
