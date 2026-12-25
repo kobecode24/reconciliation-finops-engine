@@ -21,9 +21,17 @@ Both had to work with a database of 3.3 million transactions.
 | After | 500 | 248 | 0% | 203 ms | **1.4 s** |
 | After | 100 | 53 | 0% | 12 ms | **0.06 s** |
 
+**Repeated on 2026-12-25** on another machine of the same size, with all later changes, with uploads of [real accounts](../samples/README.md) and 4.2 million rows in the database, half of them real:
+
+| Users | Requests per second | Failed | Median | P99 |
+|---|---|---|---|---|
+| 500 | 274 | 0% | 55 ms | **0.57 s** |
+| 300 | 177 | 0% | 6 ms | **0.03 s** |
+| 100 | 56 | 0% | 7 ms | **0.02 s** |
+
 ![P99 before and after](images/load-test.svg)
 
-**The goal, a P99 below 500 ms with 500 users, is missed.** Nothing fails, but from about 300 users on the four cores are busy
+**The goal, a P99 below 500 ms with 500 users, is missed**, in the second measurement only by a little. Nothing fails, but above about 300 users the four cores are busy
 all the time, a good part of it with the load generator itself. No query of the page views takes longer than 25 ms, so
 a second instance on another machine should help. That is not measured.
 

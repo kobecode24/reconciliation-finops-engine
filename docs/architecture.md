@@ -26,9 +26,9 @@ deployment per version ([why](adr/0013-pinned-workflow-versions.md)). There ever
    into Kafka. The file itself never passes through the services or Kafka.
 2. **Import.** The worker finds the format from the content, checks that opening balance plus movements gives the closing balance, and stores all rows or none.
 3. **Matching.** A run takes everything that is open on an account until the end of the period. Five passes, from strict to tolerant: same reference, same amount,
-   similar amount and name, one payment for several invoices, other currency. If two candidates fit equally well, a person decides.
+   similar amount and name, one payment for several invoices, other currency. If two candidates fit equally well, a person decides, unless it makes no difference which one is taken.
 4. **Suggestions.** For what is left, code picks up to 8 candidates whose amount and date fit, and a local language model says which company it is, if any. If people have
-   decided before who is behind a name, that is looked up instead. The result is only a proposal.
+   decided before who is behind a name, that is looked up instead, and short forms like "CEF" are recognized by code. The result is only a proposal.
 5. **Open items.** What has no match gets a reason, a due date and an assignee, and is offered to the next run again.
 6. **Second person.** Nobody can approve their own proposal or a match in a file they uploaded.
 7. **Sign-off.** Freezes the run and stores its report.
@@ -50,6 +50,10 @@ log that was rewritten as a whole. Months older than 13 move to that bucket and 
 
 **The model cannot be trusted.** It reads texts from strangers. So it can only choose among candidates that code gave it, its database user can only read, and a person decides.
 
+**Seeing what happens.** The page *System* shows where the work is right now, and each reconciliation has a timeline. The browser asks one small read-only API for it, which asks the database, Temporal and
+Prometheus. An organization sees only its own numbers. The totals are for the role `finops-operator`, who runs the platform, belongs to no organization and sees no payment; not even an admin has that
+right. What nobody measured is shown as "not measured", never as zero.
+
 **One trace.** A request keeps its trace through Kafka, Temporal and the outbox, up to the entry in the audit log.
 
 ## Where to look in the code
@@ -58,6 +62,8 @@ log that was rewritten as a whole. Months older than 13 move to that bucket and 
 |---|---|
 | Matching rules | `reconciliation-worker/.../matching/Matcher.java` |
 | Questions to the model | `reconciliation-worker/.../ai/` |
+| The page System and the timeline | `reconciliation-worker/.../system/` |
+| The dashboard and its design | [`dashboard/`](../dashboard/README.md) |
 | File formats | `reconciliation-worker/.../parser/` and `.../pdf/` |
 | Workflows | `reconciliation-worker/.../workflow/` |
 | Outbox | `reconciliation-worker/.../service/OutboxRelay.java` |

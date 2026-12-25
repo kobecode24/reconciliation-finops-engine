@@ -1,6 +1,6 @@
 # Demo
 
-The whole system with two months of sample data, on a laptop or as a public demo on a small server.
+The whole system with real payments of three accounts, on a laptop or as a public demo on a small server.
 
 ## On a laptop
 
@@ -15,11 +15,16 @@ This builds the images, starts everything and loads the data. At the end it prin
 
 | Look at | Sign in as |
 |---|---|
-| **Reconciliations**, the older one: finished and signed off, with a payment of 6,700.00 for three invoices | `auditor` |
-| **Review**: suggestions that wait for a second person, with the reason of the AI | `checker` |
-| **Open items**: a customer who paid too little, with a due date and comments | `maker` |
+| **Reconciliations**, "Party account A", July: finished and signed off. One payment of 6,312.88 settles three entries in the books. Below it the **Timeline** | `auditor` |
+| **Review**: six suggestions of the AI for "Party account B". One of them connects 142.44 with 140.19, and that is wrong. Would you have seen it? | `checker` |
+| **Open items**: what is only on one side, with a reason, a due date and comments | `maker` |
 | **Audit log**: every step above, and **Check integrity** | `auditor` |
+| **System**: what happens in the background. For all organizations together only the operator sees it. There is no Prometheus here, and the page says so | `maker`, `operator` |
 | an organization that sees nothing of all this | `globex-maker` |
+
+**The payments are real**, on both sides: what the bank reported, and what the owner of the account declared ([six months of 2025](../samples/real-pairs/README.md)). The accounts belong to political
+parties in Brazil and are only called A to E. The two people decide with something that the system does not know, the registration number of each company, so their decisions are right.
+Source: Tribunal Superior Eleitoral (TSE), Creative Commons Attribution, changed: only payments between organizations.
 
 `make demo` a second time starts it again and keeps what you did. `make demo-down` removes everything but the images.
 Another port: `DEMO_PORT=9000 make demo`.

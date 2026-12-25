@@ -19,6 +19,7 @@ Written 2026-12-23. It replaces the older plans, which are in the git history.
 | 5. Observability | One trace from upload to audit log, SLOs, cost | Done, except for a message in a real Slack channel |
 | 6. Platform | GitOps on Kubernetes with canary and rollback | Done on a local cluster with four machines. **Open:** a real AWS account (6.12) |
 | 7. Portfolio | Live demo, short README, case study | Done, except for putting the demo online (7.4) |
+| 8. Real data and a new dashboard | Real accounts with both sides, and a page that shows what happens in the background | Done. **Open:** a statement in the format of a bank, and a company of our own |
 
 ---
 
@@ -308,6 +309,17 @@ Start 7.1 to 7.3 right after phase 1. Do not wait for the end.
 | ✅ 7.5 | Case study: the bugs that all tests missed, and what the end-to-end run found | Published | S |
 | ✅ 7.6 | Decision records for the large choices: Kafka and Temporal together, polling outbox, no AI writes, Istio ambient | In `docs/adr` | S |
 | ✅ 7.7 | Clean-up: `download.py`, `k6/debug-*`, `test-results-*`, the unrelated `FX/` guide, comments such as "Boss-Level Trap" and "Change 44" | The repository reads like a product | M |
+
+## Phase 8. Real data and a new dashboard
+
+| # | Task | Done when | Size |
+|---|---|---|---|
+| ✅ 8.1 | Real accounts with both sides, published separately, and a level for every data set | [Data sets](../samples/README.md), 34 candidates checked | L |
+| ✅ 8.2 | Matching improved with 4,260 real accounts of one year | Measured once with another year: 99.2% of the proven payments right, without document numbers 96.4% | M |
+| ✅ 8.3 | The AI measured with real names from bank statements, reports and a register | [AI evaluation](ai-evaluation.md) | M |
+| ✅ 8.4 | Demo, film, load and failure tests on real rows | No generated file is left, except for one run with a million rows and the attacks on the AI | M |
+| ✅ 8.5 | New dashboard, also for a phone, with a page *System* and a timeline | No finding of axe on 22 pages and states, first page on a slow phone 1.7 s instead of 6.3 s | L |
+| 8.6 | Taxes and fees that go through a bank: one decision of a person should cover all of them | 38 of 100 open rows had a partner that was missed, about half of them of this kind | M |
 
 **Hosting:** Oracle's free tier shrank to 2 CPUs and 12 GB in June 2026, and idle machines can be taken back. A small paid server with 8 GB is the better choice, prices are in [demo](../demo/README.md).
 
