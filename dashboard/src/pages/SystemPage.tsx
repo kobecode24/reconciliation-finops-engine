@@ -122,7 +122,7 @@ function Count({ number, label, strong }: { number: Measured | null; label: stri
 function State({ health, copies }: { health: Health; copies?: { all: number; down: number } }) {
     if (health === 'NOT_MEASURED') return <span className="flex items-center gap-2 text-right text-muted-foreground"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-current" /> Not measured here</span>
     if (health === 'UNHEALTHY') return <span className="flex items-center gap-2 font-semibold text-bad"><span aria-hidden className="h-2.5 w-2.5 shrink-0 bg-current" /> Does not answer</span>
-    if (copies?.down) return <span className="flex items-center gap-2 font-semibold text-todo"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rotate-45 bg-current" /> {copies.down} of {copies.all} copies down</span>
+    if (copies?.down) return <span className="flex items-center gap-2 font-semibold text-todo"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rotate-45 bg-current" /> {copies.down} of {copies.all} down</span>
     return <span className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-join" /> Healthy</span>
 }
 

@@ -69,7 +69,7 @@ describe('system, for the operator', () => {
         answer({ '/platform': platform })
         const { container } = renderPage(<SystemPage />)
         const gateway = await screen.findByRole('row', { name: /gateway/ })
-        expect(gateway).toHaveTextContent('1 of 2 copies down')
+        expect(gateway).toHaveTextContent('1 of 2 down')
         expect(gateway).toHaveTextContent('machine-a, machine-b')
         // Said once, not in every cell
         expect(within(screen.getByRole('row', { name: /AI model/ })).getAllByText('Not counted here')).toHaveLength(1)
