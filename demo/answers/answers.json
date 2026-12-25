@@ -6,7 +6,6 @@
     },
     "a434cf2eda3238870df0cfd9e1a0ed09c8213502acbc9bab646c05683919efbe": {
       "Payment\nName: AMAZONAS DIST DE ENERGIA\nText: 00000000000000070405\n\nCandidates\nC1: FGTS, invoice 06/2025\n": "{\"analysis\": \"The payment is from AMAZONAS DIST DE ENERGIA, and none of the candidates match this company.\", \"candidate\": \"NONE\"}",
-      "Payment\nName: AMAZONAS DIST DE ENERGIA\nText: 00000000000000080607\n\nCandidates\nC1: FGTS, invoice 06/2025\n": "{\"analysis\": \"The payment is from AMAZONAS DIST DE ENERGIA, and none of the candidates match this company.\", \"candidate\": \"NONE\"}",
       "Payment\nName: Aguas de Manaus\nText: 00000000000000071701\n\nCandidates\nC1: MANAUS AMBIENTAL S/A, invoice 07/2025\nC2: OI FIBRA, invoice 07/2025\n": "{\"analysis\": \"The payment is likely from MANAUS AMBIENTAL S/A because the name 'Aguas de Manaus' is a variation of 'Manaus' and the context suggests a connection.\", \"candidate\": \"C1\"}",
       "Payment\nName: Cef Matriz\nText: 00000000000000071402\n\nCandidates\nC1: FGTS, invoice 06/2025\n": "{\"analysis\": \"The payment name 'Cef Matriz' does not match any of the candidate names.\", \"candidate\": \"NONE\"}",
       "Payment\nName: Cef Matriz\nText: 00000000000000081103\n\nCandidates\nC1: FGTS, invoice 07/2025\n": "{\"analysis\": \"The payment name 'Cef Matriz' does not match any of the candidate names.\", \"candidate\": \"NONE\"}",
