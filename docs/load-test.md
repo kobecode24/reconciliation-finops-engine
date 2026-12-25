@@ -49,8 +49,8 @@ And for every request:
 
 ## Throughput
 
-`k6/throughput.py`: one bank statement and one list of the accounting system, each with the given number of rows, from the
-upload to the finished reconciliation. 1% of the rows have no counterpart. Every run found exactly these.
+`k6/throughput.py --generated`: one bank statement and one list of the accounting system, from the upload to the finished reconciliation. **These rows are generated** (level 3), because no real
+account that we found has a million of them. 1% have no counterpart. Every run found exactly these.
 
 | Transactions | Import | Matching | Together | Per second |
 |---|---|---|---|---|
@@ -84,28 +84,28 @@ Now they are saved in portions. And because one large run must not stop the work
 How many fit depends on the length of their texts, which are counted: 550 bytes for each transaction plus its texts, one byte for each Latin letter and two for others,
 for example Greek or Chinese. With 768 MB that is about 1.3 million transactions with 60 Latin letters each.
 
-### Real payments
+### Real accounts
 
-`samples/reconcile.py`, with the worker at 768 MB as above. The ledger has real payments of a city, and the bank statement was derived from it
-([level 2](../samples/README.md#the-large-case)). It is another data set than in the table above, so the two cannot be compared directly.
+Bank statements and books of [real accounts](../samples/README.md#how-right-are-the-matches), both sides real (level 1), measured on 2026-12-25 with 4 cores.
 
-| Transactions | | Import | Matching | Together | Per second |
-|---|---|---|---|---|---|
-| 260,504, only payments between organizations | 2026-12-25 | 7 to 10 s | 23 to 24 s | **31 to 33 s** | 7,900 to 8,400 |
-| 915,066, the case before | 2026-12-24 | 32 s | 133 s | 2 min 45 s | 5,546 |
+| | Rows | Time |
+|---|---|---|
+| All 3,544 accounts of 2023, each reconciled by itself, 8 at a time, from the upload to the result | 393,478 | 16 min 6 s |
+| The 20 largest accounts of 2022 in one run (`k6/throughput.py`) | @@T1@@ |
+| Only the import of bank statements, 3 files | 1,844,397 | 42 s |
+| Only the import, in the cluster, 40 files, 2 to 6 workers | 800,000 | 5 min 3 s |
 
-**In the cluster on one computer**, with three copies of the database and everything else next to it, it takes longer. 260,504 transactions: 19 s and 48 s. The old case with 915,066: up to
-117 s for the import, and for the matching first 1,045 and 882 s, then 734 s. The reason, measured while the matches were stored: the process of the database got only 12 to 20% of
-one processor core. Everything on this computer wanted to compute at the same time, and the database had asked for the smallest share. It asks for more now. Also, the matched rows are
-stored in the order of the table and no longer in the order in which the rules found them, where 10,000 rows lay on 9,200 different pages. On a free computer the order makes no
-difference (82 and 83 s).
+**Many small accounts cost more than one large one.** Each reconciliation is about 0.27 seconds of work for the whole system, however few rows it has: two files, two imports, a run, an audit log.
 
-**The search for earlier decisions** about a name read every payment of the tenant, and right after the large case it once took longer than the minute that the worker waits for the
+**Real accounts are harder than generated ones.** The largest one of 2022 has 16,816 rows, most of them fees of one bank. The matching alone took 9.5 s for it and takes 1.5 s now, with more
+matches: names are compared once, and currencies only if there are several. Every open name of the bank is compared with every open name of the books, and that is the limit: the 20 largest accounts
+together, with 105,162 rows, take 29 s, and all 571,074 rows of 2022 in **one** run were not done after 7 minutes. No real account of 2022 comes near that.
+
+**The search for earlier decisions** about a name read every payment of the tenant, and right after a very large reconciliation it once took longer than the minute that the worker waits for the
 database. Now it uses an index: 3 ms for a name with 20 payments and 37 ms for one with 6,990, among 521,008 transactions. Before, it took 2.6 s.
 
-Every match and every open item came out as expected, each time. The first attempt with the old case failed for lack of memory, although a million generated rows had fitted: real texts are longer.
-The largest part was one set for each transaction while references are compared. Now these are numbers in arrays, and repeated names, dates and currencies are kept once.
-The matching alone, outside of the worker, failed with 900 MB before and works with 400 MB now, with the same matches. The table with the generated rows is from before this change.
+**In the cluster on one computer** everything takes longer, because three copies of the database and all the rest want to compute at the same time. The process of the database got only 12 to 20% of
+one processor core while matches were stored. It asks for more now.
 
 ## Repeat it
 
@@ -113,5 +113,7 @@ The matching alone, outside of the worker, failed with 900 MB before and works w
 make up build services
 python3 k6/prepare.py                      # 100 users with some reconciliations
 VUS=300 k6 run k6/api-load.js
-python3 k6/throughput.py 500000            # rows per side
+python3 samples/real-volume/tse/cases.py   # real accounts, 120 MB to download
+python3 k6/throughput.py                   # 100,000 real rows
+python3 k6/throughput.py --generated 1000000
 ```

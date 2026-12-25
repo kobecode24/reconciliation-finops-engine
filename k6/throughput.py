@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """How many transactions per second: imports a bank and a ledger file with real rows and matches them in one run.
 
-    k6/throughput.py [rows of both sides together, default: all]
+    k6/throughput.py [rows of both sides together, default 100000]
+    k6/throughput.py --generated [rows, default 2000000]
 
-The rows are real on both sides: all accounts of samples/real-volume/tse/out, the largest first, see samples/README.md. But they are
-thousands of accounts of different owners, put into a single one, because no real account is that large. So the matches mean nothing here,
-only the time does. How right the matches are, account by account, is what samples/check.py measures.
+The rows are real on both sides: the largest accounts of samples/real-volume/tse/out, see samples/README.md. But they belong to different
+owners and are put into one account here, because no single real one is that large. So the matches mean nothing, only the time does. How right
+the matches are, account by account, is what samples/check.py measures. With more than about 100,000 real rows there are too many different
+names to compare in one account. A run with a million rows needs generated ones (level 3), whose names are missing.
 
 Needs the local system: make up build services
 """
 import csv
 import io
 import json
+import random
 import subprocess
 import sys
 import time
@@ -34,12 +37,26 @@ def cases():
             yield path.parent / case["folder"], case
 
 
+def generated(rows):
+    """One of ten rows has another date, one of a hundred has no partner. Amounts repeat, references do not."""
+    rng = random.Random(1)
+    bank, ledger = io.StringIO(), io.StringIO()
+    for out in (bank, ledger):
+        out.write("date,amount,reference\n")
+    for i in range(rows // 2):
+        day, amount = rng.randint(1, 28), rng.randint(100, 9_999_999)
+        line = f"{amount // 100}.{amount % 100:02},R{i}\n"
+        bank.write(f"2026-03-{day:02},{line}")
+        ledger.write(f"2026-03-{min(28, day + (i % 10 == 0)):02},{line}" if i % 100 else f"2026-03-{day:02},1.00,X{i}\n")
+    return {"BANK": [bank.getvalue().encode()], "ERP": [ledger.getvalue().encode()]}, rows // 2 * 2, "2026-03-01", "2026-03-31"
+
+
 def files(limit):
     """@return for each side the contents of its files, the number of rows, and the first and the last day"""
     sides, rows, days = {"BANK": [], "ERP": []}, 0, []
     current = {}
     for folder, case in cases():
-        if limit and rows >= limit:
+        if rows >= limit:
             break
         days += [case["from"], case["to"]]
         for side, name in (("BANK", "bank.csv"), ("ERP", "ledger.csv")):
@@ -68,7 +85,9 @@ def main():
                     raise
             time.sleep(0.25)
 
-    sides, rows, first, last = files(int(sys.argv[1]) if len(sys.argv) > 1 else None)
+    numbers = [int(value) for value in sys.argv[1:] if value.isdigit()]
+    real = "--generated" not in sys.argv
+    sides, rows, first, last = files(*numbers or [100_000]) if real else generated(*numbers or [2_000_000])
     account = api("POST", "/accounts", {"name": f"Throughput {time.time()}", "currency": "BRL"})["id"]
     start = time.time()
     batches = []
@@ -86,7 +105,7 @@ def main():
     result = wait(f"/runs/{run}", ("COMPLETED", "AWAITING_REVIEW", "FAILED"))
     matched = time.time()
     print(json.dumps({
-        "data": "real rows on both sides (level 1), thousands of accounts in one",
+        "data": "real rows on both sides (level 1), several accounts in one" if real else "generated (level 3)",
         "rows": rows, "megabytes": round(sum(map(len, sum(sides.values(), []))) / 1e6),
         "upload_seconds": round(uploaded - start, 1), "import_seconds": round(imported - uploaded, 1),
         "import_rows_per_second": round(rows / (imported - uploaded)),
