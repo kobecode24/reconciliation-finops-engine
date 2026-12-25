@@ -347,11 +347,17 @@ const scenes = {
         let done, wrong
         const work = run('python3', ['-c', program], { cwd: ROOT, env: { ...process.env, GATEWAY: URL, KEYCLOAK: LOGIN.replace('/realms/finops', '') } })
             .then(result => { done = result.stdout }, error => { wrong = error })
-        await sleep(20) // until there is something to see
+        await sleep(35) // until there is something to see
         await say('What happens in the background', 'The page of the person who runs the platform: every service with its copies and machines, and what is being worked on now. It shows no payment, and only what was measured.')
-        await show(await person('operator', 'System'))
-        await sleep(7)
-        await look(page.getByText('Rows imported per second'), 4)
+        const system = await person('operator', 'System')
+        await expect(system.getByText('Rows imported per second')).toBeVisible()
+        await expect(system.getByText(/not known yet|not answered/i)).toHaveCount(0) // a busy Prometheus can need a few seconds
+        await show(system)
+        await sleep(6)
+        await look(system.getByText('Rows imported per second'), 4)
+        await look(system.getByRole('heading', { name: 'Services' }), 0.5)
+        await system.mouse.wheel(0, 420)
+        await sleep(5)
         await say('Now a whole country', 'Each account is reconciled by itself. While work waits, more workers start.')
         let first = true
         while (done === undefined && !wrong) {
