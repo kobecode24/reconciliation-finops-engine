@@ -241,6 +241,8 @@ const MONTH = [
 const RIDDLES = [['VW LEASING', 'Volkswagen Financial Services'], ['MTRPLTN OFC SPLY', 'Metropolitan Office Supply'], ['BKR MCHNBAU', 'Becker Maschinenbau'],
     ['STDTWRKE MUC', 'Stadtwerke München'], ['NTL GRID GAS', 'National Grid'], ['GNRL ELCTRC', 'General Electric'], ['DT BAHN FERNV', 'Deutsche Bahn'],
     ['MSFT IRELAND', 'Microsoft Ireland Operations'], ['LUFTHANSA CGO', 'Deutsche Lufthansa']]
+// The largest organizations of the year, as many as fit into a scene
+const ORGANIZATIONS = 300
 let reconciliation, riddle
 
 const scenes = {
@@ -317,42 +319,44 @@ const scenes = {
     },
 
     async real() {
-        if (!existsSync(join(ROOT, 'samples/out/expected.json'))) await run('python3', [join(ROOT, 'samples/large.py')], { cwd: ROOT, maxBuffer: 1e8 })
-        const { files, source } = JSON.parse(readFileSync(join(ROOT, 'samples/out/expected.json')))
-        const [ledger, bank] = ['ERP', 'BANK'].map(side => files.filter(file => file.side === side).reduce((sum, file) => sum + file.rows, 0))
-        await say('Now with real data', `${number(ledger)} real payments, published by the ${source.publisher.split(',')[0]}. A script derived the bank statement from them, with ${number(bank)} rows, and hid errors in it. The AI is off: this is only for the rules.`)
-        // samples/reconcile.py, but with the addresses and the certificate of this cluster
+        const folder = 'samples/real-volume/tse/out/2023'
+        if (!existsSync(join(ROOT, folder, 'cases.json'))) await run('python3', [join(ROOT, 'samples/real-volume/tse/cases.py')], { cwd: ROOT, maxBuffer: 1e8 })
+        const chosen = JSON.parse(readFileSync(join(ROOT, folder, 'cases.json'))).cases.slice(0, ORGANIZATIONS)
+        const [bank, ledger] = ['bankRows', 'ledgerRows'].map(side => chosen.reduce((sum, one) => sum + one[side], 0))
+        await say('Now a whole country', `${number(chosen.length)} party organizations in Brazil in 2023: ${number(bank)} rows from their banks, and ${number(ledger)} payments that they declared themselves. `
+            + 'The electoral court publishes both. The AI is off: this is only for the rules.')
+        // samples/check.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
-            + 'sys.argv = ["reconcile"]; runpy.run_path("samples/reconcile.py", run_name="__main__")'
+            + `sys.argv = ["check", "${folder}", "--cases", "${chosen.length}"]; runpy.run_path("samples/check.py", run_name="__main__")`
         const start = Date.now()
         let done, wrong
         const work = run('python3', ['-c', program], { cwd: ROOT, env: { ...process.env, GATEWAY: URL, KEYCLOAK: LOGIN.replace('/realms/finops', '') } })
             .then(result => { done = result.stdout }, error => { wrong = error })
         let first = true
         while (done === undefined && !wrong) {
-            let rows, state
             try {
-                [rows, state] = (await sql("SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches b JOIN accounts a ON a.id = b.account_id "
-                    + "WHERE a.name = (SELECT max(name) FROM accounts WHERE name LIKE '" + source.name.replaceAll("'", "''") + "%')), (SELECT count(*) FROM reconciliation_runs WHERE status = 'MATCHING')")).split('|')
+                const since = `created_at > to_timestamp(${start / 1000})`
+                const [rows, finished] = (await sql(`SELECT (SELECT coalesce(sum(total_records), 0) FROM reconciliation_batches WHERE ${since}), `
+                    + `(SELECT count(*) FROM reconciliation_runs WHERE ${since} AND status IN ('AWAITING_REVIEW', 'COMPLETED'))`)).split('|')
                 await screen.evaluate(all => window.showCluster(...all), [await machines(), [
-                    ['Ledger, as published', `${number(ledger)} rows`], ['Bank statement, derived', `${number(bank)} rows`], ['Imported', `${number(rows)} rows`],
-                    ['At the moment', Number(state) ? 'matching' : 'importing'], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`],
-                    ['Memory of a worker', '1.5 GB', 'at most']]])
+                    ['From the banks', `${number(bank)} rows`], ['Declared by the parties', `${number(ledger)} rows`], ['Imported', `${number(rows)} rows`],
+                    ['Reconciled', `${finished} of ${chosen.length} accounts`], ['Since the start', `${Math.round((Date.now() - start) / 1000)} s`]]])
             } catch (error) { if (first) throw error } // one question without an answer must not cost the scene
             if (first) { await show(screen); await sleep(5); await at(16); first = false }
-            if (Number(state) && speed === 16) await at(60) // the longest part, and there is little to see
             await sleep(1)
         }
         await work
         if (wrong) throw wrong
+        console.log(done)
         await at(1)
-        const counted = Object.fromEntries([...done.matchAll(/^ok\s+(.+): ([\d,]+)$/gm)].map(([, name, value]) => [name, value]))
-        const [, upload, matching] = done.match(/import (\d+) s, matching (\d+) s/)
-        await say('Every number is as expected', 'The script knows the right answer: swapped digits, missing and doubled payments, fees.')
-        await card(`${number(ledger + bank)} rows in ${Math.floor((+upload + +matching) / 60)} min ${(+upload + +matching) % 60} s`,
-            'Uses data of the City of Chicago (data.cityofchicago.org) that was modified for this purpose. The city makes no claims about its content or accuracy.', [
-            [counted.matches, 'matches found'], [counted['matches with a wrong amount'], 'of them with a wrong amount, all found'],
-            [counted['open rows'], 'open rows, all of them rightly'], [`${upload} s + ${matching} s`, 'import and matching, while everything else was running']], 6)
+        const { count, seconds } = JSON.parse(readFileSync(join(ROOT, 'samples/out/check.json')))
+        const right = count['proven right'], percent = (part, whole) => `${(100 * part / whole).toFixed(1)} %`
+        await say('Checked against answers that the system does not see', 'The same document number and the same registration number of the company on both sides: these two belong together.')
+        await card(`${number(bank + ledger)} real rows in ${Math.floor(seconds / 60)} min ${seconds % 60} s`,
+            'Source: Tribunal Superior Eleitoral (TSE), dadosabertos.tse.jus.br, Creative Commons Attribution. Changed: only payments between organizations.', [
+            [percent(right, count.proven), `of ${number(count.proven)} proven payments are matched rightly`], [number(count['proven wrong'] ?? 0), 'of them are matched with another one'],
+            [percent(count['same company'], count['same company'] + count['other company']), `of all matches are the same company`],
+            [percent(count['BANK open'], count['BANK rows']), 'of the bank rows stay open, and a person sees why']], 7)
     },
 
     async load() {

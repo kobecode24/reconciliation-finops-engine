@@ -8,20 +8,77 @@ every match with answers that the system does not see. Level 1, see README.md.
 
 There are two answers. "Proven": the document number and the registration number of the company are the same on both sides,
 so the two belong together. "Same company": only the registration number is the same, so the company is right, and it can
-still be the wrong one of two equal payments. GATEWAY and KEYCLOAK name another system than the local one.
+still be the wrong one of two equal payments. For some bookings the bank names nobody, there it is unknown who is right.
+GATEWAY and KEYCLOAK name another system than the local one.
 """
 import argparse
 import csv
 import json
+import os
 import pathlib
 import random
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-from reconcile import Api, upload
-
 FILES = {"BANK": "bank.csv", "ERP": "ledger.csv"}
+
+GATEWAY = os.environ.get("GATEWAY", "http://localhost:8080")
+KEYCLOAK = os.environ.get("KEYCLOAK", "http://localhost:8180")
+USER = "maker"
+
+
+class Api:
+    def __init__(self):
+        self.login()
+
+    def login(self):
+        form = urllib.parse.urlencode({"grant_type": "password", "client_id": "finops-dashboard", "username": USER,
+                                       "password": USER + "123", "scope": "openid"}).encode()
+        address = f"{KEYCLOAK}/realms/finops/protocol/openid-connect/token"
+        with urllib.request.urlopen(address, form) as response:
+            self.token = json.load(response)["access_token"]
+            self.renew_at = time.time() + 60
+
+    def call(self, method, path, body=None):
+        if time.time() > self.renew_at:
+            self.login()
+        request = urllib.request.Request(f"{GATEWAY}/api/v1{path}", json.dumps(body).encode() if body is not None else None,
+                                         {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}, method=method)
+        try:
+            with urllib.request.urlopen(request) as response:
+                text = response.read()
+                return json.loads(text) if text else None
+        except urllib.error.HTTPError as error:
+            if error.code != 429:
+                raise
+            time.sleep(int(error.headers["Retry-After"]))  # more requests in this minute than one user may send
+            return self.call(method, path, body)
+
+    def wait(self, path, states):
+        while True:
+            try:
+                state = self.call("GET", path)
+                if state["status"] in states:
+                    return state
+            except urllib.error.HTTPError as error:
+                # 404: the worker has not heard of the file yet. The others: it starts again
+                if error.code not in (404, 502, 503, 504):
+                    raise
+            time.sleep(1)
+
+
+def upload(api, account, file, side):
+    ticket = api.call("POST", "/batches/initiate",
+                      {"filename": file.name, "sizeBytes": file.stat().st_size, "accountId": account, "side": side})
+    with file.open("rb") as content:
+        request = urllib.request.Request(ticket["presignedUrl"], content, {"Content-Length": str(file.stat().st_size)}, method="PUT")
+        urllib.request.urlopen(request).close()
+    api.call("POST", f"/batches/{ticket['batchId']}/confirm")
+    return ticket["batchId"]
 
 
 def read(path):
@@ -78,13 +135,12 @@ def judge(folder, case, matches):
     count, rules, wrong = Counter(), defaultdict(Counter), []
     found = {}
     for match in matches:
-        match["proofs"] = {answers[row]["proof"] for row in match["rows"]} & proven.keys()
-        same = len({answers[row]["partner"] for row in match["rows"]}) == 1
+        partners = {answers[row]["partner"] for row in match["rows"]}
+        company = "other company" if len(partners - {""}) > 1 else "company unknown" if "" in partners else "same company"
         rule = match["rule"] + (" (model)" if match["model"] else "")
-        rules[rule]["matches"] += 1
-        rules[rule]["same company"] += same
-        if not same:
-            wrong.append({"case": case["name"], "rule": rule, "why": "other company", "rows": match["rows"]})
+        rules[rule].update(["matches", company])
+        if company == "other company":
+            wrong.append({"case": case["name"], "rule": rule, "why": company, "rows": match["rows"]})
         found.update(dict.fromkeys(match["rows"], match))
     for proof, rows in proven.items():
         groups = {id(found[row]): found[row] for row in rows if row in found}.values()
@@ -99,7 +155,9 @@ def judge(folder, case, matches):
         count[f"proven {result}"] += 1
         for match in together[:1]:
             rules[match["rule"] + (" (model)" if match["model"] else "")]["proven right"] += 1
-    count.update({"matches": len(matches), "proven": len(proven), "same company": sum(rule["same company"] for rule in rules.values())})
+    count.update({"proven": len(proven)})
+    for numbers in rules.values():
+        count.update({name: numbers[name] for name in ("matches", "same company", "other company", "company unknown")})
     for side in FILES:
         rows = [row for row in answers if row[0] == side]
         count[f"{side} rows"] += len(rows)
@@ -139,10 +197,10 @@ def main():
     print(f"{known['source']['name']}, level {known['level']}{', references hidden' if options.hide_references else ''}")
     print(f"{len(cases):,} reconciliations, {count['BANK rows'] + count['ERP rows']:,} rows, {seconds:.0f} s")
     print(f"Proven by a number:  right {share(count['proven right'], count['proven'])}, wrong {count['proven wrong']:,}, open {count['proven open']:,}")
-    print(f"All matches:         same company {share(count['same company'], count['matches'])}")
+    print(f"All matches:         same company {share(count['same company'], count['same company'] + count['other company'])}, unknown for {count['company unknown']:,} more")
     print(f"Open:                bank {share(count['BANK open'], count['BANK rows'])}, ledger {share(count['ERP open'], count['ERP rows'])}")
     for rule, numbers in sorted(rules.items()):
-        print(f"  {rule:20} {numbers['matches']:>8,} matches, same company {numbers['same company'] / numbers['matches']:.1%}")
+        print(f"  {rule:20} {numbers['matches']:>8,} matches, another company in {numbers['other company']:,}")
     generator = random.Random(7)
     result = {"source": known["source"], "level": known["level"], "cases": len(cases), "references hidden": options.hide_references, "seconds": round(seconds),
               "count": dict(count), "rules": rules, "wrong": wrong, "open, 100 of them": generator.sample(still_open, min(100, len(still_open)))}
