@@ -3,15 +3,28 @@
 # minutes, so whoever shows no sign after 20 is broken. Then this one starts without it
 addresses() { getent ahostsv4 "$1" | awk '{ print $1 }' | sort -u; }
 
+sure=0
 until [ "$SECONDS" -gt 1200 ]; do
-    others=$(addresses temporal-members | grep -vxF "$MY_ADDRESS")
-    if [ -z "$(addresses temporal)" ]; then # this one always has an address
+    # First this question, it always has an answer. If the name service only comes back between the two questions, an
+    # empty answer to the other one would mean "nobody else is there". So the good answer has to come three times in a row
+    if [ -z "$(addresses temporal)" ]; then
+        sure=0
         echo "the name service does not answer"
-    elif seen=$(psql -tAc "SELECT DISTINCT rpc_address FROM cluster_membership
-                           WHERE last_heartbeat > now() AT TIME ZONE 'UTC' - interval '15 seconds'"); then
-        missing=$(grep -vxF -e "${seen:-nobody}" <<< "$others")
-        [ -z "$missing" ] && echo "others:" ${others:-none} && exit 0
-        echo "no fresh sign of life yet of" $missing
+    else
+        others=$(addresses temporal-members | grep -vxF "$MY_ADDRESS")
+        if seen=$(psql -tAc "SELECT DISTINCT rpc_address FROM cluster_membership
+                             WHERE last_heartbeat > now() AT TIME ZONE 'UTC' - interval '15 seconds'"); then
+            missing=$(grep -vxF -e "${seen:-nobody}" <<< "$others")
+            if [ -z "$missing" ]; then
+                sure=$((sure + 1))
+                [ "$sure" -ge 3 ] && echo "others:" ${others:-none} && exit 0
+            else
+                sure=0
+                echo "no fresh sign of life yet of" $missing
+            fi
+        else
+            sure=0
+        fi
     fi
     sleep 2
 done
