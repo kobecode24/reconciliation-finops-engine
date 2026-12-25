@@ -88,8 +88,8 @@ kubectl -n finops get backups
 `k8s/prove.py restore` deletes a small table, restores the database as it was a moment before into a second cluster, and compares. Measured: 800,004 transactions, ready after 125 seconds.
 The definitions it uses, also the network rules that the second cluster needs, are at the end of that file and are a good start in an emergency.
 
-**No alert watches the archive.** If the changes cannot be written to the bucket, or not fast enough, the log of the database grows until the disk is full, and then the database stops. This is how many files
-are waiting; it should be close to 0:
+**If the archive falls behind**, the log of the database grows until the disk is full, and then the database stops. The alert [DatabaseLogPilesUp](alerts.md#databaselogpilesup) fires before that. This is how
+many files are waiting; it should be close to 0:
 
 ```bash
 kubectl -n finops exec -c postgres postgres-1 -- psql -tAc "SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'"

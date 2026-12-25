@@ -77,6 +77,23 @@ All connections are in use and requests wait.
 
 See [database failover](database-failover.md). The services connect again by themselves.
 
+## DatabaseLogPilesUp
+
+The database keeps more than 4 GB of its log (`pg_wal`), normal is at most 2. In the cluster it keeps every file until the archive has it. When the disk is full, the database stops.
+**Never delete files in `pg_wal` by hand.** That breaks the database.
+
+1. Does archiving fail? Run this twice, a minute apart, on the pod with the role `primary` ([how](database-failover.md#in-kubernetes)):
+
+   ```sql
+   SELECT archived_count, failed_count, last_failed_wal, last_failed_time FROM pg_stat_archiver;
+   ```
+   ```sql
+   SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready';
+   ```
+2. `failed_count` grows: the file storage does not answer or is full, see [StorageAlmostFull](#storagealmostfull). Archiving goes on by itself as soon as it works again.
+3. It does not grow, but files are waiting: the archive works and is slower than the log. It catches up when the large reconciliation has ended. Start no other large one until then.
+4. The disk is nearly full: in AWS make the volume larger (`storage` in `k8s/overlays/aws/finops/kustomization.yaml`). In the local cluster it is the disk of your computer, so free some space there.
+
 ## StorageAlmostFull
 
 New uploads are refused before long, with *507* if the disk is full or *400* if the bucket has reached its limit. Files that are being processed are not affected.
