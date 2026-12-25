@@ -1,0 +1,3 @@
+# Raw downloads and prepared files stay out of Git
+.cache/
+out/
