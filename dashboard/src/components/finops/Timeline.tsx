@@ -45,7 +45,7 @@ function AiResult({ ai }: { ai: { questions: Measured; suggestions: Measured; ac
     const suggestions = number(ai.suggestions)
     return (
         <>
-            {questions === undefined ? 'How many questions were asked is not measured, because another reconciliation asked at the same time.'
+            {questions === undefined ? 'How many questions were asked is not measured, because other reconciliations may have asked at the same time.'
                 : questions === 0 ? 'No new question was asked.' : `${questions} ${questions === 1 ? 'question' : 'questions'} answered by the model.`}
             {suggestions !== undefined && ` ${suggestions === 0 ? 'No match' : suggestions === 1 ? '1 match' : `${suggestions} matches`} suggested, ${number(ai.accepted) ?? 0} accepted so far.`}
         </>
