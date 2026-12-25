@@ -11,6 +11,12 @@ resources:
 configurations: [../../../services/names.yaml]
 configMapGenerator:
   - name: global-config
+    # A change makes a new copy with another name. The old one has to stay: a version of the worker that still waits for a
+    # review could not start again without it, and the review would hang for ever. About 2 KB for each change
+    options:
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false
+        argocd.argoproj.io/compare-options: IgnoreExtraneous
     literals:
       - DASHBOARD_URL=https://finops.localhost:8443
       - CORS_ALLOWED_ORIGINS=https://finops.localhost:8443

@@ -11,6 +11,12 @@ configMapGenerator:
   - name: settings
     envs: [../settings.env]
   - name: global-config
+    # A change makes a new copy with another name. The old one has to stay: a version of the worker that still waits for a
+    # review could not start again without it, and the review would hang for ever. About 2 KB for each change
+    options:
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false
+        argocd.argoproj.io/compare-options: IgnoreExtraneous
     literals:
       - DASHBOARD_URL=https://DOMAIN
       - CORS_ALLOWED_ORIGINS=https://DOMAIN
