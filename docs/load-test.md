@@ -63,7 +63,9 @@ account that we found has a million of them. 1% have no counterpart. Every run f
 The table is from 2026-12-23. **Repeated on 2026-12-25**, on another machine of the same size and with all later changes: 1,000,000 transactions in **1 min 53 s** (import 26 s, matching 88 s), 8,826 per second.
 Four runs with 500,000 gave 8,111 to 10,812 per second. How much of the difference comes from the machine and how much from the changes was not examined.
 
-**The goal of 10,000 per second is missed** with a million transactions, in both measurements. The worker had a heap of 768 MB in all runs. The matching itself is fast; the time
+**With the improved matching, also on 2026-12-25:** 90 s (11,118 per second) with a nearly empty database, and 101 s (9,859) with 3.2 million transactions in it.
+
+**The goal of 10,000 per second** was missed at first. Now it is reached with a nearly empty database and just missed with a full one. The worker had a heap of 768 MB in all runs. The matching itself is fast; the time
 goes into writing the results: a matched pair means three new rows and two changed ones. What made it faster:
 
 - The option that sends many rows in one statement was part of the database URL, and every environment replaces that URL.
@@ -91,8 +93,8 @@ Bank statements and books of [real accounts](../samples/README.md#how-right-are-
 | | Rows | Time |
 |---|---|---|
 | All 3,544 accounts of 2023, each reconciled by itself, 8 at a time, from the upload to the result | 393,478 | 16 min 6 s |
-| The 20 largest accounts of 2022 in one run (`k6/throughput.py`) | @@T1@@ |
-| Only the import of bank statements, 3 files | 1,844,397 | 42 s |
+| The 19 largest accounts of 2022 in one run (`k6/throughput.py`) | 102,450 | 42 and 45 s |
+| Only the import of bank statements, 3 files | 2,018,605 | 54 s |
 | Only the import, in the cluster, 40 files, 2 to 6 workers | 800,000 | 5 min 3 s |
 
 **Many small accounts cost more than one large one.** Each reconciliation is about 0.27 seconds of work for the whole system, however few rows it has: two files, two imports, a run, an audit log.
