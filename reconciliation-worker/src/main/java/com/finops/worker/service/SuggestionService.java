@@ -84,7 +84,9 @@ public class SuggestionService {
         List<Item> open = openItems(runId);
         List<Item> questions = open.stream()
                 .filter(item -> item.side() == Side.BANK && item.amount().abs().compareTo(minAmount) >= 0)
-                .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::id))
+                // Equal payments in the order of their references: ids are random, and the result must be the same every time
+                .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::date)
+                        .thenComparing(item -> String.valueOf(item.reference())).thenComparing(Item::id))
                 .limit(maxItems).toList();
         List<Item> ledger = new ArrayList<>(open.stream().filter(item -> item.side() == Side.ERP).toList());
 
