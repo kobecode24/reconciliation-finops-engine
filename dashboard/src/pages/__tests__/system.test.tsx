@@ -122,7 +122,15 @@ describe('the timeline of a run', () => {
     })
 
     it('says when the steps are forgotten', async () => {
-        show({ ...timeline, state: 'NOT_MEASURED', measuredAt: null, steps: [] })
+        show({ ...timeline, state: 'NOT_MEASURED', steps: [] })
         expect(await screen.findByText('The steps are not known')).toBeVisible()
+    })
+
+    it('asks again soon if there was no answer yet', async () => {
+        show({ ...timeline, state: 'NOT_MEASURED', measuredAt: null, steps: [] })
+        expect(await screen.findByText('No answer yet')).toBeVisible()
+        answer({ '/runs/r1/timeline': timeline })
+        expect(await screen.findByText('Matching with the rules', {}, { timeout: 4_500 })).toBeVisible()
+        expect(screen.queryByText('No answer yet')).toBeNull()
     })
 })
