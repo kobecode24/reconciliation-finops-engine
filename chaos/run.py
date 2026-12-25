@@ -6,31 +6,56 @@ lost or doubled. Results: docs/chaos-report.md
 
 A failure has passed when nothing is lost and everything has healed afterwards, see not_healed() in cluster.py.
 Needs the cluster of "make cluster". Changes nothing outside of it.
+
+The files are real: payments of the City of Chicago to organizations, from its books. There is only this one side, so they are
+imported and not matched. The first time they are downloaded, see samples/real-volume/chicago.
 """
+import csv
+import functools
+import io
 import json
+import pathlib
 import subprocess
 import sys
 import time
 import urllib.error
+from decimal import Decimal
 
 from cluster import Client, kubectl, node_of, primary, sql, wait_until_healed
+
+REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume"
+sys.path.insert(0, str(REAL))
+from slices import Slices  # noqa: E402
 
 FILES, ROWS = 6, 20_000
 
 
+@functools.cache
+def slices():
+    source = REAL / "chicago"
+    if not list(source.glob("out/rows-*.csv")):
+        subprocess.run([sys.executable, str(source / "prepare.py")], check=True)
+    return Slices(ROWS, source / "out")
+
+
 def statement(number):
-    return ("date,amount,reference\n" + "\n".join(f"2026-03-{1 + i % 28:02},{i + 1}.{number:02},R{number}-{i}" for i in range(ROWS))).encode()
+    """The same payments for the same number, and none of them in two files."""
+    return slices().file(number)
+
+
+def total(content):
+    return sum(Decimal(row["amount"]) for row in csv.DictReader(io.StringIO(content.decode())))
 
 
 def process_files_while(break_it):
     """Uploads files, breaks something as soon as the first one is being processed, and waits for all."""
     client = Client()
-    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "EUR"})["id"]
-    batches = [client.upload(f"chaos-{i}.csv", statement(i), account) for i in range(FILES)]
+    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "USD"})["id"]
+    batches = [client.upload(f"chaos-{i}.csv", statement(i), account, side="ERP") for i in range(FILES)]
     unfinished = sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}' AND status <> 'IMPORTED'")
     broken = time.time()
     break_it()
-    late = client.upload("chaos-late.csv", statement(FILES), account)  # does it still accept work?
+    late = client.upload("chaos-late.csv", statement(FILES), account, side="ERP")  # does it still accept work?
     states = {}
     while len(states) < FILES + 1 and time.time() - broken < 600:
         for batch in [*batches, late]:
@@ -50,12 +75,16 @@ def process_files_while(break_it):
         "all events delivered after seconds": round(delivered),
         "files imported": sum(state == "IMPORTED" for state in states.values()), "files": FILES + 1,
         "rows": int(sql(f"SELECT count(*) FROM transactions WHERE {where}")), "rows expected": (FILES + 1) * ROWS,
-        "rows doubled": int(sql(f"SELECT count(*) - count(DISTINCT (batch_id, row_number)) FROM transactions WHERE {where}")),
+        # Real payments can look the same, so every row has the number that it had in the download
+        "rows doubled": int(sql(f"SELECT count(*) - count(DISTINCT raw_data->>'row') FROM transactions WHERE {where}")),
+        "sum of the amounts": str(Decimal(sql(f"SELECT sum(amount) FROM transactions WHERE {where}")).quantize(Decimal("0.01"))),
+        "sum expected": str(sum(total(statement(i)) for i in range(FILES + 1)).quantize(Decimal("0.01"))),
         "files in the audit log": int(sql(audited)),
         "events left in the outbox": int(sql("SELECT count(*) FROM outbox_events")),
     }
     result["passed"] = (result["files imported"] == result["files"] == result["files in the audit log"]
-                        and result["rows"] == result["rows expected"] and not result["rows doubled"] and not result["events left in the outbox"])
+                        and result["rows"] == result["rows expected"] and not result["rows doubled"] and not result["events left in the outbox"]
+                        and result["sum of the amounts"] == result["sum expected"])
     return result
 
 
@@ -127,20 +156,20 @@ def storage():
         kubectl("exec", "minio-0", "--", "sh", "-ec", 'mc alias set here http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc '
                 + " ".join(command))
     client = Client()
-    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "EUR"})["id"]
-    before = client.upload("before.csv", statement(1), account)
+    account = client.post("/accounts", {"name": f"Chaos {time.time():.0f}", "currency": "USD"})["id"]
+    before = client.upload("before.csv", statement(1), account, side="ERP")
     client.wait_for(f"/batches/{before}", ("IMPORTED", "FAILED"))
     limit("quota set here/finops-batches --size 1KiB")
     time.sleep(2)
     try:
-        client.upload("refused.csv", statement(2), account)
+        client.upload("refused.csv", statement(2), account, side="ERP")
         refused = None
     except urllib.error.HTTPError as error:
         refused = f"{error.code} {error.read().decode(errors='replace').split('<Code>')[-1].split('<')[0]}"
     finally:
         limit("quota clear here/finops-batches")
     time.sleep(2)
-    after = client.upload("after.csv", statement(3), account)
+    after = client.upload("after.csv", statement(3), account, side="ERP")
     states = [client.wait_for(f"/batches/{batch}", ("IMPORTED", "FAILED")) for batch in (before, after)]
     count = int(sql(f"SELECT count(*) FROM reconciliation_batches WHERE account_id = '{account}'"))
     return {"upload to the full storage": refused, "files before and after": states, "files known": count,
