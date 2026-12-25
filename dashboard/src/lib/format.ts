@@ -1,4 +1,5 @@
-import { BREAK_REASONS, type Break, type Match } from '@/api/types'
+import { formatCurrency } from './currency'
+import { BREAK_REASONS, type Break, type Match, type Side } from '@/api/types'
 
 export const formatTime = (value: string | null) =>
     value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -52,4 +53,18 @@ export function nextReset(at: string, now: Date): Date {
 export function reasonOf({ reason, side }: Pick<Break, 'reason' | 'side'>): string {
     if (reason === 'SURPLUS') return side === 'BANK' ? 'Paid more often than booked' : 'Booked more often than paid'
     return BREAK_REASONS[reason] ?? reason
+}
+
+/**
+ * What does not fit in a match: the amount and the days. The rules may accept both, but a person who decides has to
+ * know. With several entries on a side the two days that are farthest apart count.
+ */
+export function mismatches(match: Pick<Match, 'residual' | 'currency' | 'members'>): string[] {
+    const days = (side: Side) => match.members.filter((member) => member.side === side).map((member) => Date.parse(member.date) / 86_400_000)
+    const [bank, ledger] = [days('BANK'), days('ERP')]
+    const apart = bank.length && ledger.length ? Math.max(Math.max(...bank) - Math.min(...ledger), Math.max(...ledger) - Math.min(...bank)) : 0
+    return [
+        ...(/[1-9]/.test(match.residual) ? [`Difference ${formatCurrency(match.residual, match.currency)}`] : []),
+        ...(apart > 0 ? [`${apart} ${apart === 1 ? 'day' : 'days'} apart`] : []),
+    ]
 }

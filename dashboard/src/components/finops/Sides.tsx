@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { type Break, type Match, type Side } from '@/api/types'
-import { formatDay, reasonOf, RULE_NAMES } from '@/lib/format'
+import { formatDay, mismatches, reasonOf, RULE_NAMES } from '@/lib/format'
 import { Button } from '@/components/ui'
 import { Amount } from './shared'
 
@@ -103,6 +103,8 @@ export function PairRow({ match, name, below }: { match: Match; name?: ReactNode
         <Row kind={todo ? 'todo' : 'done'} bank={of(match, 'BANK')} ledger={of(match, 'ERP')} name={name} below={below} reason={
             <span className={todo ? 'font-semibold text-todo' : 'text-muted-foreground'}>
                 {match.status === 'UNMATCH_PROPOSED' ? 'Take apart?' : match.rule === 'AI' ? `AI, ${match.confidence}% sure` : RULE_NAMES[match.rule]}
+                {/* Where it is decided, the same stands next to the buttons. In a finished match some days are normal */}
+                {!below && mismatches(match).filter((fact) => todo || fact.startsWith('Difference')).map((fact) => <span key={fact} className="block font-normal">{fact}</span>)}
             </span>
         } />
     )

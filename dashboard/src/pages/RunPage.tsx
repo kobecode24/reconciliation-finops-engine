@@ -10,9 +10,8 @@ import { Timeline } from '@/components/finops/Timeline'
 import { useAuth } from '@/hooks/useAuth'
 import { Button, Card, Dialog, Empty, ErrorNote, Loading, PageHeader, Paging, StatusBadge } from '@/components/ui'
 import { CHECKERS, MAKERS } from '@/lib/constants'
-import { formatCurrency } from '@/lib/currency'
 import { useUserName } from '@/hooks/useLookups'
-import { RULE_NAMES, formatTime, runTitle } from '@/lib/format'
+import { RULE_NAMES, formatTime, mismatches, runTitle } from '@/lib/format'
 import { linkClass } from '@/lib/styles'
 
 /** Part of the keys of the lists, so that they are loaded again together with the numbers above them. */
@@ -219,7 +218,7 @@ function MatchDialog({ match, onClose, onUnmatch }: { match: Match; onClose: () 
                         </li>
                     ))}
                 </ul>
-                <p className="flex justify-between gap-4"><span>Difference</span><span className="font-semibold">{formatCurrency(match.residual, match.currency)}</span></p>
+                <p className="font-semibold">{mismatches(match).join(', ') || 'Same amount, same day'}</p>
                 {match.reason && <p className="text-muted-foreground">{match.reason}</p>}
                 {match.decidedBy && <p className="text-muted-foreground">Decided by {userName(match.decidedBy)}, {formatTime(match.decidedAt)}{match.decisionNote && `: ${match.decisionNote}`}</p>}
                 {onUnmatch && <div className="flex justify-end"><Button onClick={onUnmatch}>Take apart</Button></div>}
