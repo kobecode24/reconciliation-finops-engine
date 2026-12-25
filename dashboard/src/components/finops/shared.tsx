@@ -21,7 +21,7 @@ export function MatchMembers({ match }: { match: Match }) {
                     <p className="mb-1 text-xs font-medium text-muted-foreground">{side === 'BANK' ? 'Bank' : 'Ledger'}</p>
                     <ul className="space-y-1">
                         {match.members.filter((member) => member.side === side).map((member) => (
-                            <li key={member.id} title={`${member.fileName}, line ${member.rowNumber}`} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                            <li key={member.id} title={`${member.fileName}, row ${member.rowNumber}`} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
                                 <div className="flex justify-between gap-3">
                                     <span className="truncate font-medium">{member.counterparty ?? member.reference ?? '—'}</span>
                                     <Amount value={member.amount} currency={member.currency} />
