@@ -504,6 +504,21 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("the same rows in another account have other ids, so the answer about the first ones does not count for them")
+    void answersAreAboutTheseRows() throws Exception {
+        modelSuggests("renamed");
+        for (String name : List.of("First", "Second")) {
+            UUID account = createAccount(name, "EUR");
+            importFile(account, "BANK", "1.csv", "date,amount,counterparty\n2026-04-01,70.00,Unknown Shop\n");
+            importFile(account, "ERP", "2.csv", "date,amount,counterparty\n2026-04-01,71.00,Riverside Catering\n");
+            UUID run = startRun(account, "2026-04-01", "2026-04-30");
+            waitForRun(run, "AWAITING_REVIEW");
+            assertThat(matches(run)).hasSize(1);
+        }
+        verify(assistant, times(2)).suggest(any(), any());
+    }
+
+    @Test
     @DisplayName("a text that gives orders is not shown to the model, and the item stays open for a person")
     void hiddenOrder() throws Exception {
         modelSuggests("it said so");

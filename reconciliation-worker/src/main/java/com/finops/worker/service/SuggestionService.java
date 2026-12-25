@@ -142,7 +142,7 @@ public class SuggestionService {
             return shortForm;
         }
         String everything = assistant.orElseThrow().instructions() + question;
-        Optional<AnswerCache.Answer> known = cache.find(everything, model);
+        Optional<AnswerCache.Answer> known = cache.find(everything, model).filter(answer -> answer.isAbout(candidates));
         if (known.isPresent()) {
             count("cached");
             return known.get().suggestion(candidates, model);

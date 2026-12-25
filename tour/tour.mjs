@@ -246,11 +246,16 @@ const scenes = {
     },
 
     async books() {
-        // A colleague is already done with uploading another account. The model thinks about it while we look at this one
+        // A colleague has already uploaded another account. The model thinks about it first: a small computer cannot do both at once
         const known = await sql("SELECT name FROM accounts")
         const other = month(FOR_THE_AI.find(folder => !known.includes(month(folder).name)) ?? '')
         if (!other) throw new Error('This cluster has seen all months with work for the AI. Start a new one: make cluster-down cluster')
         suggestions = { folder: other.folder, run: await python(`print(cluster.Client().reconcile("${other.folder}"))`) }
+        for (let state = ''; state !== 'AWAITING_REVIEW'; await sleep(3)) {
+            state = await sql(`SELECT status FROM reconciliation_runs WHERE id = '${suggestions.run}'`).catch(() => '')
+            if (['COMPLETED', 'FAILED'].includes(state)) throw new Error('The model suggested nothing')
+        }
+        await recover()
         const { folder, from, to, bankRows, ledgerRows } = month('a-2025-07')
         await show(await person('maker'))
         await say('One real account in Brazil', 'The bank reported what was paid, and the owner of the account declared what was bought. Two sides, from two hands.', 2)
@@ -289,10 +294,6 @@ const scenes = {
 
     async review() {
         const checker = await person('checker')
-        for (let state = ''; state !== 'AWAITING_REVIEW'; await sleep(2)) {
-            state = await sql(`SELECT status FROM reconciliation_runs WHERE id = '${suggestions.run}'`)
-            if (['COMPLETED', 'FAILED'].includes(state)) throw new Error('The model suggested nothing')
-        }
         await checker.goto(`${URL}/review?run=${suggestions.run}`)
         const ai = checker.getByRole('article', { name: 'AI' }).filter({ hasText: 'gemma' })
         await expect(ai.first()).toBeVisible()

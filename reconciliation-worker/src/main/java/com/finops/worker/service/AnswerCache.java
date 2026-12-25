@@ -27,6 +27,11 @@ class AnswerCache {
     /** @param candidate null if the model suggested nothing */
     record Answer(UUID candidate, Integer confidence, String reason) {
 
+        /** The same rows, imported a second time, make the same question, but the partner has another id then. */
+        boolean isAbout(List<Item> candidates) {
+            return candidate == null || candidates.stream().anyMatch(item -> item.id().equals(candidate));
+        }
+
         Optional<Suggestion> suggestion(List<Item> candidates, String model) {
             return candidates.stream().filter(item -> item.id().equals(candidate)).findFirst()
                     .map(item -> new Suggestion(item, confidence, reason, model));
@@ -41,6 +46,8 @@ class AnswerCache {
     }
 
     void store(String question, String model, Optional<Suggestion> suggestion) {
+        jdbc.sql("DELETE FROM ai_answers WHERE question = :question AND model = :model") // one about other rows
+                .param("question", sha256(question)).param("model", model).update();
         jdbc.sql("""
                         INSERT INTO ai_answers (question, model, candidate, confidence, reason)
                         VALUES (:question, :model, :candidate, :confidence, :reason) ON CONFLICT DO NOTHING""")
