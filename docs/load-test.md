@@ -60,7 +60,10 @@ upload to the finished reconciliation. 1% of the rows have no counterpart. Every
 | 500,000 | 19 s | 64 s | 83 s | **5,998** |
 | **1,000,000** | 40 s | 161 s | **3 min 21 s** | **4,969** |
 
-**The goal of 10,000 per second is missed.** The worker had a heap of 768 MB in all runs. The matching itself is fast; the time
+The table is from 2026-12-23. **Repeated on 2026-12-25**, on another machine of the same size and with all later changes: 1,000,000 transactions in **1 min 53 s** (import 26 s, matching 88 s), 8,826 per second.
+Four runs with 500,000 gave 8,111 to 10,812 per second. How much of the difference comes from the machine and how much from the changes was not examined.
+
+**The goal of 10,000 per second is missed** with a million transactions, in both measurements. The worker had a heap of 768 MB in all runs. The matching itself is fast; the time
 goes into writing the results: a matched pair means three new rows and two changed ones. What made it faster:
 
 - The option that sends many rows in one statement was part of the database URL, and every environment replaces that URL.
