@@ -22,14 +22,8 @@ sys.path.insert(0, str(HERE.parents[1] / "real-pairs" / "tse"))
 import source  # noqa: E402
 
 source.CACHE = HERE.parent / ".cache" / "tse"
-source.KNOWN_SHA256 |= {
-    "extrato_bancario_partido_2022.zip": "7cf214ea179ac9c8ecdc8cde6a591992c71c2a61f3d56627f569ad5b4ca175a6",
-    "prestacao_contas_anual_partidaria_2022.zip": "c2241aba322853822c94b07216fce374ed16ca59e41fd92fe41a87c354eba198",
-}
 YEARS = (2022, 2023, 2024, 2025)
 COLUMNS = ["row", "date", "amount", "counterparty", "reference"]
-# The first digits of a company number are the company, the others its branch. The books often name another branch of the same bank
-COMPANY = 8
 
 
 def money(cents):
@@ -48,10 +42,6 @@ def by_holder(bank, books):
     sides, left_out = collections.defaultdict(lambda: ([], [])), collections.Counter()
     for side, rows in enumerate((bank, books)):
         for row in rows:
-            if row.number == row.holder:
-                left_out["between accounts of the same organization"] += 1
-                continue
-            row.number = row.number[:COMPANY]
             sides[row.holder][side].append(row)
     both = [pair for pair in sides.values() if all(pair)]
     left_out["organizations with only one side"] = len(sides) - len(both)
@@ -76,7 +66,7 @@ def prepare_year(year):
         proofs, answers = source.proven(bank, ledger), []
         for name, side, rows in (("bank", "BANK", bank), ("ledger", "ERP", ledger)):
             write(folder / f"{name}.csv", COLUMNS, [(i, row.date, money(row.cents), row.name, row.reference) for i, row in enumerate(rows, 1)])
-            answers += [(side, i, row.number, proofs.get(row, "")) for i, row in enumerate(rows, 1)]
+            answers += [(side, i, row.company, proofs.get(row, "")) for i, row in enumerate(rows, 1)]
         write(folder / "answers.csv", ["side", "row", "partner", "proof"], answers)
         dates = [row.date for row in bank + ledger]
         cases.append({"name": f"Party account {number:04}", "folder": folder.name, "from": f"{min(dates)}", "to": f"{max(dates)}",

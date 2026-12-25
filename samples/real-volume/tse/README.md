@@ -5,13 +5,13 @@ they declare their books there themselves. The court publishes both. That gives 
 
 | | Rows | Level |
 |---|---|---|
-| `cases.py`: one bank statement and one ledger for each organization and year | 2022: 348,630 + 299,949 in 4,288 cases. 2023: 237,715 + 224,016 in 3,580 cases | **1, both sides are real and come from different hands** |
-| `prepare.py`: only the statements, 2019 to 2025, for tests of the import | 1,840,851 | one real side, nothing is matched |
+| `cases.py`: one bank statement and one ledger for each organization and year | 2022: 298,799 + 272,275 in 4,260 cases. 2023: 195,075 + 198,403 in 3,544 cases | **1, both sides are real and come from different hands** |
+| `prepare.py`: only the statements, 2019 to 2025, for tests of the import | 2,018,605 | one real side, nothing is matched |
 
 ```bash
 python3 samples/real-volume/tse/cases.py                                  # 120 MB to download for two years, then a minute
 python3 samples/check.py samples/real-volume/tse/out/2022 --cases 100     # reconcile the largest ones and check every match
-python3 samples/real-volume/tse/prepare.py                                # 260 MB to download, then half a minute
+python3 samples/real-volume/tse/prepare.py                                # 260 MB to download, then a minute
 python3 samples/real-volume/slices.py --files 40 --rows 20000
 python3 samples/real-volume/import.py samples/real-volume/tse/out
 ```
@@ -24,7 +24,7 @@ Only Python 3.11 is needed. The download goes to `samples/real-volume/.cache/tse
 | Source | Tribunal Superior Eleitoral (TSE), [accounts of the parties](https://dadosabertos.tse.jus.br/dataset/prestacao-de-contas-partidarias-2024), files "Extrato bancário" and "Prestação de contas anual partidária" of each year, downloaded on 2026-12-25 |
 | Licence | Creative Commons Attribution. The publisher names no version. Read at the source on 2026-12-25 |
 | Notice | Source: Tribunal Superior Eleitoral (TSE), dadosabertos.tse.jus.br, Creative Commons Attribution. Changed as written below |
-| SHA-256 | in `prepare.py`, `cases.py` and `../../real-pairs/tse/source.py`. The court makes the files anew every week. If a sum is another one, the script says so and the numbers may change |
+| SHA-256 | in `prepare.py` and `../../real-pairs/tse/source.py`. The court makes the files anew every week. If a sum is another one, the script says so and the numbers may change |
 | `robots.txt` | forbids `/api/` of the portal. The script does not use it, only the files that the pages link to |
 
 ## The cases with two sides
@@ -38,24 +38,25 @@ improving the matching, 2023 for measuring the result.
 - **Same company**: the first 8 digits of the CNPJ are the same. The other digits are the branch. In 2022, 47,976 fees have the same day and amount on both sides, but
   another branch of the same bank.
 - **Proof**: the same company and the same document number, at least 4 digits long without the zeros in front. Amount and date are never used for it.
-  2022 has 62,809 proofs, 2023 has 40,703. 60,450 of those in 2022 are one row on each side, and 97% of them have the same amount to the cent. Why the
+  2022 has 56,085 proofs, 2023 has 33,626. 55,047 of those in 2022 are one row on each side, and 97% of them have the same amount to the cent. Why the
   others differ was not examined. One number can also stand for several payments.
 - **Not every row has a partner.** The books are often incomplete, and most rows with persons are gone, sometimes only on one side.
 
 | 2022 | Rows | |
 |---|---|---|
 | Statement | 930,665 | published |
-| | 478,890 | dropped: a person, or not clearly an organization |
+| | 467,537 | dropped: a person, or not clearly an organization |
+| | 86,758 | dropped: transfer within a party |
 | | 60,427 | dropped: amount of zero |
-| | 1,770 | dropped: neither debit nor credit, or a document number that may name a person |
+| | 1,754 | dropped: neither debit nor credit, or a document number that may name a person |
 | Books | 969,600 | published, money out and in |
 | | 85,005 | dropped: no payment, or received but not as money |
-| | 576,589 | dropped: a person, or not clearly an organization |
-| | 2,024 | dropped: amount of zero, or a document that may name a person |
-| Both | 26,015 | dropped: between accounts of the same organization |
-| | 20,966 | dropped: the organization has only one side |
+| | 573,579 | dropped: a person, or not clearly an organization |
+| | 32,379 | dropped: transfer within a party |
+| | 1,970 | dropped: amount of zero, or a document that may name a person |
+| Both | 19,782 | dropped: the organization has only one side |
 
-The bank names nobody for 36,169 of its own bookings in 2022. They have no name in `bank.csv` and no partner in `answers.csv`: nothing is known there, which does
+The bank names nobody for 36,150 of its own bookings in 2022. They have no name in `bank.csv` and no partner in `answers.csv`: nothing is known there, which does
 not mean that a match is wrong.
 
 **Bank fees** are most of the rows. Counted before any row is dropped: in 2022 the statements have 196,062 debits with a bank on the other side, 186,361 of them of organizations with books:
@@ -71,11 +72,13 @@ not mean that a match is wrong.
 | Rows | |
 |---|---|
 | 5,938,090 | published, for all parties and seven years |
-| 4,093,012 | dropped: the other side is not clearly an organization |
-| 3,906 | dropped: `*` instead of debit or credit, mostly blocked deposits |
-| 227 | dropped: the document number may be the tax number of a person |
-| 94 | dropped: also in the file of an earlier year |
-| **1,840,851** | kept |
+| 3,254,320 | dropped: the other side is a person, or not clearly an organization |
+| 588,385 | dropped: transfer within a party |
+| 60,472 | dropped: amount of zero |
+| 14,976 | dropped: `*` instead of debit or credit, mostly blocked deposits |
+| 1,089 | dropped: the document number may name a person |
+| 243 | dropped: also in the file of an earlier year |
+| **2,018,605** | kept |
 
 A company number (CNPJ) does not prove an organization. Candidates have one for their campaign, and people who work for themselves have one under
 their own name. In 2024 alone, 153,468 rows belong to campaigns. So the name has to say it too. The rule is in
@@ -90,7 +93,7 @@ A debit gets a minus, `1.234,56` becomes `1234.56`, and `31/12/2024` becomes `20
 
 ## How many files
 
-92 files with 20,000 rows, or one import with up to 1,840,851 rows.
+100 files with 20,000 rows, or one import with up to 2,018,605 rows.
 
 ## Measured
 
@@ -109,15 +112,15 @@ What real rows of a bank look like:
 | | Rows |
 |---|---|
 | The other side is one and the same bank, mostly fees | 1,082,244 |
-| The document number is not unique | 711,914 |
-| of them only zeros | at least 34,750 |
-| Looks exactly like an earlier row, the same one up to 661 times | 70,959 |
-| Money in | 120,955 |
-| No document number | 2,784 |
-| Date before 2019, back to 2014 | 213 |
+| The bank names nobody, its own bookings | 374,326 |
+| The document number is not unique | 848,698 |
+| of them only zeros | 92,892 |
+| Looks exactly like an earlier row, the same one up to 1,299 times | 207,289 |
+| Money in | 98,983 |
+| No document number | 41,609 |
+| Date before 2019, back to 2014 | 210 |
 | On a Saturday or Sunday | 64 |
-| Amount of zero | 2 |
-| `¿` in the name, where a letter was lost before the court published it (number of signs) | 292 |
+| `¿` in the name, where a letter was lost before the court published it | 204 |
 
 Because more than half of the rows are with one bank, these files are not like the statement of a normal company. A document number
 means something only within one account.
