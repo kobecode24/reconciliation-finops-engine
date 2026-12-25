@@ -7,21 +7,24 @@ one computer with 4 cores and 16 GB, together with the mesh, Argo CD and the mon
 Each scenario uploads 6 files with 20,000 rows each, breaks something while they are being imported, uploads a 7th file while it is
 broken, and then counts in the database. Before the next scenario it waits until everything has healed.
 
-**The rows are real**: 140,000 payments of the City of Chicago to organizations, from its books ([how they were chosen](../samples/real-volume/chicago/README.md)). There is only
-this one side, so they are imported and not matched. Every row has the number that it had in the download, so a doubled one cannot hide behind another that looks the same, and
-the sum has to be right: 8,666,958,996.13 dollars.
+**The rows are real**: 140,000 rows from bank statements of political parties in Brazil, as the banks sent them to the electoral court ([source and licence](../samples/README.md#the-source),
+level 1, bank side only). They are imported and not matched. Every row has the number that it had in the download, so a doubled one cannot hide behind another that looks the same, and
+the sum has to be right: -183,581,596.21 reais.
 
 | What breaks | All files done after | Everything healed | Rows | Doubled | Sum | In the audit log |
 |---|---|---|---|---|---|---|
-| All workers are killed | 62 s | 10 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
-| One of three Kafka brokers is killed | 22 s | 54 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
-| The main copy of the database is killed | 72 s | 209 s later, one copy had to be built again by hand | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
-| **A whole machine is switched off**, the one with the main database and 30 other pods, and stays off until all files are done | 133 s | 33 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
-| The workers have no network for 40 s | 84 s | 9 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
-| The file storage is full | - | 8 s later | - | - | - | - |
+| All workers are killed | 87 s | 8 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
+| One of three Kafka brokers is killed | 33 s | 7 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
+| The main copy of the database is killed | 58 s | 46 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
+| **A whole machine is switched off**, the one with the main database and 31 other pods, and stays off until all files are done | 146 s | 10 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
+| The workers have no network for 40 s | 66 s | 23 s later | 140,000 of 140,000 | 0 | to the cent | 7 of 7 |
+| The file storage is full | - | 10 s later | - | - | - | - |
 
 All six passed. When the storage is full, uploads are refused, nothing half-finished is left, and it goes on when there is space. No event was left over in any case.
 Another copy of the database takes over about 25 seconds after the main one is killed, 17 of them are the time after which it may be sure that the old one has stopped.
+
+**The same day, some hours before**, with real payments of a city: 62, 22, 72, 133 and 84 s, also nothing lost or doubled. But after the main copy of the database was killed, another copy did
+not come back by itself. It had to be built again by hand, in 36 seconds ([runbook](runbooks/alerts.md#databasecopymissing)). This time that did not happen.
 
 Measured before with generated rows, on two computers: 58 and 70 s for the workers, 35 s for Kafka, 45 and 94 s for the database, 61 s for the network, and 123, 140 and 152 s for a whole
 machine. The longest interruption for a visitor was 76 seconds then. Also there nothing was lost or doubled.

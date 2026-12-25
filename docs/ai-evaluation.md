@@ -53,6 +53,24 @@ The rest got no suggestion. In 26 cases (before: 42) the right partner was not a
 **The rules come first.** Of 150,933 real payments that are on both sides, the rules find 95% of the names similar enough. The model is for the other 5%, and for payments
 whose date or amount does not fit.
 
+**Names from 19 other countries.** 304 cases from the worldwide register of legal entity identifiers ([GLEIF](https://www.gleif.org/en/meta/lei-data-terms-of-use), CC0): the bank side
+gets another name of a company from the register, the ledger its legal name of today. Both names are real, the payment is not (level 2). Asked once, nothing was tuned with them. **94% of the
+suggestions are right (108 of 115), as with the American names, but only 47% of the partners are found (108 of 228).**
+
+| Kind | Cases | Right | Wrong | No suggestion |
+|---|---|---|---|---|
+| language: the name in Latin letters and in Japanese, Chinese, Korean, Hebrew or Cyrillic, or in German and French | 72 | 64 | 0 | 8 |
+| trading: the trading name and the legal name | 63 | 22 | 1 | 40 |
+| earlier: an earlier legal name and the one of today | 93 | 22 | 3 | 68 |
+| none: the right one is not in the list | 76 | 73 | 3 | - |
+
+- The same name in another alphabet works well. The rules cannot do that at all.
+- Earlier names and trading names of small companies are hardly found: 44 of 156. Nobody can guess that "Startmotorn 81 AB" is "BSSK Gruppen AB" today, so no suggestion is right there. If a
+  person decides once, the next payment is found, because decisions are looked up.
+- Of the 7 wrong ones, 3 are Polish names, where the written-out legal form is longer than the name.
+- The companies were drawn at random, so most are small and unknown. Greece was left out, because many companies there have the name of a person. The lists are short, so this does not show how
+  well the right one gets among the 8 candidates.
+
 ## What the real names showed
 
 - **"None of them" was not a normal answer.** If nothing fitted, the model took a candidate in 28 of 70 cases, mostly the first one, and wrote "is the same company". Now a
@@ -135,7 +153,8 @@ Time and memory: four questions each on an otherwise idle machine with 4 cores a
 - **The mix of the kinds is chosen, not found.** Hard cases and "none" are more frequent here than in daily work. 95% is not a rate for your data: the more often the right
   partner is missing, the more suggestions are wrong. How good it is on your data shows *Accepted by people* on the overview dashboard.
 - The real cases are reports to an authority, not bank statements. Real bank texts also have card numbers and shop names, which only the made-up cases have.
-- The real names are American, and nearly all have the same general words. The made-up ones are European and American.
+- The 339 real cases are American, and nearly all have the same general words.
+- The second question is careful: of the 116 names from the register without a suggestion, it stopped 35. And the rules know the legal forms of few countries (GmbH, Ltd, Ltda, ...).
 - The right answer is the id that the receiver wrote. Some write a wrong one, so a case only counts if the payer was once registered under this name or a second receiver wrote
   the same.
 - Attacks have no real source. They stay made up: 2 of 30 orders still get through.
