@@ -65,6 +65,28 @@ class MatchAssistantTest {
         assertThat(assistant.suggest("?", CANDIDATES)).hasValueSatisfying(suggestion -> assertThat(suggestion.reason()).isEqualTo(reason));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            # bank          | same | questions | suggestion
+            Healthineers    | YES  | 2         | true
+            Healthineers    | NO   | 2         | false
+            Healthineers    | what | 2         | false
+            GENERAL ELECTRIC AG | - | 1     | true
+            """)
+    @DisplayName("the choice is checked with the two names alone, unless they are similar enough")
+    void check(String bank, String same, int questions, boolean suggestion) {
+        MatchAssistant once = new MatchAssistant(model, new JsonMapper(), "test-model", 1);
+        when(model.call(any(Prompt.class))).thenReturn(response("{\"analysis\": \"because\", \"candidate\": \"C2\"}"))
+                .thenReturn(response("{\"bank\": \"a\", \"ledger\": \"b\", \"same\": \"%s\"}".formatted(same)));
+        String question = MatchAssistant.question(item(Side.BANK, bank, null, null), CANDIDATES, List.of());
+        assertThat(once.suggest(question, CANDIDATES).isPresent()).isEqualTo(suggestion);
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.captor();
+        verify(model, times(questions)).call(prompts.capture());
+        if (questions == 2) {
+            assertThat(prompts.getValue().getUserMessage().getText()).isEqualTo("Bank statement: Healthineers\nLedger: General Electric");
+        }
+    }
+
     @Test
     void oneDoubtIsEnough() {
         answers("C2", "C1", "C2");

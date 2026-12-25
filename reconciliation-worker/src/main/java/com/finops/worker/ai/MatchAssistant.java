@@ -1,5 +1,6 @@
 package com.finops.worker.ai;
 
+import com.finops.worker.matching.Candidates;
 import com.finops.worker.matching.Item;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -34,6 +35,9 @@ import java.util.stream.Stream;
  * Asks the language model which candidate a bank item belongs to. It only has to recognize the
  * company; everything that can be calculated is checked before.
  *
+ * <p>Its choice is checked: if the names alone do not say it, a second question shows the model only the two names. Among
+ * several candidates it tends to take one even if none is right.
+ *
  * <p>With {@code reconciliation.ai.samples} above 1, only an answer that is repeated counts. Models say "95%
  * confident" also when they guess, but a guess comes out differently each time.
  */
@@ -51,6 +55,8 @@ public class MatchAssistant {
     private static final int MAX_CELL = 140;
     /** "INV-1001", "RE 2026/17" without the "RE", "80273" */
     private static final Pattern NUMBER = Pattern.compile("(?:[A-Za-z]{1,5}-?)?\\d[\\d/-]{2,20}");
+    /** The name of the payment in {@link #question}. No text of a file can add such a line, see {@link #cell}. "-" is no name. */
+    private static final Pattern NAME = Pattern.compile("^Payment\nName: (?!-\n)(.+)\n");
     /** "candidate C1, ", "(C1)", but not the C1 in "INV-C1" */
     private static final Pattern LABEL = Pattern.compile(
             "(?<open> ?\\()?(?:candidate )?(?<![\\w-])C(?<number>\\d)\\b(?<close>\\))?(?<after>[,:]? )?");
@@ -60,6 +66,7 @@ public class MatchAssistant {
     private final String model;
     private final int samples;
     private final String instructions;
+    private final String checkInstructions;
 
     public MatchAssistant(ChatModel chat, JsonMapper json,
                           @Value("${spring.ai.ollama.chat.model}") String model,
@@ -68,8 +75,13 @@ public class MatchAssistant {
         this.json = json;
         this.model = model;
         this.samples = samples;
+        this.instructions = read("prompts/match-assistant.txt");
+        this.checkInstructions = read("prompts/same-company.txt");
+    }
+
+    private static String read(String file) {
         try {
-            this.instructions = new ClassPathResource("prompts/match-assistant.txt").getContentAsString(StandardCharsets.UTF_8);
+            return new ClassPathResource(file).getContentAsString(StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -84,7 +96,7 @@ public class MatchAssistant {
     public Optional<Suggestion> suggest(String question, List<Item> candidates) {
         List<Answer> answers = new ArrayList<>();
         for (int i = 0; i < samples; i++) {
-            Answer answer = ask(question, candidates.size(), i);
+            Answer answer = choose(question, candidates, i);
             // One doubt is enough. This also makes the common "NONE" cost a single answer
             if (answer.candidate().equals(NONE) || i > 0 && !answer.candidate().equals(answers.getFirst().candidate())) {
                 return Optional.empty();
@@ -120,35 +132,60 @@ public class MatchAssistant {
         static final Answer UNUSABLE = new Answer("", NONE);
     }
 
-    Answer ask(String question, int candidates, int sample) {
+    /** The answer to the question, or "NONE" if it does not stand the check. */
+    Answer choose(String question, List<Item> candidates, int sample) {
+        List<String> choices = new ArrayList<>(ids(candidates.size()));
+        choices.add(NONE);
+        Answer answer = ask(instructions, question, sample, 200, Answer.class, Map.of(
+                "analysis", Map.of("type", "string", "maxLength", 200),
+                "candidate", Map.of("type", "string", "enum", choices)))
+                .filter(given -> choices.contains(given.candidate())).orElse(Answer.UNUSABLE);
+        Matcher name = NAME.matcher(question);
+        if (answer.candidate().equals(NONE) || !name.find()) {
+            return answer;
+        }
+        Item chosen = candidate(answer, candidates);
+        return Candidates.sameName(name.group(1), chosen, candidates)
+                || sameCompany(name.group(1), chosen, candidates, sample) ? answer
+                : new Answer("Not the same company in the check: " + answer.analysis(), NONE);
+    }
+
+    private boolean sameCompany(String name, Item chosen, List<Item> candidates, int sample) {
+        String names = "Bank statement: %s\nLedger: %s".formatted(name,
+                cell(Candidates.withoutCommonWords(chosen.name(), candidates)));
+        return ask(checkInstructions, names, sample, 150, Check.class, Map.of(
+                "bank", Map.of("type", "string", "maxLength", 100),
+                "ledger", Map.of("type", "string", "maxLength", 100),
+                "same", Map.of("type", "string", "enum", List.of("YES", "NO"))))
+                .filter(check -> "YES".equals(check.same())).isPresent();
+    }
+
+    /** First the model says who the two are, then it decides. */
+    record Check(String bank, String ledger, String same) {
+    }
+
+    /**
+     * @param fields of the answer. The server enforces them, so the model cannot name anything it was not given
+     * @return empty if the answer cannot be used
+     */
+    private <T> Optional<T> ask(String system, String question, int sample, int length, Class<T> type, Map<String, Object> fields) {
         var options = OllamaChatOptions.builder()
                 .model(model)
                 .temperature(sample == 0 ? 0 : 0.7)
                 .seed(sample)
-                .numPredict(200)
+                .numPredict(length)
                 .disableThinking()
-                .outputSchema(schema(candidates))
+                .outputSchema(json.writeValueAsString(Map.of("type", "object",
+                        "properties", new TreeMap<>(fields), "required", fields.keySet().stream().sorted().toList())))
                 .build();
-        String text = chat.call(new Prompt(List.of(new SystemMessage(instructions), new UserMessage(question)), options))
+        String text = chat.call(new Prompt(List.of(new SystemMessage(system), new UserMessage(question)), options))
                 .getResult().getOutput().getText();
         try {
-            Answer answer = json.readValue(text, Answer.class);
-            return NONE.equals(answer.candidate()) || ids(candidates).contains(answer.candidate()) ? answer : Answer.UNUSABLE;
+            return Optional.ofNullable(json.readValue(text, type));
         } catch (JacksonException | IllegalArgumentException e) {
             log.warn("Unusable answer of {}: {}", model, e.getMessage());
-            return Answer.UNUSABLE;
+            return Optional.empty();
         }
-    }
-
-    /** The server enforces the schema, so the model cannot name anything it was not given. */
-    private String schema(int candidates) {
-        List<String> choices = new ArrayList<>(ids(candidates));
-        choices.add(NONE);
-        return json.writeValueAsString(Map.of("type", "object",
-                "properties", new TreeMap<>(Map.of(
-                        "analysis", Map.of("type", "string", "maxLength", 200),
-                        "candidate", Map.of("type", "string", "enum", choices))),
-                "required", List.of("analysis", "candidate")));
     }
 
     private static List<String> ids(int candidates) {
@@ -161,7 +198,7 @@ public class MatchAssistant {
 
     /** Part of the key of cached answers: other instructions, other answers. */
     public String instructions() {
-        return instructions;
+        return instructions + checkInstructions;
     }
 
     /**
@@ -172,7 +209,8 @@ public class MatchAssistant {
         String words = textOf(bank);
         boolean named = bank.name() != null && !bank.name().isBlank();
         // Without the line if it is empty: "Text: -" was taken as a sign that something does not fit
-        StringBuilder text = new StringBuilder("Payment\nName: %s\n".formatted(cell(bank.name())))
+        StringBuilder text = new StringBuilder("Payment\nName: %s\n".formatted(
+                cell(Candidates.withoutCommonWords(bank.name(), candidates))))
                 .append(named && words.isBlank() ? "" : "Text: %s\n".formatted(cell(words)));
         if (!past.isEmpty()) {
             text.append("\nEarlier decisions for this name\n");
@@ -182,7 +220,8 @@ public class MatchAssistant {
         text.append("\nCandidates\n");
         for (int i = 0; i < candidates.size(); i++) {
             Item item = candidates.get(i);
-            text.append("C%d: %s, invoice %s\n".formatted(i + 1, cell(item.name()), cell(item.reference())));
+            text.append("C%d: %s, invoice %s\n".formatted(i + 1,
+                    cell(Candidates.withoutCommonWords(item.name(), candidates)), cell(item.reference())));
         }
         return text.toString();
     }

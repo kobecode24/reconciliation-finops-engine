@@ -73,7 +73,7 @@ class AiEvaluation {
             }
             boolean asked = chosen.isEmpty();
             for (int i = 0; i < SAMPLES && asked && !chosen.contains(MatchAssistant.NONE); i++) { // like MatchAssistant.suggest
-                MatchAssistant.Answer answer = assistant.ask(question, candidates.size(), i);
+                MatchAssistant.Answer answer = assistant.choose(question, candidates, i);
                 chosen.add(answer.candidate());
                 reasons.add(answer.analysis());
                 first = i == 0 ? System.nanoTime() - start : first;
