@@ -17,7 +17,7 @@ tests:
           - exp_labels: { severity: critical, job: finops-services, service: audit-service }
             exp_annotations:
               summary: "audit-service does not answer"
-              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
+              runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#servicedown
 
   - name: the log of the database is not archived
     interval: 1m
@@ -31,7 +31,7 @@ tests:
           - exp_labels: { severity: critical }
             exp_annotations:
               summary: "The database has 8GiB of log on its disk, because it is not archived fast enough or not at all"
-              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
+              runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
 
   - name: one of three copies of the database comes back, another one is locked and its slot is removed
     interval: 1m
@@ -47,7 +47,7 @@ tests:
           - exp_labels: { severity: warning }
             exp_annotations:
               summary: "Only 1 of 2 other copies of the database follow the main one"
-              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
+              runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
 
   - name: a single event cannot be sent
     interval: 1m
@@ -63,7 +63,7 @@ tests:
           - exp_labels: { severity: critical }
             exp_annotations:
               summary: "An event has been waiting for 25m 0s to be sent to Kafka"
-              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxstuck
+              runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#outboxstuck
 
   - name: the file storage fills up
     interval: 1m
@@ -78,7 +78,7 @@ tests:
           - exp_labels: { severity: critical }
             exp_annotations:
               summary: "The file storage has only 5% left. Without space nobody can upload"
-              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
+              runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
 
   - name: one bad file of a user is no reason to wake anybody, errors of ours are
     interval: 1m

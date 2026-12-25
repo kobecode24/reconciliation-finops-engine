@@ -7,7 +7,7 @@ spec:
   goTemplateOptions: [missingkey=error]
   generators:
     - git:
-        repoURL: &repository https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine.git
+        repoURL: &repository https://github.com/kobecode24/reconciliation-finops-engine.git
         revision: main
         directories:
           - path: k8s/operators/*

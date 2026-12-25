@@ -23,7 +23,7 @@
     <packaging>pom</packaging>
 
     <name>FinOps Reconciliation Engine</name>
-    <description>Distributed FinOps Reconciliation Engine — Event-driven, cloud-native platform
+    <description>Event-driven, cloud-native platform
         for automated financial reconciliation with zero-trust security.</description>
 
     <!-- ═══════════════════════════════════════════════════ -->

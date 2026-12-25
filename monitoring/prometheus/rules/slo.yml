@@ -175,7 +175,7 @@ groups:
       severity: critical
       sloth_severity: page
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (page) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
@@ -196,7 +196,7 @@ groups:
       severity: warning
       sloth_severity: ticket
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
@@ -385,7 +385,7 @@ groups:
       severity: critical
       sloth_severity: page
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (page) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
@@ -406,7 +406,7 @@ groups:
       severity: warning
       sloth_severity: ticket
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
@@ -581,7 +581,7 @@ groups:
       severity: critical
       sloth_severity: page
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (page) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
@@ -602,7 +602,7 @@ groups:
       severity: warning
       sloth_severity: ticket
     annotations:
-      runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+      runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       summary: The error budget of {{ $labels.sloth_slo }} is being used up too fast
       title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.

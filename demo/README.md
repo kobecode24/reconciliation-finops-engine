@@ -49,8 +49,8 @@ nothing else but SSH. Do not add an AAAA record: Docker would hide the address o
 limit.
 
 ```bash
-git clone https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine.git
-cd Distributed-FinOps-Reconciliation-Engine
+git clone https://github.com/kobecode24/reconciliation-finops-engine.git
+cd reconciliation-finops-engine
 demo/demo.sh server demo.example.com
 ```
 

@@ -1,4 +1,4 @@
-# Distributed FinOps Reconciliation Engine
+# FinOps Reconciliation Engine
 
 **Does the bank agree with the books?** Companies upload bank statements and exports of their accounting system. The system finds what belongs together, a local AI model
 proposes the rest, a second person approves, and an audit log records everything. A live page shows what happens in the background.
@@ -78,3 +78,7 @@ make demo
 | [Security tests](docs/security-tests.md) | what was attacked, and what was found |
 | [Runbooks](docs/runbooks/alerts.md) | what to do when an alert fires, also for [Kafka](docs/runbooks/kafka-recovery.md) and the [database](docs/runbooks/database-failover.md) |
 | [Roadmap](docs/ROADMAP.md) | what is done, what is open, and all sources |
+
+## License
+
+The code is under the [MIT license](LICENSE). The sample files and the real payments keep the licences of their sources: [data sets](samples/README.md).

@@ -9,7 +9,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $labels.service }} does not answer"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#servicedown
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#servicedown
 
       - alert: HighErrorRate
         expr: |
@@ -19,7 +19,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $value | humanizePercentage }} of the requests to {{ $labels.service }} fail"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#higherrorrate
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#higherrorrate
 
       - alert: HighLatencyP99
         expr: |
@@ -28,7 +28,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "1% of the requests to {{ $labels.service }} take longer than {{ $value | humanizeDuration }}"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#highlatencyp99
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#highlatencyp99
 
       - alert: HighMemoryUsage
         expr: |
@@ -38,7 +38,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "The heap of {{ $labels.service }} is full, also after a garbage collection"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#highmemoryusage
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#highmemoryusage
 
   - name: finops-database
     rules:
@@ -48,7 +48,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $value }} requests of {{ $labels.service }} wait for a database connection"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasepoolexhausted
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databasepoolexhausted
 
       - alert: DatabaseDown
         expr: pg_up == 0
@@ -56,7 +56,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "PostgreSQL does not answer"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasedown
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databasedown
 
       # Normally it has at most 2 GB (max_wal_size). It stays on the disk until it is archived, and a full disk stops the database
       - alert: DatabaseLogPilesUp
@@ -65,7 +65,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "The database has {{ $value | humanize1024 }}B of log on its disk, because it is not archived fast enough or not at all"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
 
       # In the cluster the two other copies read from the main one, each through a slot. Without a cluster there are none, and no alert
       - alert: DatabaseCopyMissing
@@ -74,7 +74,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "Only {{ $value }} of 2 other copies of the database follow the main one"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
 
       - alert: StorageAlmostFull
         expr: minio_cluster_capacity_usable_free_bytes / minio_cluster_capacity_usable_total_bytes < 0.1
@@ -82,7 +82,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "The file storage has only {{ $value | humanizePercentage }} left. Without space nobody can upload"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#storagealmostfull
 
   - name: finops-messages
     rules:
@@ -94,7 +94,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "A message of {{ $labels.topic }} could not be processed and is in its dead-letter topic"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#deadletterevents
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#deadletterevents
 
       - alert: OutboxBacklog
         expr: max(finops_outbox_pending) > 1000
@@ -102,7 +102,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $value }} events wait to be sent to Kafka"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxbacklog
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#outboxbacklog
 
       - alert: OutboxStuck
         expr: max(finops_outbox_oldest_seconds) > 900
@@ -110,7 +110,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "An event has been waiting for {{ $value | humanizeDuration }} to be sent to Kafka"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#outboxstuck
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#outboxstuck
 
       - alert: KafkaConsumerLag
         expr: sum by (service, topic) (kafka_consumer_fetch_manager_records_lag) > 1000
@@ -118,7 +118,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.service }} is {{ $value }} messages behind on {{ $labels.topic }}"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#kafkaconsumerlag
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#kafkaconsumerlag
 
   - name: finops-business
     rules:
@@ -127,7 +127,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $value | humanize }} failures of the kind '{{ $labels.work }}' in the last hour"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#reconciliationfailing
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#reconciliationfailing
 
       - alert: ImportsStuck
         expr: max(finops_batches_stuck) > 0
@@ -135,7 +135,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $value }} files have been importing for more than 15 minutes"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#importsstuck
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#importsstuck
 
       - alert: LanguageModelUnreachable
         # The second line for a counter that is new, see DeadLetterEvents
@@ -146,4 +146,4 @@ groups:
         labels: { severity: info }
         annotations:
           summary: "The language model does not answer. Runs go on, but without suggestions"
-          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#languagemodelunreachable
+          runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#languagemodelunreachable

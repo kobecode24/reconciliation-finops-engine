@@ -18,7 +18,7 @@ slos:
       name: AvailabilityBudgetBurn
       annotations:
         summary: "The error budget of {{ $labels.sloth_slo }} is being used up too fast"
-        runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#error-budgets
+        runbook_url: https://github.com/kobecode24/reconciliation-finops-engine/blob/main/docs/runbooks/alerts.md#error-budgets
       page_alert:
         labels: { severity: critical }
       ticket_alert:

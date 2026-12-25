@@ -1,5 +1,5 @@
 # ============================================================
-# Distributed FinOps Reconciliation Engine — .gitignore
+# What stays out of Git
 # Covers: Java, Maven, Gradle, Spring Boot, IntelliJ IDEA,
 #         Docker, Terraform, Node.js/React, Env files
 # ============================================================

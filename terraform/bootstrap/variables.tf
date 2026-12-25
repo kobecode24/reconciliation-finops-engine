@@ -7,7 +7,7 @@ variable "region" {
 variable "github_repository" {
   description = "Only workflows of this repository can log in"
   type        = string
-  default     = "kobecode24/Distributed-FinOps-Reconciliation-Engine"
+  default     = "kobecode24/reconciliation-finops-engine"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))

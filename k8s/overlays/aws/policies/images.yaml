@@ -19,7 +19,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subject: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/.github/workflows/ci.yml@refs/heads/main
+              subject: https://github.com/kobecode24/reconciliation-finops-engine/.github/workflows/ci.yml@refs/heads/main
   attestations: [{ name: origin, intoto: { type: https://slsa.dev/provenance/v1 } }]
   validations:
     - expression: images.containers.map(image, verifyAttestationSignatures(image, attestations.origin, [attestors.ci])).all(count, count > 0)

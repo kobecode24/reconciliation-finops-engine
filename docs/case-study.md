@@ -18,7 +18,7 @@ imported rows into the database had no column for the uploader. So the uploader 
 **Why no test saw it.** The tests for approving made their own transactions, and each one set `uploadedBy("analyst-1")`. The tests for the import compared amounts and dates. Nobody
 uploaded a file and then approved something from it.
 
-**Since then.** Fixed in [bc61849](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/bc61849). `ReconciliationIntegrationTest` starts with an uploaded file and
+**Since then.** Fixed in [3baeda2](https://github.com/kobecode24/reconciliation-finops-engine/commit/3baeda2). `ReconciliationIntegrationTest` starts with an uploaded file and
 ends with a decision, against a real database, Kafka and storage. A browser test does the same with two people logged in. *Approve all* still exists, and now checks each one.
 
 ## 2. An audit log without entries
@@ -63,12 +63,12 @@ With 3.3 million transactions the same version took 6.5 seconds.
 
 **Why no test saw it.** A test checks that the sum is right, not how many rows were read for it. And my first load test measured an empty shop.
 
-**Since then.** The totals are kept instead of added up ([f897610](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/f897610)). A run with a million transactions opens in
+**Since then.** The totals are kept instead of added up ([a5bc287](https://github.com/kobecode24/reconciliation-finops-engine/commit/a5bc287)). A run with a million transactions opens in
 45 ms instead of 9.5 s. With 500 users, the failed requests went from 85% to 0% and P99 from 21.9 s to 1.4 s. The goal was 0.5 s, so it is still missed. The [load test](load-test.md)
 now says how much data was in the database.
 
 Later the same thing happened with memory. A million generated rows fitted, 915,066 rows built from real payments did not: their texts are longer. The matching needs less than half of
-the memory now ([8139782](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/8139782)).
+the memory now ([24da1a4](https://github.com/kobecode24/reconciliation-finops-engine/commit/24da1a4)).
 
 ## 5. A database that did not say goodbye
 
@@ -79,11 +79,11 @@ never came, and meanwhile a timer told Temporal every few seconds that all was w
 
 **Why no test saw it.** There was a test for a lost database. It used a proxy that closes the connections, which is the polite version of the failure.
 
-**Since then.** Both sides have time limits ([a7d2ea4](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/a7d2ea4)). `SilentProxy`, about 80 lines, does the
+**Since then.** Both sides have time limits ([2d99328](https://github.com/kobecode24/reconciliation-finops-engine/commit/2d99328)). `SilentProxy`, about 80 lines, does the
 impolite version: connections stay open, and nothing comes through. With it the failure takes seconds to repeat, without a cluster.
 
 The file storage had a rude way of its own. Its connection broke in the middle of a good CSV with 492,000 payments, and the system answered "Line 478404: Not valid CSV" and refused the file for ever. It only did so on
-machines with one processor, like those in the cluster, never on mine ([beafafe](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/beafafe)).
+machines with one processor, like those in the cluster, never on mine ([1269eb2](https://github.com/kobecode24/reconciliation-finops-engine/commit/1269eb2)).
 
 All failures that were tried are in the [chaos report](chaos-report.md).
 
@@ -107,7 +107,7 @@ application, with only one candidate, it obeyed three times out of three. More i
 
 **Why no test saw it.** When only the database is killed, another copy takes over as it should. The test had never taken away everything next to it.
 
-**Since then.** There are two operators on two machines ([3ef1ef0](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/3ef1ef0)). Another copy takes over after 95 seconds.
+**Since then.** There are two operators on two machines ([31dfd2c](https://github.com/kobecode24/reconciliation-finops-engine/commit/31dfd2c)). Another copy takes over after 95 seconds.
 `chaos/run.py machine` switches off a whole machine, with 38 pods on it: 140,000 of 140,000 rows arrive, and none twice.
 
 ## 8. Test data that was too polite
