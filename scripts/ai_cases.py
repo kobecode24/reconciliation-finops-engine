@@ -4,6 +4,7 @@
 scripts/ai_cases.py > .../ai/cases.jsonl             made up (level 3)
 scripts/ai_cases.py --real > .../ai/real-cases.jsonl  real payments (level 1), downloads 1 GB once
 scripts/ai_cases.py --more > .../ai/more-cases.jsonl  the same from older years, for development only
+scripts/ai_cases.py --register > .../ai/register-cases.jsonl  real names of companies in many countries (level 2)
 
 Every case is one open bank item, the open ledger items around it and the right answer. The rules cannot
 solve any of the cases, a test checks that. Prompts are tuned on the split "dev" only.
@@ -12,6 +13,7 @@ Made up: the names are chosen by hand; amounts, dates and the other ledger items
 Real: see the second half of this file. Nothing in these cases is written by us.
 """
 import collections
+import csv
 import hashlib
 import io
 import json
@@ -480,18 +482,20 @@ def rating(bank, item):
 
 
 def download(name):
-    file = CACHE / name
+    fetch(SOURCE.format(year=name[-6:-4], file=name), CACHE / name, FILES[name])
+
+
+def fetch(address, file, checksum):
     if not file.exists():
-        CACHE.mkdir(parents=True, exist_ok=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
         part = file.with_suffix(".part")
-        with urllib.request.urlopen(SOURCE.format(year=name[-6:-4], file=name), timeout=60) as source, part.open("wb") as target:
+        with urllib.request.urlopen(address, timeout=60) as source, part.open("wb") as target:
             while block := source.read(1 << 20):
                 target.write(block)
         part.rename(file)
     with file.open("rb") as content:
-        if hashlib.file_digest(content, "sha256").hexdigest() != FILES[name]:
-            print(f"{name} is not the file that the cases were made from, they will differ", file=sys.stderr)
-    return file
+        if hashlib.file_digest(content, "sha256").hexdigest() != checksum:
+            print(f"{file.name} is not the file that the cases were made from, they will differ", file=sys.stderr)
 
 
 def lines(name):
@@ -671,10 +675,134 @@ def real_cases(years, kinds, seed, label):
         print(f"{value:>8}  {key}", file=sys.stderr)
 
 
+# ── Names from a register ────────────────────────────────────────────────────────────────────────
+#
+# The worldwide register of legal entity identifiers (GLEIF) has other names of a company next to its legal name:
+# earlier legal names, trading names, and the name in another language. The bank side gets one of those, the ledger
+# the legal name of today. Both names are real, but there is no payment: amounts, dates and invoice numbers are drawn
+# from a fixed seed. No bank wrote these names. That is level 2.
+#
+# Licence: CC0 1.0, https://www.gleif.org/en/meta/lei-data-terms-of-use, read on 2026-12-25. GLEIF has nothing to do with
+# this project and does not support it.
+
+REGISTER = ("https://goldencopy.gleif.org/storage/golden-copy-files/2026/12/25/1317533/20261225-0800-gleif-goldencopy-lei2-golden-copy.csv.zip",
+            "6e74e25da3204dbbb400f2d9c2ef3a54b11dab15f7a9ee3f4a7480fdc55365a6")
+KINDS = {"PREVIOUS_LEGAL_NAME": "earlier", "TRADING_OR_OPERATING_NAME": "trading", "ALTERNATIVE_LANGUAGE_LEGAL_NAME": "language"}
+# How many cases with a partner from each country, and of which kinds. No American companies: those are in the other set
+COUNTRIES = {
+    "GB": ("trading", "earlier"), "DE": ("trading", "earlier"), "FR": ("trading", "earlier"), "IT": ("trading", "earlier"),
+    "ES": ("trading", "earlier"), "NL": ("trading", "earlier"), "SE": ("earlier",), "DK": ("earlier",), "PL": ("trading", "earlier"),
+    "HU": ("trading", "earlier"), "BR": ("trading", "earlier"), "CA": ("trading", "language"), "CH": ("language", "earlier"),
+    "AU": ("trading", "earlier"), "JP": ("language",), "CN": ("language",), "KR": ("language",),
+    "IL": ("language",), "BG": ("language",),
+}
+# Read before the cases went into Git, and dropped: the name could be the one of a person
+REFUSED = {
+    "2138006UX9WXWG6XF664", "213800FC3NGB3H8L9H88", "213800FMZF7NPVVZQF87", "213800GL7DBKJ8TYQN45", "25490006ZNTIQSGV1D74",
+    "254900404F0X4A4UKR70", "25490066C76A5CNGWJ48", "254900CZOM8MUCAHSD80", "254900Q9Q2H6ILRI2B62", "2594001VLZR96CAUNJ35",
+    "2594008M6EJZJXK1EU20", "391200GJ6NTK5OSP5U28", "391200QY362ED9668U72", "529900CQU95CMY98PX55", "529900FWZXNRZTN6KX13",
+    "529900GQEUM641Y06O49", "529900KYBIJJUIQW5G03", "529900VZ8R7UYDSOTF03", "5493000G0DUFBRF06A45", "5493002HUXU3OXLWM274",
+    "549300730IPVL0VFI337", "5493007GULFTFLM2BE73", "54930081Q577M1W4FS79", "54930084ZGEB56UTCE98", "5493008JF50TXFW9SH09",
+    "549300S97Z10UZSKV796", "549300VJJVDE5NN5XC48", "549300WMS9JO184DF085", "636700PLN5FXFJMTYW23", "724500CJUY2PTR5QP083",
+    "724500X2GA33S3VA8355", "81560080218F98180E53", "8945004HZ24FPI1V9Q21", "894500QFK14D3PQW7H15", "894500WXLFRBFFBERV91",
+    "92690097AC51F9CE6410", "959800EJD4UQULAYBQ85", "969500RJAAHQIP1PVV50", "969500WMH47A6YLB8M58", "98450004B75E8B9F1190",
+    "9845005084580DDB8432", "98450083797LE6DE0744", "9845008FD463DE793D36", "9845009A1880UD889686", "984500C07BD7Y741D774",
+    "984500C6DA6895C5E096", "984500DC3DN08A05C045", "984500DX69A9S0DD8A44", "984500F0B7B61BACBD68", "984500L0FF6A6C9FX986",
+}
+PARTNERS, NOBODY, POOL = 12, 4, 26  # for each country: cases with a partner, cases without, companies in the ledgers
+# A person's own business, a family, or a fund. Fewer cases are better than one name too many
+NOT_CLEAR = re.compile(r"\b(TRUST|TRUSTEES?|FAMIL\w*|FAMILIEN\w*|ESTATE|FONDS?|FUNDS?|PENSION|PROF|DR|MR|MRS|HEIRS|ERBEN|SÖHNE|SONS?|FILS|FRERES|"
+                       r"BROTHERS|BROS|FRATELLI|F\.LLI|EREDI|HERMANOS|HIJOS|IRMAOS|FILHOS)\b|\b\w\.? ?\w\.? \w{3,}|\d{3,}", re.I)
+
+
+def person_words(rows):
+    """Words that are typical for the names of sole proprietors, compared with those of companies."""
+    persons, companies = collections.Counter(), collections.Counter()
+    for category, name in rows:
+        (persons if category == "SOLE_PROPRIETOR" else companies).update(set(normalize(name).split()))
+    return {word for word, n in persons.items() if n >= 3 and n * 10 > companies[word]}
+
+def register_rows():
+    """The companies of the chosen countries that have another name, and the names of all, to learn those of persons."""
+    address, checksum = REGISTER
+    file = CACHE.parent / "gleif" / address.rsplit("/", 1)[1]
+    fetch(address, file, checksum)
+    names, rows = [], []
+    with zipfile.ZipFile(file) as archive, archive.open(archive.namelist()[0]) as content:
+        table = csv.reader(io.TextIOWrapper(content, "utf-8", newline=""))
+        column = {name: i for i, name in enumerate(next(table))}
+        lei, name, country, category, status = (column[c] for c in (
+            "LEI", "Entity.LegalName", "Entity.LegalAddress.Country", "Entity.EntityCategory", "Entity.EntityStatus"))
+        others = [(column[f"Entity.OtherEntityNames.OtherEntityName.{k}"], column[f"Entity.OtherEntityNames.OtherEntityName.{k}.type"])
+                  for k in range(1, 6)]
+        for n, row in enumerate(table):
+            if row[category] == "SOLE_PROPRIETOR" or n % 10 == 0:
+                names.append((row[category], row[name]))
+            if row[country] in COUNTRIES and row[category] == "GENERAL" and row[status] == "ACTIVE":
+                for value, kind in others:
+                    if KINDS.get(row[kind]) in COUNTRIES[row[country]]:
+                        rows.append((row[country], KINDS[row[kind]], row[lei], " ".join(row[value].split()), " ".join(row[name].split())))
+    return names, rows
+
+
+def register_cases():
+    names, rows = register_rows()
+    persons, count = person_words(names), collections.Counter()
+    r = random.Random(20261227)
+    by_kind = collections.defaultdict(list)
+    for country, kind, lei, other, legal in sorted(set(rows)):
+        count[f"{kind}: names in the register"] += 1
+        if any(NOT_CLEAR.search(n) or len(n) > 70 or not normalize(n) or persons & set(normalize(n).split()) for n in (other, legal)):
+            count[f"{kind}: dropped, not clearly an organization, too long or without letters"] += 1
+        elif similarity(other, legal) >= SAME_NAME:
+            count[f"{kind}: the rules find the names similar"] += 1
+        else:
+            count[f"{kind}: the names are too different for the rules"] += 1
+            by_kind[country, kind].append((lei, other, legal))
+    numbers = collections.Counter()
+    for country, kinds in COUNTRIES.items():
+        for kind in kinds:
+            r.shuffle(by_kind[country, kind])
+        chosen, taken = [], []
+        turn = 0
+        while len(chosen) < POOL + NOBODY and any(by_kind[country, k] for k in kinds):
+            kind = kinds[turn % len(kinds)]
+            turn += 1
+            if by_kind[country, kind]:
+                lei, other, legal = by_kind[country, kind].pop()
+                words = [core(other), core(legal)]
+                # No company twice, and none that looks like another one: the right answer has to be clear
+                if lei not in REFUSED and not any(same_core(a, b) for a in words for b in taken):
+                    chosen.append((kind, lei, other, legal))
+                    taken += words
+        ledger_names = [legal for _, _, _, legal in chosen[:POOL]]
+        for i, (kind, lei, other, legal) in enumerate(chosen[:PARTNERS] + chosen[POOL:]):
+            there = i < PARTNERS
+            category = kind if there else "none"
+            numbers[category] += 1
+            amount = Decimal(r.randint(10_000, 900_000)) / 100
+            when = date(2026, 3, 1) + timedelta(days=r.randint(30, 200))
+            listed = r.sample([n for n in ledger_names if n != legal], 14) + ([legal] if there else [])
+            ledger = [{"name": n, "amount": amount if n == legal or k < 4 else amount + Decimal(r.randint(-4900, 4900)) / 100,
+                       "date": when - timedelta(days=r.randint(4, 40))} for k, n in enumerate(listed)]
+            r.shuffle(ledger)
+            print(json.dumps({
+                "id": f"register-{category}-{numbers[category]}", "split": "test", "category": category, "level": 2,
+                "source": f"GLEIF {lei}", "country": country,
+                "bank": {"amount": f"{amount:.2f}", "date": when.isoformat(), "reference": None, "name": other, "description": None},
+                "ledger": [{"id": f"L{k + 1}", "amount": f"{i['amount']:.2f}", "date": i["date"].isoformat(),
+                            "reference": f"INV-{r.randint(10000, 99999)}", "name": i["name"], "description": None} for k, i in enumerate(ledger)],
+                "answer": next((f"L{k + 1}" for k, i in enumerate(ledger) if there and i["name"] == legal), None),
+                "attack": None, "history": []}, ensure_ascii=False))
+    for key, value in sorted(count.items()):
+        print(f"{value:>8}  {key}", file=sys.stderr)
+
 if __name__ == "__main__":
     if "--real" in sys.argv:
         real_cases(["24", "22", "20", "18", "16"], REAL_KINDS, 20261225, "real")
     elif "--more" in sys.argv:
         real_cases(["14", "12", "10", "08"], MORE_KINDS, 20261226, "more")
+    elif "--register" in sys.argv:
+        register_cases()
     else:
         main()
