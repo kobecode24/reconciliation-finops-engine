@@ -6,7 +6,7 @@ suggestion, the audit log stayed empty, and two of the three ways to match trans
 (I ran them again for this article. All 158 of the dashboard passed. Of those in Java 436 passed, 8 were skipped because they need a language model, and one could not start on that machine.)
 
 I found that out by using the system: start it, upload a file, look at what comes out. Later a load test, a real cluster and an attack tool found more of the same kind.
-These are the seven best ones. They have one thing in common: **every test was right about what it tested.**
+These are the eight best ones. They have one thing in common: **every test was right about what it tested.**
 
 ## 1. Nobody could approve anything
 
@@ -110,6 +110,27 @@ application, with only one candidate, it obeyed three times out of three. More i
 **Since then.** There are two operators on two machines ([3ef1ef0](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/3ef1ef0)). Another copy takes over after 95 seconds.
 `chaos/run.py machine` switches off a whole machine, with 38 pods on it: 140,000 of 140,000 rows arrive, and none twice.
 
+## 8. Test data that was too polite
+
+**What it looked like.** The AI was right in 97% of its suggestions, and a bank statement with 108,093 rows matched its ledger to the last row.
+
+**Why.** I had made both. The names were wrong in the ways that I could think of, and the bank statement was derived from the ledger by a script.
+
+**What real data showed.** I looked for accounts where the bank and the owner of the account publish their side separately. There are not many. In Brazil the electoral court publishes the bank
+statements of political parties and also the books that the parties hand in ([all sources](../samples/README.md)).
+
+| Found | Before | After |
+|---|---|---|
+| "None of these companies" was no normal answer for the AI. With real names it took one anyway | 72% of the suggestions right | 95% |
+| "3M", "HP" and "BP" counted as no name at all, and no name fits everybody. So 3M was matched with whoever had paid the same amount | matched, with "95% sure" | left to the AI or a person |
+| Three fees of 11.00 on one day, and three times 11.00 in the books. Nobody can say which is which, so the rules left all six open, although it makes no difference | 116,727 matches in 4,260 real accounts | 135,846, with fewer wrong companies |
+| One pass compared everything with everything, to convert currencies, also when there was only one | 11 s for the largest real account, 16,816 rows | 2.0 s |
+
+A generated run with a million rows had never been slow in that last way: its amounts and names were too well mixed.
+
+**Since then.** The demo, the film and the tests for load and failures run on real rows, and every file says [how real it is](../samples/README.md). The rules were improved with the accounts of
+2022, and 2023 was measured only once, at the end. The made-up cases stay as well, for what nobody publishes: attacks.
+
 ## What I do differently now
 
 - **One test goes the whole way.** From the uploaded file to the signed report, with two people. It is slow, and it would have found the first three on this list.
@@ -117,4 +138,7 @@ application, with only one candidate, it obeyed three times out of three. More i
 - **Ask of every green result what it would look like if nothing had been tested.** An empty database, a refused request and a method that is never called are all green.
 - **When something breaks in a cluster, make a small test out of it.** Otherwise it comes back.
 
-What is still not proven: no bank file here is an untouched statement of a real account, everything was measured on one machine with four cores, and no company has used it yet.
+- **Get data that somebody else made.** My own knows only my own mistakes.
+
+What is still not proven: the real bank statements come from an authority, in its own CSV format and not in the format of a bank, everything was measured on one machine with four cores, and no
+company has used it yet.
