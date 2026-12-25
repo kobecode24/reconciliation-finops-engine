@@ -18,7 +18,7 @@ broken, and then counts in the database. Before the next scenario it waits until
 
 All six passed. When the storage is full, uploads are refused, nothing half-finished is left, and it goes on when there is space. No event was left over in any case.
 Another copy of the database takes over 23 seconds after the main one is killed, and 95 seconds after its machine is switched off.
-A second run with another machine took 123 seconds, and another copy took over after 75.
+A second run with another machine took 123 seconds, and another copy took over after 75. A third one on another computer took 152 seconds. There the longest interruption for a visitor was 76 seconds.
 
 Before all the mistakes below were fixed, the loss of a machine took 201 seconds, and in the worst run 517. Nothing was lost then either.
 
@@ -86,7 +86,7 @@ The unit and integration tests were green all the time. These only showed in a r
   but it took about 15 minutes. Now the copies are repaired after at most about 10 minutes, and only then the next machine may fail. In AWS the files are in S3.
 - If the machine that fails also held one of the two public entries, some connections hang for about 40 seconds, until Kubernetes notices that it is gone.
 - 16 GB are tight for the cluster with the language model. With too little memory the computer stands still for half a minute while the model loads, and Kubernetes restarts what does not answer, the database too.
-- The times are single measurements, not averages. Only the loss of a machine was measured twice.
+- The times are single measurements, not averages. Only the loss of a machine was measured three times.
 
 ## Repeat it
 

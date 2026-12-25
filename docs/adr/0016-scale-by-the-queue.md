@@ -14,7 +14,11 @@ KEDA asks Temporal every 10 seconds how many tasks are waiting, and starts more 
 
 ## Consequences
 
-- Measured in the local cluster: of 40 files with 800,000 rows, 25 were done when the last upload ended, and the other 15 took 147 seconds more. There were up to 8 workers on 3 machines.
+- More workers come as they should: when 40 files with 800,000 rows arrived at the same moment, their number went from 2 to 7, on three machines.
+- **On one computer that was not faster.** Those 40 files took 408 seconds, without the upload. When they arrived one after the other, 2 to 3 workers needed 179 seconds, with the upload. All machines
+  of the local cluster share four processor cores, and starting five more Java programs kept them busy: between second 64 and second 250 only 7 files were finished. The two tests are
+  not quite the same, because the files arrived differently. So it is proven that the scaling works, and
+  not that it helps. That needs real machines.
 - One more operator. It only looks at our namespace and may read no passwords.
 - If KEDA or Temporal is away, the number of workers should stay as it is: without a number, Kubernetes
   [skips the scaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/). That is from the documentation, we have not tried it.
@@ -23,7 +27,7 @@ KEDA asks Temporal every 10 seconds how many tasks are waiting, and starts more 
 
 - An empty queue does not mean that nobody works any more. If a worker is taken away in the middle of a task, another one starts that task again. So KEDA waits 5 minutes and then takes away one worker per minute.
 - Kubernetes can look at the processors without anything extra. For work that never waits that is the better rule.
-- More workers do not help if the database or the language model is the limit. The upper limit of 8 also protects the connections of the database.
+- More workers do not help if something else is the limit: the database, the language model or, as measured above, the processors they share. The upper limit of 8 also protects the connections of the database.
 
 ## What would change our mind
 
