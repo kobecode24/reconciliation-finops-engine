@@ -92,10 +92,29 @@ def not_healed():
     return missing
 
 
+BUILT_AGAIN = []
+
+
+def build_diverged_copies_again():
+    """
+    The one thing that needs a person, see docs/runbooks/alerts.md#databasecopymissing: a copy of the database has read the end of the
+    old main copy's log from the archive, after another copy had already taken over. The operator locks it and waits.
+    """
+    names = sorted(json.loads(kubectl("get", "cluster", "postgres", "-o", "json"))["status"].get("divergedInstances") or {})
+    for name in names:
+        if name == primary():
+            raise RuntimeError(f"{name} is the main copy, it must not be built again")
+        print(f"  {name} can no longer follow the main copy, so it is built again, like in the runbook", flush=True)
+        kubectl("delete", "pvc", name, "--wait=false")
+        kubectl("delete", "pod", name, "--wait=false")
+        BUILT_AGAIN.append(name)
+
+
 def wait_until_healed(seconds=1200):
     begin, before = time.time(), None
     while True:
         try:
+            build_diverged_copies_again()
             missing = not_healed()
         except RuntimeError as error:
             missing = [str(error).strip().splitlines()[-1]]

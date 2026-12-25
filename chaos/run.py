@@ -4,7 +4,8 @@ lost or doubled. Results: docs/chaos-report.md
 
     chaos/run.py [worker kafka postgres machine network storage]
 
-A failure has passed when nothing is lost and everything has healed afterwards, see not_healed() in cluster.py.
+A failure has passed when nothing is lost and everything has healed afterwards, see not_healed() in cluster.py. One thing does
+not heal alone, and the result says so if it happened, see build_diverged_copies_again().
 Needs the cluster of "make cluster". Changes nothing outside of it.
 
 The files are real: payments of the City of Chicago to organizations, from its books. There is only this one side, so they are
@@ -21,7 +22,7 @@ import time
 import urllib.error
 from decimal import Decimal
 
-from cluster import Client, kubectl, node_of, primary, sql, wait_until_healed
+from cluster import BUILT_AGAIN, Client, kubectl, node_of, primary, sql, wait_until_healed
 
 REAL = pathlib.Path(__file__).resolve().parent.parent / "samples/real-volume"
 sys.path.insert(0, str(REAL))
@@ -186,6 +187,9 @@ def main():
         wait_until_healed()
         result = SCENARIOS[name]()
         result["everything healed, seconds later"] = wait_until_healed()
+        if BUILT_AGAIN:
+            result["copies of the database built again, which needs a person"] = list(BUILT_AGAIN)
+            BUILT_AGAIN.clear()
         failed += not result["passed"]
         print(json.dumps(result, indent=2), flush=True)
     sys.exit(failed)

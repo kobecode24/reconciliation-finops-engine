@@ -67,6 +67,15 @@ groups:
           summary: "The database has {{ $value | humanize1024 }}B of log on its disk, because it is not archived fast enough or not at all"
           runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
 
+      # In the cluster the two other copies read from the main one, each through a slot. Without a cluster there are none, and no alert
+      - alert: DatabaseCopyMissing
+        expr: sum(pg_replication_slot_slot_is_active) < 2
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Only {{ $value }} of 2 other copies of the database follow the main one"
+          runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
+
       - alert: StorageAlmostFull
         expr: minio_cluster_capacity_usable_free_bytes / minio_cluster_capacity_usable_total_bytes < 0.1
         for: 2m

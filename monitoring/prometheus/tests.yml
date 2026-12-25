@@ -33,6 +33,22 @@ tests:
               summary: "The database has 8GiB of log on its disk, because it is not archived fast enough or not at all"
               runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databaselogpilesup
 
+  - name: one of three copies of the database comes back, another one is locked and its slot is removed
+    interval: 1m
+    input_series:
+      - { series: 'pg_replication_slot_slot_is_active{slot_name="_cnpg_postgres_1"}', values: "1x5 0x10 1x40" }
+      - { series: 'pg_replication_slot_slot_is_active{slot_name="_cnpg_postgres_3"}', values: "1x25 stale" }
+    alert_rule_test:
+      - { eval_time: 16m, alertname: DatabaseCopyMissing, exp_alerts: [] }
+      - { eval_time: 35m, alertname: DatabaseCopyMissing, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: DatabaseCopyMissing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Only 1 of 2 other copies of the database follow the main one"
+              runbook_url: https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/blob/main/docs/runbooks/alerts.md#databasecopymissing
+
   - name: a single event cannot be sent
     interval: 1m
     input_series:

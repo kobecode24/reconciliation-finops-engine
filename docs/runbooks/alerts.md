@@ -94,6 +94,30 @@ The database keeps more than 4 GB of its log (`pg_wal`), normal is at most 2. In
 3. It does not grow, but files are waiting: the archive works and is slower than the log. It catches up when the large reconciliation has ended. Start no other large one until then.
 4. The disk is nearly full: in AWS make the volume larger (`storage` in `k8s/overlays/aws/finops/kustomization.yaml`). In the local cluster it is the disk of your computer, so free some space there.
 
+## DatabaseCopyMissing
+
+For 15 minutes one of the three copies of the database in the cluster has not followed the main one. Nothing is lost and everything works, but if another copy fails now,
+nothing can be written any more.
+
+1. Is its machine or its pod away? `kubectl -n finops get pods -l cnpg.io/cluster=postgres -o wide`. A copy comes back by itself when its machine does.
+2. All pods run, but one is not ready: the operator may have locked it. That happens when a copy has read the end of the old main copy's log from the archive after another
+   copy had already taken over. What it read there was never confirmed to anybody, but it can no longer follow:
+
+   ```bash
+   kubectl -n finops get cluster postgres -o jsonpath='{.status.divergedInstances}'
+   ```
+3. If a copy is named there, build it again. It gets its data from the main one, here in 36 seconds. **Never do this with the main copy** (`kubectl -n finops get cluster postgres` shows it):
+
+   ```bash
+   kubectl -n finops delete pvc postgres-3 --wait=false
+   ```
+   ```bash
+   kubectl -n finops delete pod postgres-3
+   ```
+
+The operator leaves this step to a person on purpose ([release notes](https://cloudnative-pg.io/docs/devel/release_notes/v1.31/)), because the copy is the only place that still has
+those last changes. We have seen it once, when the main copy was killed in the middle of an import (`chaos/run.py postgres`).
+
 ## StorageAlmostFull
 
 New uploads are refused before long, with *507* if the disk is full or *400* if the bucket has reached its limit. Files that are being processed are not affected.
