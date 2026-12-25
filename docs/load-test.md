@@ -94,7 +94,8 @@ for example Greek or Chinese. With 768 MB that is about 1.3 million transactions
 | 915,066 | 32 s | 133 s | **2 min 45 s** | 5,546 |
 
 In the cluster on one computer, with three copies of the database and everything else next to it, the same data took much longer: 64 s for upload and import and 1,045 s for the matching. All
-results were as expected there too. What takes the time was not examined.
+results were as expected there too. Most of the time went into the database: when somebody looked, one transaction had been open for 15 minutes, with the statement that marks 913,816 rows as
+matched, and it was reading from the disk. Why that is so much slower than without the cluster was not examined.
 
 Every match and every open item came out as expected. The first attempt failed for lack of memory, although a million generated rows had fitted: real texts are longer.
 The largest part was one set for each transaction while references are compared. Now these are numbers in arrays, and repeated names, dates and currencies are kept once.
