@@ -107,12 +107,7 @@ public class StatementImportService {
         MessageDigest sha256 = sha256();
         Writer writer = new Writer(batch, account);
         try (InputStream stored = storage.open(batch.getFilePath())) {
-            InputStream file = new DigestInputStream(stored, sha256) {
-                @Override
-                public void close() {
-                    // Some parsers close their input, but the rest of the file still has to be read
-                }
-            };
+            StoredFile file = new StoredFile(stored, sha256);
             BufferedInputStream input = new BufferedInputStream(file);
             input.mark(FormatDetector.HEADER_SIZE);
             byte[] header = input.readNBytes(FormatDetector.HEADER_SIZE);
@@ -126,7 +121,12 @@ public class StatementImportService {
                 }
                 write(statement.get(), writer);
             } else {
-                parsers.get(format).parse(input, writer);
+                try {
+                    parsers.get(format).parse(input, writer);
+                } catch (StatementFormatException e) {
+                    file.failIfBroken();
+                    throw e;
+                }
             }
             file.transferTo(OutputStream.nullOutputStream()); // the hash covers the whole file
         }
@@ -149,6 +149,50 @@ public class StatementImportService {
         metrics.imported(batch.getSide(), writer.count);
         log.info("Imported batch {}: {} rows, {}", batchId, writer.count, batch.getFileType());
         return batch.getStatus();
+    }
+
+    /**
+     * The file as the storage delivers it. Several readers call it a wrong format when the connection breaks in the
+     * middle, and a good file would be refused for ever. So this remembers it, and the import is tried again.
+     */
+    private static final class StoredFile extends DigestInputStream {
+
+        private Exception failure;
+
+        private StoredFile(InputStream stored, MessageDigest digest) {
+            super(stored, digest);
+        }
+
+        @Override
+        public int read() throws IOException {
+            try {
+                return super.read();
+            } catch (IOException | RuntimeException e) {
+                failure = e;
+                throw e;
+            }
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            try {
+                return super.read(buffer, offset, length);
+            } catch (IOException | RuntimeException e) {
+                failure = e;
+                throw e;
+            }
+        }
+
+        private void failIfBroken() throws IOException {
+            if (failure != null) {
+                throw new IOException("The storage did not deliver the whole file", failure);
+            }
+        }
+
+        @Override
+        public void close() {
+            // Some parsers close their input, but the rest of the file still has to be read
+        }
     }
 
     /** What {@link StatementDraftService#prepare} read from the PDF, or empty if a person has to check it. */

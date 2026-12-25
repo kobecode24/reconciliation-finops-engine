@@ -29,6 +29,7 @@ public class CsvParser implements StatementParser {
         settings.setDelimiterDetectionEnabled(true, ',', ';', '\t');
         settings.setMaxCharsPerColumn(65_536);
         settings.setSkipEmptyLines(true);
+        settings.setReadInputOnSeparateThread(false); // otherwise errors look different on machines with one processor
 
         var csv = new com.univocity.parsers.csv.CsvParser(settings);
         try {
