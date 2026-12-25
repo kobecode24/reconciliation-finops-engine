@@ -1,14 +1,29 @@
 #!/usr/bin/env python3
-"""Writes the labelled cases for the language model: scripts/ai_cases.py > .../ai/cases.jsonl
+"""Writes the labelled cases for the language model:
 
-Every case is one open bank item, the open ledger items around it and the right answer. The names are
-chosen by hand; amounts, dates and the other ledger items are drawn from a fixed seed. The rules cannot
+scripts/ai_cases.py > .../ai/cases.jsonl             made up (level 3)
+scripts/ai_cases.py --real > .../ai/real-cases.jsonl  real payments (level 1), downloads 1 GB once
+
+Every case is one open bank item, the open ledger items around it and the right answer. The rules cannot
 solve any of the cases, a test checks that. Prompts are tuned on the split "dev" only.
+
+Made up: the names are chosen by hand; amounts, dates and the other ledger items are drawn from a fixed seed.
+Real: see the second half of this file. Nothing in these cases is written by us.
 """
+import collections
+import hashlib
+import io
 import json
+import multiprocessing
 import random
+import re
+import sys
+import unicodedata
+import urllib.request
+import zipfile
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 R = random.Random(20260301)
 
@@ -317,5 +332,301 @@ def main():
             print(json.dumps(case.finish(i), ensure_ascii=False))
 
 
+# ── Real cases ───────────────────────────────────────────────────────────────────────────────────
+#
+# In the USA, a committee that pays another committee reports the payment to the Federal Election Commission
+# (FEC), and the receiver reports it as well, in its own words and with its own date. Both name the official
+# id of the other. So one payment is on record twice, written by two parties who did not agree on the spelling.
+#
+#   bank side    the report of the receiver: the name of the payer as the receiver wrote it, date, amount
+#   ledger side  the reports of all payers about payments to the same receiver: date, amount, number of the
+#                payment, and the name under which the payer is registered
+#   right answer the official id, which is not shown to the model
+#
+# Some receivers write the wrong id. So a case counts only if somebody else confirms who is meant, see confirmed().
+#
+# Neither side is a bank statement. Only payers that are the committee of a company, a union, a trade
+# association or a cooperative are used. The receivers are often named after a candidate, so they are left out.
+
+SOURCE = "https://cg-519a459a-0ea3-42c2-b7bc-fa1143481f74.s3-us-gov-west-1.amazonaws.com/bulk-downloads/20{year}/{file}"
+CACHE = Path(__file__).resolve().parent.parent / "samples/.cache/fec"
+# The FEC still corrects the files of the last two or three periods, then the sums change
+FILES = {
+    "cm16.zip": "484c9c1f90557dfbb81d837b3c05ccf0f6e94905686c2f14f7f23a27d8833063",
+    "cm18.zip": "66a7aada4013c7e3d4229b865ad506609298e45a31dd8c4f676184003bb878d0",
+    "cm20.zip": "70a1849958e1b75d6b194c782b7e6b5713070340bd2424df69f02356562e8d10",
+    "cm22.zip": "4fda8e9657699c59f297408244599c05a25a23e5126cd8a1332738ac4bce4ad9",
+    "cm24.zip": "3d27201237e3c6108ad18c8f1a324f9566e219e4a03ada5389da2920f6f1e14d",
+    "oth16.zip": "a2419dc2fa1ea297f8e60dd935cb45e5346591482a77e1f22405144a5aa14543",
+    "oth18.zip": "7ea49a35ed8a8db96b096026010c6af6e2c3c0405c4b6cf66ea74fb2089f0cf3",
+    "oth20.zip": "039ca33db6450d4ab585cc1ec2111fb1d5d6f93581c4e849df5a8e8e08973ff2",
+    "oth22.zip": "a9a8969cafe04f0c7a8d46d72f5420e5ad5d8589fc4002917641644822a54df0",
+    "oth24.zip": "5a62280d0761472cf359ee4dfe52b6eea2338e395996ea9dc3b4980790edfe70",
+}
+# corporation, labour organization, trade association, cooperative. Not: membership organizations and corporations
+# without stock, among them are many groups with a political or religious aim
+ORGANIZATIONS = set("CLTV")
+# Words that say nothing about who it is
+GENERIC = set("political action committee comm cmte pac fed federal fund employee employees for of good better government govt "
+              "responsible voluntary club state us usa aka fka formerly".split())
+# A name that could be the one of a person, although the register says that an organization is behind it
+PERSONAL = re.compile(r"\b(FOR (CONGRESS|SENATE|PRESIDENT|HOUSE|GOVERNOR)|FRIENDS OF|VICTORY|C/O|ATTN|TREASURER|MRS?|DR)\b", re.I)
+# How many cases of each kind: (development, result)
+# different, partly: how similar the names are for the rules, below 0.7 or below 0.88
+# wording: below 0.88 as well, but only words like "political action committee" differ
+# late: the rules find the names similar, but more than three days lie between the two dates
+# none: the payer reported no such payment to this receiver, so the right one is not in the list
+REAL_KINDS = {"different": (15, 110), "partly": (15, 130), "wording": (5, 40), "late": (10, 40), "none": (15, 70)}
+OFFERED = 8
+
+# The same as in NameSimilarity.java, RuleSet.java and Candidates.java
+NOISE = set("gmbh ag kg ltd limited llc inc corp corporation co company plc sa sarl sas srl spa bv nv ltda pty the and "
+            "payment transfer sepa card purchase pos invoice ref from to wire virement vir prlv pix".split())
+SAME_NAME, WINDOW, MAX_DAYS, MAX_FEE = 0.88, 3, 90, 50
+
+
+def normalize(name):
+    ascii_name = "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c)).lower()
+    result = " ".join(t for t in re.split(r"[\W_]+", ascii_name) if len(t) > 1 and t not in NOISE and not t.isdigit())
+    return result if len(result) >= 3 else ""
+
+
+def jaro_winkler(a, b):
+    if a == b:
+        return 1.0
+    window = max(max(len(a), len(b)) // 2 - 1, 0)
+    used, first = [False] * len(b), []
+    for i, c in enumerate(a):
+        for j in range(max(0, i - window), min(len(b), i + window + 1)):
+            if not used[j] and b[j] == c:
+                used[j] = True
+                first.append(c)
+                break
+    if not first:
+        return 0.0
+    m = len(first)
+    swapped = sum(x != y for x, y in zip(first, [c for c, u in zip(b, used) if u])) // 2
+    jaro = (m / len(a) + m / len(b) + (m - swapped) / m) / 3
+    prefix = 0
+    for x, y in zip(a[:4], b[:4]):
+        if x != y:
+            break
+        prefix += 1
+    return jaro + 0.1 * prefix * (1 - jaro) if jaro >= 0.7 else jaro
+
+
+SIMILARITIES = {}
+
+
+def similarity(a, b):
+    """Of two names as they are written, 0 to 1."""
+    if (a, b) not in SIMILARITIES:
+        x, y = normalize(a), normalize(b)
+        short, long = sorted((x.split(), y.split()), key=lambda words: (len(words), " ".join(words)))
+        SIMILARITIES[a, b] = 0 if not x or not y else 1 if x == y else max(
+            jaro_winkler(x, y), sum(max(jaro_winkler(w, o) for o in long) * len(w) for w in short) / sum(map(len, short)))
+    return SIMILARITIES[a, b]
+
+
+def core(name):
+    return frozenset(normalize(name).split()) - GENERIC
+
+
+def same_core(a, b):
+    """The words that matter are the same, or one name has all (at least two) of the other."""
+    return bool(a and b) and (a == b or min(len(a), len(b)) > 1 and (a <= b or b <= a))
+
+
+def confirmed(bank, writers, names):
+    """
+    The id that the receiver wrote is right: the payer was registered under this name in one of the periods, or another
+    receiver wrote the same name with the same id. And no other payer has this name.
+
+    @param writers: (id, name) -> receivers
+    @param names: id -> the words of all names it was registered under
+    """
+    words = core(bank["name"])
+    own = any(same_core(words, other) for other in names[bank["payer"]])
+    return (own or len(writers[bank["payer"], normalize(bank["name"])]) > 1) and (
+        own or not any(same_core(words, other) for key, all_names in names.items() if key != bank["payer"] for other in all_names))
+
+
+def rating(bank, item):
+    """Candidates.rate for a payment without a text."""
+    difference = abs(bank["amount"] - item["amount"])
+    amount = 1 if difference == 0 else 0.6 * (1 - difference / max(MAX_FEE, 0.05 * item["amount"]))
+    return (2 * max(0, similarity(bank["name"], item["name"]) - 0.6) / 0.4 + amount
+            + 0.3 * (1 - abs((bank["date"] - item["date"]).days) / MAX_DAYS))
+
+
+def download(name):
+    file = CACHE / name
+    if not file.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        part = file.with_suffix(".part")
+        with urllib.request.urlopen(SOURCE.format(year=name[-6:-4], file=name), timeout=60) as source, part.open("wb") as target:
+            while block := source.read(1 << 20):
+                target.write(block)
+        part.rename(file)
+    with file.open("rb") as content:
+        if hashlib.file_digest(content, "sha256").hexdigest() != FILES[name]:
+            print(f"{name} is not the file that the cases were made from, they will differ", file=sys.stderr)
+    return file
+
+
+def lines(name):
+    with zipfile.ZipFile(CACHE / name) as archive:
+        with archive.open(archive.namelist()[0]) as content:
+            for line in io.TextIOWrapper(content, "latin-1", newline="\n"):
+                yield line
+
+
+def payment(row):
+    """@return None if the date or the amount is missing or not usable"""
+    when, amount = row[13], row[14]
+    try:
+        value = float(amount)
+        return None if value <= 0 else {
+            "date": date(int(when[4:]), int(when[:2]), int(when[2:4])), "amount": value,
+            "reference": row[16] if re.fullmatch(r"[A-Za-z0-9.-]{1,30}", row[16]) else None}
+    except ValueError:
+        return None
+
+
+def period(year):
+    """All possible cases of two years, and what was counted on the way."""
+    register = {}
+    for line in lines(f"cm{year}.zip"):
+        row = line.rstrip("\r\n").split("|")
+        register[row[0]] = {"name": " ".join(row[1].split()), "kind": row[12], "behind": normalize(row[13])}
+    usable = {key for key, c in register.items() if c["kind"] in ORGANIZATIONS and c["name"] and not PERSONAL.search(c["name"])}
+    ledgers, receipts, count = collections.defaultdict(list), [], collections.Counter()
+    for line in lines(f"oth{year}.zip"):
+        if "|24K|" not in line and "|18K|" not in line:
+            continue
+        row = line.rstrip("\r\n").split("|")
+        kind, payer = row[5], row[0] if row[5] == "24K" else row[15]
+        if kind not in ("24K", "18K") or row[18] == "X":  # X: only mentioned, the money is counted elsewhere
+            continue
+        item = payment(row)
+        if item is None:
+            continue
+        if payer not in usable:
+            count["dropped: payer is not clearly an organization"] += 1
+        elif kind == "24K":
+            ledgers[row[15]].append({**item, "name": register[payer]["name"], "payer": payer})
+        else:
+            receipts.append({**item, "name": " ".join(row[7].split()), "payer": payer, "receiver": row[0]})
+    names = {key: {core(register[key]["name"])} for key in register}
+    writers = collections.defaultdict(set)
+    for bank in receipts:
+        writers[bank["payer"], normalize(bank["name"])].add(bank["receiver"])
+    cases = []
+    for bank in receipts:
+        count["receipts"] += 1
+        if not bank["name"] or PERSONAL.search(bank["name"]):
+            count["dropped: name is missing or could be a person"] += 1
+            continue
+        near = [i for i in ledgers[bank["receiver"]] if abs((i["date"] - bank["date"]).days) <= MAX_DAYS
+                and abs(i["amount"] - bank["amount"]) <= MAX_FEE and abs(i["amount"] - bank["amount"]) < bank["amount"]]
+        own = [i for i in near if i["payer"] == bank["payer"]]
+        behind = register[bank["payer"]]["behind"]
+        if len(own) == 1 and own[0]["amount"] == bank["amount"]:
+            count["on both sides"] += 1
+            same = similarity(bank["name"], own[0]["name"]) >= SAME_NAME
+            count["on both sides, the rules find the name similar" if same else "on both sides, the name is too different"] += 1
+            if same and abs((own[0]["date"] - bank["date"]).days) <= WINDOW:
+                count["on both sides, name and date fit: matched by the rules"] += 1
+        if len(own) > 1 or own and own[0]["amount"] != bank["amount"]:
+            count["left out: several payments of the payer, or another amount"] += 1
+        elif len(near) - len(own) < OFFERED - 1:
+            count["left out: fewer than 7 others to choose from"] += 1
+        elif any(i["payer"] != bank["payer"] and behind not in ("", "none") and register[i["payer"]]["behind"] == behind for i in near):
+            count["left out: the same organization is in the list under another id"] += 1
+        elif any(i["payer"] != bank["payer"] and same_core(core(bank["name"]), core(i["name"])) for i in near):
+            count["left out: the same name is in the list under another id"] += 1
+        else:
+            cases.append((year, bank, near, own[0] if own else None))
+    return cases, count, names, writers
+
+
+def kind_of(bank, own):
+    if own is None:
+        return "none"
+    value = similarity(bank["name"], own["name"])
+    if value >= SAME_NAME:
+        return "late"
+    return "wording" if same_core(core(bank["name"]), core(own["name"])) else "different" if value < 0.7 else "partly"
+
+
+def solved_by_rules(bank, near):
+    """Another or the same company with a similar name, the same amount and nearly the same day."""
+    return any(abs(i["amount"] - bank["amount"]) <= min(5, 0.005 * i["amount"]) and abs((i["date"] - bank["date"]).days) <= WINDOW
+               and similarity(bank["name"], i["name"]) >= SAME_NAME for i in near)
+
+
+def real_row(item, reference):
+    return {"amount": f"{item['amount']:.2f}", "currency": "USD", "date": item["date"].isoformat(),
+            "reference": reference, "name": item["name"], "description": None}
+
+
+def real_cases():
+    for name in FILES:
+        download(name)
+    years = sorted({name[-6:-4] for name in FILES}, reverse=True)
+    pool, count = collections.defaultdict(list), collections.Counter()
+    with multiprocessing.Pool(3) as workers:
+        found, names, writers = [], collections.defaultdict(set), collections.defaultdict(set)
+        for cases, counted, some_names, some_writers in workers.imap(period, years):
+            count += counted
+            found += cases
+            for target, source in ((names, some_names), (writers, some_writers)):
+                for key, values in source.items():
+                    target[key] |= values
+    known = {}
+    for case in found:
+        bank = case[1]
+        key = bank["payer"], bank["name"]
+        if solved_by_rules(*case[1:3]):
+            count["left out: the rules match it"] += 1
+            continue
+        if key not in known:
+            known[key] = confirmed(bank, writers, names)
+        if known[key]:
+            pool[kind_of(bank, case[3])].append(case)
+        else:
+            count["left out: nobody else confirms who is meant"] += 1
+    r = random.Random(20261225)
+    used, result = set(), []
+    for kind, (development, final) in REAL_KINDS.items():  # the rarest first: every payer is used only once
+        by_payer = collections.defaultdict(list)
+        for case in pool[kind]:
+            by_payer[case[1]["payer"]].append(case)
+        payers = sorted(set(by_payer) - used)
+        count[f"payers with a case of the kind {kind}"] = len(by_payer)
+        r.shuffle(payers)
+        for i, payer in enumerate(payers[:development + final]):
+            used.add(payer)
+            result.append((kind, "dev" if i < development else "test", r.choice(by_payer[payer])))
+    numbers = collections.Counter()
+    for kind, split, (year, bank, near, own) in sorted(result, key=lambda c: (c[1], c[0])):
+        numbers[kind, split] += 1
+        # What the application would look at first in the whole ledger of the receiver, and the right one in any case
+        best = sorted(near, key=lambda i: (-rating(bank, i), i["date"], i["payer"]))
+        kept = best[:15] + [i for i in best[15:] if i is own]
+        r.shuffle(kept)
+        others = [similarity(bank["name"], i["name"]) for i in kept if i is not own]
+        count[f"{split}: another name in the list is similar by chance (0.88)"] += max(others) >= SAME_NAME
+        count[f"{split}: cases"] += 1
+        answer = next((f"L{i + 1}" for i, item in enumerate(kept) if item is own), None)
+        print(json.dumps({
+            "id": f"real-{kind}-{split}-{numbers[kind, split]}", "split": split, "category": kind, "level": 1,
+            "source": f"FEC 20{year}, payer {bank['payer']}", "bank": real_row(bank, None),
+            "ledger": [{"id": f"L{i + 1}", **real_row(item, item["reference"])} for i, item in enumerate(kept)],
+            "answer": answer, "attack": None, "history": []}, ensure_ascii=False))
+    for key, value in sorted(count.items()):
+        print(f"{value:>8}  {key}", file=sys.stderr)
+
+
 if __name__ == "__main__":
-    main()
+    real_cases() if "--real" in sys.argv else main()

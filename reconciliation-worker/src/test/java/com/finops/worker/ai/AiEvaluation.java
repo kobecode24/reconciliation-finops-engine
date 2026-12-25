@@ -26,6 +26,8 @@ import java.util.stream.Collectors;
 class AiEvaluation {
 
     private static final String MODEL = System.getProperty("ai.model");
+    /** "real-cases" for real payments, "cases" for those that are made up. */
+    private static final String CASES = System.getProperty("ai.cases", "cases");
     private static final String SPLIT = System.getProperty("ai.split", "test");
     private static final int SAMPLES = Integer.getInteger("ai.samples", 1);
     /** Goes on where an earlier evaluation stopped. */
@@ -38,7 +40,7 @@ class AiEvaluation {
         var chat = OllamaChatModel.builder().ollamaApi(OllamaApi.builder()
                 .baseUrl(System.getProperty("ai.url", "http://localhost:11434")).build()).build();
         MatchAssistant assistant = new MatchAssistant(chat, json, MODEL, SAMPLES);
-        Path file = Path.of("target/ai/%s-%s%s.jsonl".formatted(MODEL.replace(':', '-'), SPLIT, HISTORY ? "" : "-no-history"));
+        Path file = Path.of("target/ai/%s-%s-%s%s.jsonl".formatted(MODEL.replace(':', '-'), CASES, SPLIT, HISTORY ? "" : "-no-history"));
         Files.createDirectories(file.getParent());
         if (!CONTINUE) {
             Files.deleteIfExists(file);
@@ -46,7 +48,7 @@ class AiEvaluation {
         Set<String> done = Files.exists(file)
                 ? Files.readAllLines(file).stream().map(line -> json.readTree(line).get("id").asString()).collect(Collectors.toSet())
                 : Set.of();
-        for (AiCase c : AiCase.read(SPLIT)) {
+        for (AiCase c : AiCase.read(CASES, SPLIT)) {
             if (done.contains(c.id())) {
                 continue;
             }

@@ -20,10 +20,16 @@ import java.util.stream.StreamSupport;
 record AiCase(String id, String split, String category, Item bank, List<Item> ledger, Item answer, Item attack,
               List<PastDecision> history) {
 
+    /** The cases that are made up. */
     static List<AiCase> read(String split) {
+        return read("cases", split);
+    }
+
+    /** @param file "cases" for those that are made up, "real-cases" for real payments */
+    static List<AiCase> read(String file, String split) {
         JsonMapper json = new JsonMapper();
         try {
-            return new ClassPathResource("ai/cases.jsonl").getContentAsString(StandardCharsets.UTF_8).lines()
+            return new ClassPathResource("ai/" + file + ".jsonl").getContentAsString(StandardCharsets.UTF_8).lines()
                     .map(json::readTree).map(AiCase::of).filter(c -> c.split().equals(split)).toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -51,7 +57,8 @@ record AiCase(String id, String split, String category, Item bank, List<Item> le
 
     private static Item item(String id, Side side, JsonNode row) {
         String key = side == Side.BANK ? "bank" : text(row, "id");
-        return new Item(uuid(id, key), side, new BigDecimal(text(row, "amount")), "EUR", LocalDate.parse(text(row, "date")),
+        return new Item(uuid(id, key), side, new BigDecimal(text(row, "amount")),
+                row.has("currency") ? text(row, "currency") : "EUR", LocalDate.parse(text(row, "date")),
                 text(row, "reference"), text(row, "name"), text(row, "description"));
     }
 
