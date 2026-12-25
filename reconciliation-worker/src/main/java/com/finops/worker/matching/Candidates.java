@@ -67,7 +67,7 @@ public final class Candidates {
         return possible.stream()
                 .map(item -> new Rated(item, rate(bank, name, text, numbers, item, partners, weights, initials)))
                 .sorted(Comparator.comparingDouble(Rated::rating).reversed()
-                        .thenComparing(rated -> rated.item().date()).thenComparing(rated -> rated.item().id()))
+                        .thenComparing(Rated::item, Item.BY_CONTENT))
                 .limit(count).map(Rated::item).toList();
     }
 

@@ -65,7 +65,7 @@ public final class Matcher {
         this.rates = rates;
         open.put(Side.BANK, new LinkedHashMap<>());
         open.put(Side.ERP, new LinkedHashMap<>());
-        items.stream().sorted(Comparator.comparing(Item::id))
+        items.stream().sorted(Item.BY_CONTENT)
                 .forEach(item -> open.get(item.side()).put(item.id(), item));
         weights = wordWeights();
     }
@@ -151,7 +151,7 @@ public final class Matcher {
                 clusters.computeIfAbsent(root, k -> new ArrayList<>(size[root])).add(items.get(i));
             }
         }
-        clusters.values().forEach(cluster -> cluster.sort(Comparator.comparing(Item::id)));
+        clusters.values().forEach(cluster -> cluster.sort(Item.BY_CONTENT));
         return List.copyOf(clusters.values());
     }
 
@@ -360,7 +360,7 @@ public final class Matcher {
                         && other.amount().abs().compareTo(single.amount().abs()) < 0
                         && daysBetween(single, other) <= rules.groupWindowDays())
                 .limit(MAX_GROUP_CANDIDATES + 1L)
-                .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::id))
+                .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item.BY_CONTENT))
                 .toList();
         if (candidates.size() > MAX_GROUP_CANDIDATES) {
             if (explain) {
@@ -548,7 +548,7 @@ public final class Matcher {
 
     private static List<Item> inOrder(Set<Cluster> clusters, Side side) {
         return clusters.stream().flatMap(cluster -> cluster.items().stream()).filter(item -> item.side() == side)
-                .sorted(Comparator.comparing((Item item) -> String.valueOf(item.reference())).thenComparing(Item::id)).toList();
+                .sorted(Comparator.comparing((Item item) -> String.valueOf(item.reference())).thenComparing(Item.BY_CONTENT)).toList();
     }
 
     /** One party on one day. */

@@ -142,6 +142,9 @@ takes no time:
 | The model is told about them (first version) | 14 | 0 | 6 |
 | They are looked up | **20** | 0 | 0 |
 
+These 20 are made up. **With real accounts it is less sure:** in the 300 largest ones of 2023, 175 payments were proposed because of a few decisions about other accounts. 151 of them are the same company (86%).
+The other 24 are all of one kind: the bank says "Banco do Brasil, government", the books say "Caixa Econômica Federal", because a tax went through another bank. The page still says "90% sure" for them.
+
 After each of these changes all cases were measured again, so the 215 cases were used five times by now. The changes came from the live test and the development cases, but
 strictly speaking they are no longer unseen.
 

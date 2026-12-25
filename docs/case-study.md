@@ -128,6 +128,10 @@ statements of political parties and also the books that the parties hand in ([al
 
 A generated run with a million rows had never been slow in that last way: its amounts and names were too well mixed.
 
+**And two more while filming.** I recorded a scene twice with the same file, and the second time two suggestions of the AI were missing. Its saved answer pointed to the rows of the first upload.
+And the new page for the operator said "Without Prometheus there are no alerts" for some seconds, although Prometheus was only slow. For a page that shows whether everything is healthy, "nobody
+measures this" and "no answer yet" are two different things. Both had passed all tests.
+
 **Since then.** The demo, the film and the tests for load and failures run on real rows, and every file says [how real it is](../samples/README.md). The rules were improved with the accounts of
 2022, and 2023 was measured only once, at the end. The made-up cases stay as well, for what nobody publishes: attacks.
 

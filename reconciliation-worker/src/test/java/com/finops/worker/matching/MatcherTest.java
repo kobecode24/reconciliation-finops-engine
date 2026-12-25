@@ -321,6 +321,20 @@ class MatcherTest {
     }
 
     @Test
+    @DisplayName("found with real accounts: of several sums that fit, the same two are found every time")
+    void idsDoNotMatterForGroups() {
+        Set<List<String>> results = new HashSet<>();
+        for (int other = 0; other < 20; other++) {
+            // 30 can be 20 and 10 in four ways. Whether the later 20 counts as doubtful decides about 27, which is 20 and 7
+            results.add(contents(match(bank(other + "a", "30", 0, null, "Acme"), bank(other + "b", "27", 60, null, "Acme"),
+                    erp(other + "c", "20", -40, null, "Acme"), erp(other + "d", "20", 40, null, "Acme"),
+                    erp(other + "e", "10", 1, null, "Acme"), erp(other + "f", "10", 2, null, "Acme"),
+                    erp(other + "g", "7", 60, null, "Acme"))));
+        }
+        assertThat(results).hasSize(1);
+    }
+
+    @Test
     @DisplayName("every item is in exactly one group or open, and every group keeps the rules")
     void resultIsCompleteAndValid() {
         for (int seed = 0; seed < DATASETS; seed++) {

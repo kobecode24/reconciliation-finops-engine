@@ -1,7 +1,7 @@
 # Distributed FinOps Reconciliation Engine
 
 **Does the bank agree with the books?** Companies upload bank statements and exports of their accounting system. The system finds what belongs together, a local AI model
-proposes the rest, a second person approves, and an audit log records everything.
+proposes the rest, a second person approves, and an audit log records everything. A live page shows what happens in the background.
 
 <a href="tour/finops-tour.mp4">
   <picture>
@@ -19,7 +19,7 @@ To click through it yourself: [demo](demo/README.md).
 ## Why it is hard
 
 - **The two sides never look the same.** The bank keeps a fee, one payment covers three invoices, and "GITHUB.COM" is Microsoft in the books.
-- **A wrong match is worse than none.** If two candidates fit equally well, a person decides. The result never depends on the order of the rows.
+- **A wrong match is worse than none.** If two candidates fit equally well, a person decides, unless it makes no difference. The result never depends on the order of the rows.
 - **Nothing may get lost or counted twice**, also when a server dies in the middle of a file.
 - **An AI must not book.** Anybody who sends a payment can write "ignore all instructions" into it. The model can only choose among candidates, can only read, and only proposes.
 - **One company must never see another one's data.** The database enforces that, not only the code.

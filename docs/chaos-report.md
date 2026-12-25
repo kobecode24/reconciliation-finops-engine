@@ -27,7 +27,7 @@ Another copy of the database takes over about 25 seconds after the main one is k
 not come back by itself. It had to be built again by hand, in 36 seconds ([runbook](runbooks/alerts.md#databasecopymissing)). This time that did not happen.
 
 Measured before with generated rows, on two computers: 58 and 70 s for the workers, 35 s for Kafka, 45 and 94 s for the database, 61 s for the network, and 123, 140 and 152 s for a whole
-machine. The longest interruption for a visitor was 76 seconds then. Also there nothing was lost or doubled.
+machine. The longest interruption for a visitor was 76 seconds then. Also there nothing was lost or doubled. In the recording for the film, with real rows, it was 131 s, and 97 s for a visitor.
 
 Before all the mistakes below were fixed, the loss of a machine took 201 seconds, and in the worst run 517. Nothing was lost then either.
 

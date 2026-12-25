@@ -70,7 +70,7 @@ Two numbers are the results on two computers:
 | `mesh` | 12 of 12 services refuse a call without encryption |
 | `network` | 84 connections tried: 16 are open, 68 are refused, all as in the table |
 | `worker` | a new version that cannot continue old runs gets the new work after 139 to 191 seconds. An open review moves over at its next pause, and both runs complete |
-| `scale` | 40 files with 800,000 real rows from [bank statements](../samples/README.md) start at the same moment: from 2 to 6 workers on three machines, 40 of 40 files are imported after 303 seconds. On one computer that is not faster, because all workers share its four cores: when the files arrived one after another, 3 workers needed 179 seconds, with the upload |
+| `scale` | 40 files with 800,000 real rows from [bank statements](../samples/README.md) start at the same moment: from 2 to 5 or 6 workers on three machines, 40 of 40 files are imported after 288 and 303 seconds. On one computer that is not faster, because all workers share its four cores: when the files arrived one after another, 3 workers needed 179 seconds, with the upload |
 | `restore` | 915,066 of 915,066 transactions and a deleted table are back after 242 seconds |
 | `chaos/run.py` | six failures, 6 of 6 passed: 140,000 of 140,000 rows each time, none twice. All files are done after 22 to 94 seconds, and after 123 to 152 when a whole machine is switched off, on two computers |
 
