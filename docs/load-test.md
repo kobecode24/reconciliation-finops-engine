@@ -87,17 +87,23 @@ for example Greek or Chinese. With 768 MB that is about 1.3 million transactions
 ### Real payments
 
 `samples/reconcile.py`, with the worker at 768 MB as above. The ledger has real payments of a city, and the bank statement was derived from it
-([how it was made](../samples/README.md)). It is another data set than in the table above, so the two cannot be compared directly.
+([level 2](../samples/README.md#the-large-case)). It is another data set than in the table above, so the two cannot be compared directly.
 
-| Transactions | Import | Matching | Together | Per second |
-|---|---|---|---|---|
-| 915,066 | 32 s | 133 s | **2 min 45 s** | 5,546 |
+| Transactions | | Import | Matching | Together | Per second |
+|---|---|---|---|---|---|
+| 260,504, only payments between organizations | 2026-12-25 | 7 to 10 s | 23 to 24 s | **31 to 33 s** | 7,900 to 8,400 |
+| 915,066, the case before | 2026-12-24 | 32 s | 133 s | 2 min 45 s | 5,546 |
 
-In the cluster on one computer, with three copies of the database and everything else next to it, the same data took much longer: 64 s for upload and import and 1,045 s for the matching,
-and on a second computer 111 s and 882 s. All results were as expected there too. Most of the time went into the database: when somebody looked, one transaction had been open for 15 minutes, with the statement that marks 913,816 rows as
-matched, and it was reading from the disk. Why that is so much slower than without the cluster was not examined.
+**In the cluster on one computer**, with three copies of the database and everything else next to it, it takes longer. 260,504 transactions: 19 s and 48 s. The old case with 915,066: up to
+117 s for the import, and for the matching first 1,045 and 882 s, then 734 s. The reason, measured while the matches were stored: the process of the database got only 12 to 20% of
+one processor core. Everything on this computer wanted to compute at the same time, and the database had asked for the smallest share. It asks for more now. Also, the matched rows are
+stored in the order of the table and no longer in the order in which the rules found them, where 10,000 rows lay on 9,200 different pages. On a free computer the order makes no
+difference (82 and 83 s).
 
-Every match and every open item came out as expected. The first attempt failed for lack of memory, although a million generated rows had fitted: real texts are longer.
+**The search for earlier decisions** about a name read every payment of the tenant, and right after the large case it once took longer than the minute that the worker waits for the
+database. Now it uses an index: 3 ms for a name with 20 payments and 37 ms for one with 6,990, among 521,008 transactions. Before, it took 2.6 s.
+
+Every match and every open item came out as expected, each time. The first attempt with the old case failed for lack of memory, although a million generated rows had fitted: real texts are longer.
 The largest part was one set for each transaction while references are compared. Now these are numbers in arrays, and repeated names, dates and currencies are kept once.
 The matching alone, outside of the worker, failed with 900 MB before and works with 400 MB now, with the same matches. The table with the generated rows is from before this change.
 

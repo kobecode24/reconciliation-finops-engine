@@ -27,7 +27,7 @@ Three things make sure of that, and none of them is the prompt:
 
 ## What speaks against it
 
-With 97% right suggestions, approving small amounts automatically would save time. People may also get used to clicking "approve", and approving
+With 95% right suggestions, approving small amounts automatically would save time. People may also get used to clicking "approve", and approving
 many at once makes that easier. Then the second person is only a formality, and we do not measure whether that happens.
 
 ## What would change our mind
