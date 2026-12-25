@@ -111,6 +111,24 @@ class CandidatesTest {
         assertThat(Candidates.sameName(bank, candidates.getLast(), candidates)).isEqualTo(same);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Embratel          | Empresa Brasileira de Telecomunicacoes S/A         | true
+            CAGECE            | Companhia de Agua e Esgoto do Ceara                | true
+            Fedex             | Federal Express Corporation of America             | true
+            Compesa           | Companhia de Eletricidade do Acre                  | false
+            Empresa           | Empresa Brasileira de Telecomunicacoes S/A         | false
+            Emb Padaria Norte | Empresa Brasileira de Telecomunicacoes S/A         | false
+            CEE               | Companhia Paulista Eletrica Estadual               | false
+            Dental (ADAPAC)   | American Academy of Dermatology Association PAC    | false
+            """)
+    @DisplayName("an abbreviation has the beginnings of the words in their order, and is hardly more than one word")
+    void abbreviation(String bank, String ledger, boolean same) {
+        Item candidate = item(Side.ERP, "-100", null, ledger, null);
+        assertThat(Candidates.abbreviated(bank, List.of(candidate, item(Side.ERP, "-100", null, "Hansen Shipping", null))).isPresent()).isEqualTo(same);
+        assertThat(Candidates.abbreviated(bank, List.of(candidate, candidate))).as("two of them prove nothing").isEmpty();
+    }
+
     private static Item parse(String text) {
         String[] cells = text.split(", ");
         return new Item(UUID.randomUUID(), Side.ERP, new BigDecimal(cells[0]), "EUR", DAY.minusDays(Integer.parseInt(cells[3])), cells[1], cells[2], null);

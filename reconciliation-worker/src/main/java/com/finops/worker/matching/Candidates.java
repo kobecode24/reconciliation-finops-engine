@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -40,7 +42,7 @@ public final class Candidates {
     private static final double SAME_NAME = 0.95;
     /** How similar a name and its initials are, compared with 1 for the same name. */
     private static final double INITIALS = 0.9;
-    private static final Set<String> SMALL_WORDS = Set.of("of", "and", "the", "for", "in", "und", "fuer", "de", "des", "du", "et", "da", "do", "e", "y");
+    private static final Set<String> SMALL_WORDS = Set.of("of", "and", "the", "for", "in", "und", "fuer", "de", "des", "du", "et", "da", "do", "dos", "das", "e", "y");
 
     /** With fewer different names, nobody can say which words are common. */
     private static final int MIN_NAMES = 6;
@@ -156,13 +158,58 @@ public final class Candidates {
 
     /** "IBEW" is International Brotherhood of Electrical Workers. Letters that many others have as well, as a word or as initials, say nothing. */
     private static boolean sameInitials(String a, String b, Set<String> others) {
-        return hasInitials(a, initials(b), others) || hasInitials(b, initials(a), others);
+        return sameInitials(a, b, others, String::contains);
     }
 
-    private static boolean hasInitials(String name, String initials, Set<String> others) {
+    private static boolean sameInitials(String a, String b, Set<String> others, BiPredicate<String, String> has) {
+        return hasInitials(a, initials(b), others, has) || hasInitials(b, initials(a), others, has) || abbreviates(a, b) || abbreviates(b, a);
+    }
+
+    /**
+     * "Embratel" is Empresa Brasileira de Telecomunicacoes: a name of hardly more than one word, made of the beginnings of
+     * the words of the other one, in their order. Words can be missing, but not the first.
+     */
+    private static boolean abbreviates(String abbreviation, String name) {
+        if (abbreviation == null || name == null) {
+            return false;
+        }
+        List<String> parts = List.of(NameSimilarity.normalize(abbreviation).split(" "));
+        List<String> words = Arrays.stream(NameSimilarity.normalize(name).split(" ")).filter(word -> !SMALL_WORDS.contains(word)).toList();
+        String first = parts.getFirst();
+        return parts.size() <= 2 && words.size() >= 3 && first.length() >= 4 && first.length() <= 9 && !words.contains(first)
+                && first.charAt(0) == words.getFirst().charAt(0) && madeOf(first, words);
+    }
+
+    private static boolean madeOf(String letters, List<String> words) {
+        if (letters.isEmpty()) {
+            return true;
+        }
+        for (int i = 0; i < words.size(); i++) {
+            for (int length = Math.min(4, Math.min(letters.length(), words.get(i).length())); length > 0; length--) {
+                if (letters.startsWith(words.get(i).substring(0, length)) && madeOf(letters.substring(length), words.subList(i + 1, words.size()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Initials count here only from the first word on: "ADAPAC" is in the middle of those of American Academy of Dermatology
+     * Association PAC, but is the American Dental Association.
+     *
+     * @return the only candidate whose name and this one are a name and its initials or its abbreviation. If there are two, it proves nothing
+     */
+    public static Optional<Item> abbreviated(String name, Collection<Item> candidates) {
+        Set<String> initials = initials(candidates);
+        List<Item> found = candidates.stream().filter(item -> sameInitials(name, item.name(), initials, String::startsWith)).toList();
+        return found.size() == 1 ? Optional.of(found.getFirst()) : Optional.empty();
+    }
+
+    private static boolean hasInitials(String name, String initials, Set<String> others, BiPredicate<String, String> has) {
         // "I.B.E.W." and "AT&T" are one word as well
         return name != null && Arrays.stream(name.toLowerCase(Locale.ROOT).replaceAll("(?<=\\p{L})[.&](?=\\p{L})", "").split("[^\\p{L}\\p{N}]+"))
-                .filter(word -> word.length() >= 3 && initials.contains(word))
+                .filter(word -> word.length() >= 3 && has.test(initials, word))
                 .anyMatch(word -> others.stream().filter(other -> other.contains(word)).count() <= Math.max(2, others.size() / 20));
     }
 

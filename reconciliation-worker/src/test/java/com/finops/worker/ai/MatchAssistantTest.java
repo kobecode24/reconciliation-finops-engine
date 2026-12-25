@@ -88,6 +88,24 @@ class MatchAssistantTest {
     }
 
     @Test
+    @DisplayName("a short form is recognized without the model, if only one candidate has it")
+    void shortForm() {
+        List<Item> water = List.of(item(Side.ERP, "Hansen Shipping", null, null),
+                item(Side.ERP, "Companhia de Saneamento Basico do Estado de Sao Paulo", null, null));
+        Item bank = item(Side.BANK, "Csbesp", null, null);
+        assertThat(assistant.suggest(MatchAssistant.question(bank, water, List.of()), water)).hasValueSatisfying(suggestion -> {
+            assertThat(suggestion.candidate()).isSameAs(water.get(1));
+            assertThat(suggestion.reason()).isEqualTo("One of the names is the short form of the other: Csbesp and "
+                    + "Companhia de Saneamento Basico do Estado de Sao Paulo.");
+        });
+        verify(model, times(0)).call(any(Prompt.class));
+        answers("NONE");
+        List<Item> two = List.of(water.get(1), item(Side.ERP, "Companhia de Saneamento Basico do Espirito Santo Paulista", null, null));
+        assertThat(assistant.suggest(MatchAssistant.question(bank, two, List.of()), two)).isEmpty();
+        verify(model, times(1)).call(any(Prompt.class));
+    }
+
+    @Test
     void oneDoubtIsEnough() {
         answers("C2", "C1", "C2");
         assertThat(assistant.suggest("?", CANDIDATES)).isEmpty();

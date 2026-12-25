@@ -134,14 +134,21 @@ public class MatchAssistant {
 
     /** The answer to the question, or "NONE" if it does not stand the check. */
     Answer choose(String question, List<Item> candidates, int sample) {
+        Matcher name = NAME.matcher(question);
+        boolean named = name.find();
+        Optional<Item> abbreviated = named ? Candidates.abbreviated(name.group(1), candidates) : Optional.empty();
+        if (abbreviated.isPresent()) {
+            // Small models do not know "SABESP" and "IBEW". Code sees that the letters fit, and only one candidate has them
+            String id = ids(candidates.size()).get(candidates.indexOf(abbreviated.get()));
+            return new Answer("One of the names is the short form of the other: %s and candidate %s.".formatted(name.group(1), id), id);
+        }
         List<String> choices = new ArrayList<>(ids(candidates.size()));
         choices.add(NONE);
         Answer answer = ask(instructions, question, sample, 200, Answer.class, Map.of(
                 "analysis", Map.of("type", "string", "maxLength", 200),
                 "candidate", Map.of("type", "string", "enum", choices)))
                 .filter(given -> choices.contains(given.candidate())).orElse(Answer.UNUSABLE);
-        Matcher name = NAME.matcher(question);
-        if (answer.candidate().equals(NONE) || !name.find()) {
+        if (answer.candidate().equals(NONE) || !named) {
             return answer;
         }
         Item chosen = candidate(answer, candidates);
