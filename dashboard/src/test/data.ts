@@ -9,7 +9,7 @@ export const run: RunDetail = {
 }
 
 export const openItem = (id: string, side: 'BANK' | 'ERP', counterparty: string): Break => ({
-    id, runId: 'r1', runName: 'Main March', locked: false, transactionId: `t-${id}`, logicalTransactionId: `l-${id}`, side,
+    id, runId: 'r1', runName: 'Main March', locked: false, transactionId: `t-${id}`, logicalTransactionId: `l-${id}`, rowNumber: 1, side,
     reference: null, amount: '100.0000', currency: 'EUR', date: '2026-03-05', counterparty, description: null,
     matchStatus: 'UNMATCHED', reason: 'NO_CANDIDATE', status: 'OPEN', assignee: null, dueDate: '2020-01-01',
     closedBy: null, closedAt: null, closeNote: null, ageDays: 12, comments: 0,

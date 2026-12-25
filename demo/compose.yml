@@ -293,6 +293,7 @@ services:
     environment: *users
     volumes:
       - ./load.py:/demo/load.py:ro
+      - ../samples/real-pairs/tse:/samples/real-pairs/tse:ro
 
 volumes:
   postgres_data:

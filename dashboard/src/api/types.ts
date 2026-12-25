@@ -171,6 +171,7 @@ export interface Break {
     locked: boolean
     transactionId: string
     logicalTransactionId: string
+    rowNumber: number
     side: Side
     reference: string | null
     amount: string

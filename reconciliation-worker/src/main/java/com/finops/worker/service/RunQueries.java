@@ -166,7 +166,7 @@ public class RunQueries {
 
     private static final String BREAK_COLUMNS = """
             SELECT k.id, k.run_id, r.name AS run_name, r.signed_off_at IS NOT NULL AS locked, k.transaction_id,
-                   t.logical_transaction_id, t.side, t.transaction_ref AS reference, t.amount, t.currency,
+                   t.logical_transaction_id, t.row_number, t.side, t.transaction_ref AS reference, t.amount, t.currency,
                    t.transaction_date AS date, t.counterparty, t.description, t.match_status, k.reason, k.status,
                    k.assignee, k.due_date, k.created_at, k.closed_by, k.closed_at, k.close_note,
                    (current_date - t.transaction_date) AS age_days,
@@ -203,7 +203,7 @@ public class RunQueries {
     }
 
     public record BreakView(UUID id, UUID runId, String runName, boolean locked, UUID transactionId,
-                            UUID logicalTransactionId, Side side, String reference, BigDecimal amount, String currency,
+                            UUID logicalTransactionId, int rowNumber, Side side, String reference, BigDecimal amount, String currency,
                             LocalDate date, String counterparty, String description, String matchStatus, String reason,
                             String status, String assignee, LocalDate dueDate, Instant createdAt, String closedBy,
                             Instant closedAt, String closeNote, int ageDays, int comments) {
