@@ -58,6 +58,22 @@ test_only_an_admin_changes_the_rules if {
 	may("admin", "GET", "/api/v1/audit")
 }
 
+test_totals_of_all_organizations_are_only_for_the_operator if {
+	may("operator", "GET", "/api/v1/platform")
+	every role in ["maker", "analyst", "checker", "auditor", "admin"] {
+		not may(role, "GET", "/api/v1/platform")
+		may(role, "GET", "/api/v1/system")
+		may(role, "GET", "/api/v1/runs/42/timeline")
+	}
+}
+
+test_the_operator_sees_nothing_of_an_organization if {
+	every path in ["/api/v1/system", "/api/v1/runs", "/api/v1/runs/42/timeline", "/api/v1/breaks", "/api/v1/audit", "/api/v1/users"] {
+		not may("operator", "GET", path)
+	}
+	not may("operator", "POST", "/api/v1/platform")
+}
+
 test_what_is_not_in_the_list_is_refused if {
 	not may("admin", "GET", "/api/v1/unknown")
 	not may("admin", "DELETE", "/api/v1/runs/42")
