@@ -141,12 +141,15 @@ def judge(folder, case, matches):
     count, rules, wrong = Counter(), defaultdict(Counter), []
     found = {}
     for match in matches:
+        if match["rule"] == "AI":  # a suggestion is no match until a person has decided, so its rows are still open
+            partners = {answers[row]["partner"] for row in match["rows"]}
+            count.update(["suggestions", "suggested other company" if len(partners - {""}) > 1 else "suggested, company unknown" if "" in partners else "suggested same company"])
+            continue
         partners = {answers[row]["partner"] for row in match["rows"]}
         company = "other company" if len(partners - {""}) > 1 else "company unknown" if "" in partners else "same company"
-        rule = match["rule"] + (" (model)" if match["model"] else "")
-        rules[rule].update(["matches", company])
+        rules[match["rule"]].update(["matches", company])
         if company == "other company":
-            wrong.append({"case": case["name"], "rule": rule, "why": company, "rows": match["rows"]})
+            wrong.append({"case": case["name"], "rule": match["rule"], "why": company, "rows": match["rows"]})
         found.update(dict.fromkeys(match["rows"], match))
     for proof, rows in proven.items():
         groups = {id(found[row]): found[row] for row in rows if row in found}.values()
@@ -163,7 +166,7 @@ def judge(folder, case, matches):
             result = "open"
         count[f"proven {result}"] += 1
         for match in together[:1]:
-            rules[match["rule"] + (" (model)" if match["model"] else "")]["proven right"] += 1
+            rules[match["rule"]]["proven right"] += 1
     count.update({"proven": len(proven)})
     for numbers in rules.values():
         count.update({name: numbers[name] for name in ("matches", "same company", "other company", "company unknown")})
@@ -212,6 +215,8 @@ def main():
           f"wrong {count['proven wrong']:,}, open {count['proven open']:,}")
     print(f"All matches:         same company {share(count['same company'], count['same company'] + count['other company'])}, unknown for {count['company unknown']:,} more")
     print(f"Open:                bank {share(count['BANK open'], count['BANK rows'])}, ledger {share(count['ERP open'], count['ERP rows'])}")
+    if count["suggestions"]:
+        print(f"Suggestions:         {count['suggestions']:,} wait for a person and count as open. Same company in {count['suggested same company']:,}, another one in {count['suggested other company']:,}")
     for rule, numbers in sorted(rules.items()):
         print(f"  {rule:20} {numbers['matches']:>8,} matches, another company in {numbers['other company']:,}")
     generator = random.Random(7)

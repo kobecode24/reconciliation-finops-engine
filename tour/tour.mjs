@@ -339,7 +339,7 @@ const scenes = {
         const chosen = JSON.parse(readFileSync(join(ROOT, folder, 'cases.json'))).cases.slice(0, ORGANIZATIONS)
         const [bank, ledger] = ['bankRows', 'ledgerRows'].map(side => chosen.reduce((sum, one) => sum + one[side], 0))
         await say('Now a whole country', `${number(chosen.length)} party organizations in Brazil in 2023: ${number(bank)} rows from their banks, and ${number(ledger)} payments that they declared themselves. `
-            + 'The electoral court publishes both. The AI is off: this is only for the rules.')
+            + 'The electoral court publishes both. This is only for the rules: the AI is off, and what earlier decisions suggest does not count.')
         // samples/check.py, but with the addresses and the certificate of this cluster
         const program = 'import runpy, ssl, sys; sys.path.insert(0, "chaos"); import cluster; ssl._create_default_https_context = lambda: cluster.UNTRUSTED;'
             + `sys.argv = ["check", "${folder}", "--cases", "${chosen.length}"]; runpy.run_path("samples/check.py", run_name="__main__")`
