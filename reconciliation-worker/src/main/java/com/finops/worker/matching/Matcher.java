@@ -320,7 +320,7 @@ public final class Matcher {
     private List<Combination> combinations(boolean explain) {
         List<Combination> combinations = new ArrayList<>();
         for (Side side : Side.values()) {
-            Map<String, List<Item>> othersByName = itemsByName(side.other());
+            ByName<Item> othersByName = byName(items(side.other()), item -> item);
             for (Item single : items(side)) {
                 combinations.addAll(findCombinations(single, othersByName, explain));
             }
@@ -344,12 +344,13 @@ public final class Matcher {
                 combination.single().currency(), false);
     }
 
-    private List<Combination> findCombinations(Item single, Map<String, List<Item>> othersByName, boolean explain) {
-        List<Item> candidates = similarNames(single, othersByName).stream()
+    private List<Combination> findCombinations(Item single, ByName<Item> othersByName, boolean explain) {
+        List<Item> candidates = othersByName.similar(single)
                 .filter(other -> other.currency().equals(single.currency())
                         && sameDirection(single, other)
                         && other.amount().abs().compareTo(single.amount().abs()) < 0
                         && daysBetween(single, other) <= rules.groupWindowDays())
+                .limit(MAX_GROUP_CANDIDATES + 1L)
                 .sorted(Comparator.comparing((Item item) -> item.amount().abs()).reversed().thenComparing(Item::id))
                 .toList();
         if (candidates.size() > MAX_GROUP_CANDIDATES) {
@@ -386,10 +387,13 @@ public final class Matcher {
 
     /** Compares in the bank's currency with the rate of the day the money moved. */
     private void matchCurrencies() {
-        Map<String, List<Cluster>> erpByName = new HashMap<>();
+        if (Stream.of(Side.values()).flatMap(side -> items(side).stream()).map(Item::currency).distinct().count() < 2) {
+            return; // the usual case, and comparing everything with everything takes long
+        }
+        List<Cluster> ledger = clusters(Side.ERP);
+        ByName<Cluster> erpByName = byName(ledger, Cluster::item);
         Map<String, List<Cluster>> erpByReference = new HashMap<>();
-        for (Cluster cluster : clusters(Side.ERP)) {
-            erpByName.computeIfAbsent(name(cluster.item()), k -> new ArrayList<>()).add(cluster);
+        for (Cluster cluster : ledger) {
             String key = referenceKey(cluster.item().reference());
             if (key != null) {
                 erpByReference.computeIfAbsent(key, k -> new ArrayList<>()).add(cluster);
@@ -397,17 +401,19 @@ public final class Matcher {
         }
         matchBestPairs(MatchRule.FX,
                 bank -> {
-                    Set<Cluster> candidates = new HashSet<>(similarNames(bank, erpByName));
+                    Set<Cluster> candidates = erpByName.similar(bank).collect(Collectors.toSet());
                     mentionedReferences(bank).forEach(key ->
                             candidates.addAll(erpByReference.getOrDefault(key, List.of())));
                     return candidates;
                 },
                 (bank, erp) -> {
+                    if (bank.currency().equals(erp.currency()) || !sameDirection(bank, erp)) {
+                        return null;
+                    }
                     long days = daysBetween(bank, erp);
                     boolean sameReference = mentionedReferences(bank).contains(
                             Optional.ofNullable(referenceKey(erp.reference())).orElse(""));
-                    if (bank.currency().equals(erp.currency()) || !sameDirection(bank, erp)
-                            || days > (sameReference ? rules.referenceWindowDays() : rules.dateWindowDays())) {
+                    if (days > (sameReference ? rules.referenceWindowDays() : rules.dateWindowDays())) {
                         return null;
                     }
                     Optional<BigDecimal> rate = rates.rate(erp.currency(), bank.currency(), bank.date());
@@ -503,8 +509,7 @@ public final class Matcher {
             List<Item> bank = inOrder(tied, Side.BANK);
             List<Item> erp = inOrder(tied, Side.ERP);
             int count = Math.min(bank.size(), erp.size());
-            if (count > 0 && tied.stream().flatMap(cluster -> best.get(cluster).stream()).map(Pair::score).distinct().count() == 1
-                    && best.get(start).getFirst().score().first() == 0 && equal(bank, false) && equal(erp, erp.size() > count)) {
+            if (count > 0 && best.get(start).getFirst().score().first() == 0 && equal(bank, false) && equal(erp, erp.size() > count)) {
                 for (int i = 0; i < count; i++) {
                     accept(MatchRule.EXACT, List.of(bank.get(i)), List.of(erp.get(i)), BigDecimal.ZERO, bank.get(i).currency(), false);
                 }
@@ -514,7 +519,10 @@ public final class Matcher {
         return done;
     }
 
-    /** All clusters that are connected with this one by their best pairs. */
+    /**
+     * All clusters that are connected with this one by pairs that are the best for both, so all of them have the same score.
+     * A pair that is the best for only one of them does not count. Otherwise the result would depend on where the search begins.
+     */
     private static Set<Cluster> tied(Cluster start, Map<Cluster, List<Pair>> best, Set<Cluster> seen) {
         Set<Cluster> tied = new HashSet<>();
         Deque<Cluster> next = new ArrayDeque<>(List.of(start));
@@ -522,7 +530,8 @@ public final class Matcher {
             Cluster cluster = next.pop();
             if (seen.add(cluster)) {
                 tied.add(cluster);
-                best.get(cluster).forEach(pair -> next.addAll(List.of(pair.bank(), pair.erp())));
+                best.get(cluster).stream().filter(pair -> best.get(pair.bank()).contains(pair) && best.get(pair.erp()).contains(pair))
+                        .forEach(pair -> next.addAll(List.of(pair.bank(), pair.erp())));
             }
         }
         return tied;
@@ -589,7 +598,7 @@ public final class Matcher {
             Map<String, List<Item>> othersByAmount = new HashMap<>();
             items(side.other()).forEach(other ->
                     othersByAmount.computeIfAbsent(amountKey(other), k -> new ArrayList<>()).add(other));
-            Map<String, List<Item>> othersByName = itemsByName(side.other());
+            ByName<Item> othersByName = byName(items(side.other()), item -> item);
             for (Item item : items(side)) {
                 result.put(item.id(), isSurplus(item, matched, othersByAmount) ? BreakReason.SURPLUS
                         : Optional.ofNullable(reasons.get(item.id())).orElseGet(() -> explain(item, othersByAmount, othersByName)));
@@ -618,7 +627,7 @@ public final class Matcher {
     }
 
     private BreakReason explain(Item item, Map<String, List<Item>> othersByAmount,
-                                Map<String, List<Item>> othersByName) {
+                                ByName<Item> othersByName) {
         List<Item> sameAmount = othersByAmount.getOrDefault(amountKey(item), List.of());
         if (sameAmount.stream().anyMatch(other -> daysBetween(item, other) <= rules.dateWindowDays())) {
             return BreakReason.COUNTERPARTY_MISMATCH;
@@ -626,7 +635,7 @@ public final class Matcher {
         if (sameAmount.stream().anyMatch(other -> !namesContradict(item, other) && daysBetween(item, other) <= rules.referenceWindowDays())) {
             return BreakReason.DATE_OUT_OF_WINDOW;
         }
-        boolean sameParty = similarNames(item, othersByName).stream()
+        boolean sameParty = othersByName.similar(item)
                 .anyMatch(other -> sameDirection(item, other) && other.currency().equals(item.currency())
                         && daysBetween(item, other) <= rules.dateWindowDays());
         return sameParty ? BreakReason.AMOUNT_OUT_OF_TOLERANCE : BreakReason.NO_CANDIDATE;
@@ -638,25 +647,24 @@ public final class Matcher {
         return List.copyOf(open.get(side).values());
     }
 
-    private Map<String, List<Item>> itemsByName(Side side) {
-        Map<String, List<Item>> byName = new HashMap<>();
-        items(side).forEach(item -> byName.computeIfAbsent(name(item), k -> new ArrayList<>()).add(item));
-        return byName;
+    private <T> ByName<T> byName(List<T> values, Function<T, Item> item) {
+        ByName<T> result = new ByName<>();
+        values.forEach(value -> result.values.computeIfAbsent(name(item.apply(value)), k -> new ArrayList<>()).add(value));
+        return result;
     }
 
     /** Compares each distinct name once instead of every item with every other. */
-    private <T> List<T> similarNames(Item item, Map<String, List<T>> byName) {
-        String name = name(item);
-        if (name.isEmpty()) {
-            return List.of();
+    private final class ByName<T> {
+        private final Map<String, List<T>> values = new HashMap<>();
+        private final Map<String, List<List<T>>> similar = new HashMap<>();
+
+        /** All with a similar name, none if the name is unknown. */
+        Stream<T> similar(Item item) {
+            String name = name(item);
+            return name.isEmpty() ? Stream.of() : similar.computeIfAbsent(name, k -> values.entrySet().stream()
+                    .filter(entry -> similarity(name, entry.getKey()) >= rules.nameSimilarity()).map(Map.Entry::getValue).toList())
+                    .stream().flatMap(List::stream);
         }
-        List<T> result = new ArrayList<>();
-        byName.forEach((other, values) -> {
-            if (similarity(name, other) >= rules.nameSimilarity()) {
-                result.addAll(values);
-            }
-        });
-        return result;
     }
 
     private String name(Item item) {

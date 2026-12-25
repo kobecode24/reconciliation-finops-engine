@@ -306,6 +306,21 @@ class MatcherTest {
     }
 
     @Test
+    @DisplayName("other ids never change the result: nothing may depend on where a search in a hash map begins")
+    void idsDoNotMatter() {
+        for (int seed = 0; seed < DATASETS; seed++) {
+            List<Item> items = randomItems(new Random(seed), 60);
+            List<String> expected = contents(match(items));
+            for (int other = 0; other < 5; other++) {
+                String prefix = other + "-" + seed + "-";
+                List<Item> renamed = items.stream().map(item -> new Item(id(prefix + item.id()), item.side(), item.amount(), item.currency(),
+                        item.date(), item.reference(), item.name(), item.description())).toList();
+                assertThat(contents(match(renamed))).as("seed %s", seed).isEqualTo(expected);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("every item is in exactly one group or open, and every group keeps the rules")
     void resultIsCompleteAndValid() {
         for (int seed = 0; seed < DATASETS; seed++) {
@@ -355,6 +370,13 @@ class MatcherTest {
                         .map(item -> item.id().toString()).sorted().collect(Collectors.joining(","))));
         result.open().forEach((id, reason) -> lines.add(id + " " + reason));
         return lines;
+    }
+
+    /** What {@link #describe} says, but with the values of the items and not their ids. */
+    private static List<String> contents(MatchResult result) {
+        return result.groups().stream().map(group -> group.rule() + " " + Stream.concat(group.bank().stream(), group.erp().stream())
+                .map(item -> String.join(" ", item.side().name(), item.amount().toString(), item.currency(), item.date().toString(),
+                        String.valueOf(item.reference()), String.valueOf(NameSimilarity.normalize(item.name())))).sorted().toList()).sorted().toList();
     }
 
     private static void assertMatch(MatchResult result, MatchRule rule, String residual, boolean discrepancy) {
