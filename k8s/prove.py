@@ -328,7 +328,7 @@ def release(image, folder):
 
 
 def scale():
-    """More work brings more workers, on several machines, and they are faster together."""
+    """More work brings more workers, on several machines."""
     client = Client()
     account = client.post("/accounts", {"name": f"Scale {time.time():.0f}", "currency": "EUR"})["id"]
     rows, files = 20_000, 40

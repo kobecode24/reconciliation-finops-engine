@@ -69,7 +69,7 @@ Measured on 25 December 2026 in freshly started clusters, on machines with 4 cor
 | `mesh` | 12 of 12 services refuse a call without encryption |
 | `network` | 84 connections tried: 16 are open, 68 are refused, all as in the table |
 | `worker` | a new version that cannot continue old runs gets the new work after 139 seconds. An open review moves over at its next pause, and both runs complete |
-| `scale` | @@SCALE@@ |
+| `scale` | 40 files with 800,000 rows start at the same moment: from 2 to 7 workers on three machines, 40 of 40 files are imported after 408 seconds. On one computer that is not faster, because all workers share its four cores: when the files arrived one after another, 3 workers needed 179 seconds, with the upload |
 | `restore` | 915,066 of 915,066 transactions and a deleted table are back after 242 seconds |
 | `chaos/run.py` | six failures, 6 of 6 passed: 140,000 of 140,000 rows each time, none twice. All files are done after 35 to 61 seconds, and after 140 when a whole machine is switched off |
 
