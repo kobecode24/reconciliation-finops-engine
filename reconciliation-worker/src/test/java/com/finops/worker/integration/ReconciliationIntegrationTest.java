@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.JsonNode;
 
@@ -32,6 +33,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -412,6 +414,21 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         UUID run = runOfSingleFile(UNRELATED + "BANK,B2,2026-03-01,490.00,EUR,Beta\n");
         assertThat(waitForRun(run, "COMPLETED").get("open").asInt()).isEqualTo(3);
         verify(assistant, times(1)).suggest(any(), any());
+    }
+
+    @Test
+    @DisplayName("an outage of the database in this step costs no suggestion, the step is tried again")
+    void databaseIsDownWhileTheModelIsAsked() throws Exception {
+        AtomicBoolean away = new AtomicBoolean(true);
+        when(assistant.suggest(any(), any())).thenAnswer(call -> {
+            if (away.getAndSet(false)) {
+                throw new DataAccessResourceFailureException("Failed to obtain JDBC Connection");
+            }
+            List<Item> candidates = call.getArgument(1);
+            return Optional.of(new Suggestion(candidates.getFirst(), 85, "renamed", "m"));
+        });
+        waitForRun(runOfSingleFile(UNRELATED), "AWAITING_REVIEW");
+        verify(assistant, times(2)).suggest(any(), any());
     }
 
     @Test

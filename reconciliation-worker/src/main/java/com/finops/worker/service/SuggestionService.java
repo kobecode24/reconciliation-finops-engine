@@ -18,9 +18,11 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -90,6 +92,8 @@ public class SuggestionService {
             Optional<Suggestion> suggestion;
             try {
                 suggestion = ask(bank, ledger);
+            } catch (DataAccessException | TransactionException e) {
+                throw e; // the database is away, not the model, so this step is tried again
             } catch (RuntimeException e) {
                 // It would fail for the other items too
                 count("unreachable");

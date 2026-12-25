@@ -1,7 +1,6 @@
 package com.finops.worker.workflow;
 
 import io.temporal.activity.ActivityOptions;
-import io.temporal.common.RetryOptions;
 import io.temporal.common.VersioningBehavior;
 import io.temporal.failure.ActivityFailure;
 import io.temporal.workflow.Workflow;
@@ -38,12 +37,12 @@ public class RunWorkflowImpl implements RunWorkflow {
                     .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
-    /** The run does not depend on the model, so it does not wait long for it. */
+    /** The run does not wait for a model that does not answer, that is no failure of this step. An outage of the database is. */
     private final RunActivities modelActivities = Workflow.newActivityStub(RunActivities.class,
             ActivityOptions.newBuilder()
                     .setStartToCloseTimeout(Duration.ofHours(1))
                     .setHeartbeatTimeout(Heartbeat.TIMEOUT)
-                    .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(3).build())
+                    .setRetryOptions(Retries.FOR_TEN_MINUTES)
                     .build());
 
     private boolean decided;
