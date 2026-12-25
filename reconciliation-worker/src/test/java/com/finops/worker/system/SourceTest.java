@@ -88,6 +88,24 @@ class SourceTest {
     }
 
     @Test
+    @DisplayName("who has failed is asked again after a second, not after the whole pause")
+    void failedIsAskedSooner() throws Exception {
+        Source<Integer> source = new Source<>("test", () -> {
+            if (questions.incrementAndGet() == 1) {
+                throw new IllegalStateException("away");
+            }
+            return 7;
+        }, threads, Duration.ofMinutes(1));
+
+        assertThat(source.read(in(Duration.ofSeconds(1)))).isEmpty();
+        assertThat(source.read(in(Duration.ofSeconds(1)))).as("not at once").isEmpty();
+        Thread.sleep(1_100);
+        assertThat(source.read(in(Duration.ofSeconds(1)))).isPresent();
+        source.read(in(Duration.ofSeconds(1)));
+        assertThat(questions).as("after an answer the pause counts again").hasValue(2);
+    }
+
+    @Test
     @DisplayName("old, missing and impossible numbers are marked")
     void states() {
         Instant now = Instant.now();

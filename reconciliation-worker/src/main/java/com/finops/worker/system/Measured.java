@@ -13,10 +13,14 @@ import java.time.Instant;
  */
 public record Measured(@Schema(nullable = true) Double value, @Schema(nullable = true) Instant measuredAt, State state) {
 
-    /** OLD: the source has not answered since, so the number may be wrong by now. */
-    public enum State { MEASURED, OLD, NOT_MEASURED }
+    /**
+     * OLD: the source has not answered since, so the number may be wrong by now. NO_ANSWER: there is a source, but it has
+     * not answered yet, or not for a long time. NOT_MEASURED: nobody measures it here.
+     */
+    public enum State { MEASURED, OLD, NO_ANSWER, NOT_MEASURED }
 
     static final Measured NOT = new Measured(null, null, State.NOT_MEASURED);
+    static final Measured SILENT = new Measured(null, null, State.NO_ANSWER);
 
     static final Duration FRESH = Duration.ofSeconds(45);
 

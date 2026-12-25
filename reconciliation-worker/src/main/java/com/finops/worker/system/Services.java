@@ -26,7 +26,8 @@ class Services {
 
     public enum Name { GATEWAY, API, WORKER, AUDIT, NOTIFICATIONS, DATABASE, KAFKA, TEMPORAL, STORAGE, MODEL }
 
-    public enum Health { HEALTHY, UNHEALTHY, NOT_MEASURED }
+    /** NO_ANSWER: whoever would know it has not answered. That says nothing about the service itself. */
+    public enum Health { HEALTHY, UNHEALTHY, NO_ANSWER, NOT_MEASURED }
 
     /** @param measuredAt null if it was not measured */
     public record ServiceView(Name name, Health health, @Schema(nullable = true) Instant measuredAt) {
@@ -36,8 +37,12 @@ class Services {
     public record Copy(String name, Health health, @Schema(nullable = true) String machine, @Schema(nullable = true) String version) {
     }
 
-    /** @param copies empty if nobody counts them here */
-    public record ServiceDetail(Name name, Health health, @Schema(nullable = true) Instant measuredAt, List<Copy> copies) {
+    /**
+     * @param copies      empty if nobody counts them here, or if there is no answer yet
+     * @param copiesState if there was an answer about the copies, their machines and their versions
+     */
+    public record ServiceDetail(Name name, Health health, @Schema(nullable = true) Instant measuredAt, List<Copy> copies,
+                                Measured.State copiesState) {
     }
 
     /** The label "service" in Prometheus. */
@@ -119,38 +124,42 @@ class Services {
     }
 
     private List<ServiceDetail> details(long until, boolean withCopies) {
-        var up = prometheus.exists() ? answers.read(until) : Optional.<Source.Answer<List<Sample>>>empty();
-        var running = withCopies && prometheus.exists() ? pods.read(until).map(Source.Answer::value).orElse(List.of()) : List.<Sample>of();
+        var up = prometheus.exists() ? now(answers, until) : Optional.<Source.Answer<List<Sample>>>empty();
+        var running = withCopies && prometheus.exists() ? now(pods, until).map(Source.Answer::value) : Optional.<List<Sample>>empty();
+        Measured.State known = !prometheus.exists() ? Measured.State.NOT_MEASURED
+                : running.isPresent() ? Measured.State.MEASURED : Measured.State.NO_ANSWER;
         List<ServiceDetail> all = new ArrayList<>();
         for (Name name : Name.values()) {
-            if (LABELS.containsValue(name)) {
-                own(name, up, running).ifPresent(all::add);
-            } else if (direct.containsKey(name)) {
-                all.add(with(copies(name, running), direct(name, until)));
-            } else {
-                all.add(with(copies(name, running), fromPrometheus(name, until)));
-            }
+            Optional<ServiceDetail> service = LABELS.containsValue(name) ? own(name, up, running)
+                    : Optional.of(with(copies(name, running.orElse(List.of())),
+                            direct.containsKey(name) ? direct(name, until) : fromPrometheus(name, until)));
+            service.map(found -> new ServiceDetail(found.name(), found.health(), found.measuredAt(), found.copies(), known)).ifPresent(all::add);
         }
         return all;
     }
 
-    private Optional<ServiceDetail> own(Name name, Optional<Source.Answer<List<Sample>>> up, List<Sample> pods) {
+    /** "Healthy" is only true for now. An older answer is none. */
+    private static <T> Optional<Source.Answer<T>> now(Source<T> source, long until) {
+        return source.read(until).filter(answer -> Measured.state(answer.time()) == Measured.State.MEASURED);
+    }
+
+    private Optional<ServiceDetail> own(Name name, Optional<Source.Answer<List<Sample>>> up, Optional<List<Sample>> pods) {
         if (up.isEmpty() || up.get().value().isEmpty()) {
-            if (name == Name.API) {
-                return Optional.empty();
+            // This process answers, so it runs itself
+            if (name == (isWorker ? Name.WORKER : Name.API)) {
+                return Optional.of(service(name, Health.HEALTHY, Instant.now()));
             }
-            // This process answers, so the worker runs, if it is one
-            return Optional.of(name == Name.WORKER && isWorker ? new ServiceDetail(name, Health.HEALTHY, Instant.now(), List.of()) : unknown(name));
+            return name == Name.API ? Optional.empty() : Optional.of(up.isPresent() || !prometheus.exists() ? unknown(name) : silent(name));
         }
         Map<String, Sample> byPod = new HashMap<>();
-        pods.stream().filter(pod -> LABELS.containsKey(pod.label("container"))).forEach(pod -> byPod.put(pod.label("pod"), pod));
+        pods.orElse(List.of()).stream().filter(pod -> LABELS.containsKey(pod.label("container"))).forEach(pod -> byPod.put(pod.label("pod"), pod));
         List<Copy> copies = up.get().value().stream().filter(sample -> LABELS.get(sample.label("service")) == name)
                 .map(sample -> {
                     Sample pod = byPod.get(sample.label("pod"));
                     return new Copy(sample.label("pod").isEmpty() ? sample.label("instance") : sample.label("pod"),
                             sample.value() == 1 ? Health.HEALTHY : Health.UNHEALTHY,
                             pod == null ? null : blankToNull(pod.label("node")),
-                            blankToNull(pod == null ? sample.label("version") : version(pod.label("image_spec"))));
+                            blankToNull(pods.isEmpty() ? null : pod == null ? sample.label("version") : version(pod.label("image_spec"))));
                 })
                 .sorted(Comparator.comparing(Copy::name)).toList();
         if (copies.isEmpty() && name == Name.API) {
@@ -158,7 +167,7 @@ class Services {
         }
         // In a cluster a copy that is gone is not in the list any more. So no copy at all means that the service is away
         boolean healthy = copies.stream().anyMatch(copy -> copy.health() == Health.HEALTHY);
-        return Optional.of(new ServiceDetail(name, healthy ? Health.HEALTHY : Health.UNHEALTHY, up.get().time(), copies));
+        return Optional.of(new ServiceDetail(name, healthy ? Health.HEALTHY : Health.UNHEALTHY, up.get().time(), copies, Measured.State.MEASURED));
     }
 
     private static List<Copy> copies(Name name, List<Sample> pods) {
@@ -169,7 +178,7 @@ class Services {
     }
 
     private static ServiceDetail with(List<Copy> copies, ServiceDetail service) {
-        return new ServiceDetail(service.name(), service.health(), service.measuredAt(), copies);
+        return new ServiceDetail(service.name(), service.health(), service.measuredAt(), copies, service.copiesState());
     }
 
     /** The tag of an image. Our own images have none, only the sum of their content, and its start is enough to compare. */
@@ -183,26 +192,28 @@ class Services {
     }
 
     private ServiceDetail direct(Name name, long until) {
-        return direct.get(name).read(until)
-                .map(answer -> new ServiceDetail(name, answer.value() ? Health.HEALTHY : Health.UNHEALTHY, answer.time(), List.of()))
-                .orElseGet(() -> unknown(name));
+        return now(direct.get(name), until)
+                .map(answer -> service(name, answer.value() ? Health.HEALTHY : Health.UNHEALTHY, answer.time()))
+                .orElseGet(() -> silent(name));
     }
 
     private ServiceDetail fromPrometheus(Name name, long until) {
         if (!prometheus.exists()) {
             return unknown(name);
         }
+        var answer = now(name == Name.STORAGE ? storage : model, until);
+        if (answer.isEmpty()) {
+            return silent(name);
+        }
+        List<Sample> samples = answer.get().value();
         if (name == Name.STORAGE) {
-            return storage.read(until).filter(answer -> !answer.value().isEmpty())
-                    .map(answer -> new ServiceDetail(name, any(answer.value(), sample -> sample.value() == 1) ? Health.HEALTHY : Health.UNHEALTHY,
-                            answer.time(), List.of()))
-                    .orElseGet(() -> unknown(name));
+            return samples.isEmpty() ? unknown(name)
+                    : service(name, any(samples, sample -> sample.value() == 1) ? Health.HEALTHY : Health.UNHEALTHY, answer.get().time());
         }
         // The model: nobody knows how it is if nobody has asked it anything
-        return model.read(until).filter(answer -> any(answer.value(), sample -> sample.value() > 0))
-                .map(answer -> new ServiceDetail(name, any(answer.value(), sample -> sample.value() > 0
-                        && !sample.label("result").equals("unreachable")) ? Health.HEALTHY : Health.UNHEALTHY, answer.time(), List.of()))
-                .orElseGet(() -> unknown(name));
+        return !any(samples, sample -> sample.value() > 0) ? unknown(name)
+                : service(name, any(samples, sample -> sample.value() > 0 && !sample.label("result").equals("unreachable"))
+                        ? Health.HEALTHY : Health.UNHEALTHY, answer.get().time());
     }
 
     private static boolean any(List<Sample> samples, Predicate<Sample> test) {
@@ -210,7 +221,15 @@ class Services {
     }
 
     private static ServiceDetail unknown(Name name) {
-        return new ServiceDetail(name, Health.NOT_MEASURED, null, List.of());
+        return service(name, Health.NOT_MEASURED, null);
+    }
+
+    private static ServiceDetail silent(Name name) {
+        return service(name, Health.NO_ANSWER, null);
+    }
+
+    private static ServiceDetail service(Name name, Health health, Instant measuredAt) {
+        return new ServiceDetail(name, health, measuredAt, List.of(), Measured.State.NOT_MEASURED);
     }
 
     private static String blankToNull(String text) {

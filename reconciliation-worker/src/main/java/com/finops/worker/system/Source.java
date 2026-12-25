@@ -22,6 +22,8 @@ class Source<T> {
 
     /** After this an answer says nothing about now any more. */
     private static final Duration FORGET = Duration.ofMinutes(15);
+    /** Whoever has failed is asked again sooner, because somebody looks at a page without numbers. */
+    private static final Duration RETRY = Duration.ofSeconds(1);
 
     record Answer<T>(T value, Instant time) {
     }
@@ -62,12 +64,16 @@ class Source<T> {
 
     /** Asks if it is time to, and does not wait. */
     synchronized CompletableFuture<Void> ask() {
-        boolean due = asking == null || asking.isDone() && System.nanoTime() - askedAt >= pause.toNanos();
+        boolean due = asking == null || asking.isDone() && System.nanoTime() - askedAt >= pause().toNanos();
         if (due) {
             askedAt = System.nanoTime();
             asking = CompletableFuture.runAsync(this::answer, executor);
         }
         return asking;
+    }
+
+    private Duration pause() {
+        return asking.isCompletedExceptionally() && RETRY.compareTo(pause) < 0 ? RETRY : pause;
     }
 
     private void answer() {

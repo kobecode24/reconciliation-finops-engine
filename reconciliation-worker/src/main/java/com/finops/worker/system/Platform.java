@@ -4,6 +4,8 @@ import com.finops.worker.system.Prometheus.Alert;
 import com.finops.worker.system.Services.ServiceDetail;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -47,7 +49,7 @@ public class Platform {
     public record Figure(Key key, Measured value) {
     }
 
-    /** @param measuredAt null if nobody watches here. Then an empty list does not mean that everything is fine */
+    /** @param measuredAt null if nobody watches here, or if there is no answer. Then an empty list does not mean that everything is fine */
     public record Alerts(@Schema(nullable = true) Instant measuredAt, Measured.State state, List<Alert> list) {
     }
 
@@ -87,17 +89,13 @@ public class Platform {
     }
 
     public PlatformView current() {
-        List<Source<?>> all = new ArrayList<>(figures.values());
-        if (prometheus.exists()) {
-            all.add(alerts);
-        }
         services.askForCopies();
-        long until = asking.all(all);
+        long until = asking.all(sources());
         List<Figure> measured = new ArrayList<>();
         for (Key key : Key.values()) {
             Source<Double> source = figures.get(key);
             measured.add(new Figure(key, source == null ? Measured.NOT
-                    : source.read(until).map(answer -> Measured.of(answer.value(), answer.time())).orElse(Measured.NOT)));
+                    : source.read(until).map(answer -> Measured.of(answer.value(), answer.time())).orElse(Measured.SILENT)));
         }
         return new PlatformView(measured, services.details(until), alerts(until), links);
     }
@@ -107,6 +105,21 @@ public class Platform {
             return new Alerts(null, Measured.State.NOT_MEASURED, List.of());
         }
         return alerts.read(until).map(answer -> new Alerts(answer.time(), Measured.state(answer.time()), answer.value()))
-                .orElseGet(() -> new Alerts(null, Measured.State.NOT_MEASURED, List.of()));
+                .orElseGet(() -> new Alerts(null, Measured.State.NO_ANSWER, List.of()));
+    }
+
+    /** Everything is asked once at the start, without waiting for it, so that the first visitor already sees numbers. */
+    @EventListener(ApplicationReadyEvent.class)
+    void askEarly() {
+        services.askForCopies();
+        asking.all(sources());
+    }
+
+    private List<Source<?>> sources() {
+        List<Source<?>> all = new ArrayList<>(figures.values());
+        if (prometheus.exists()) {
+            all.add(alerts);
+        }
+        return all;
     }
 }

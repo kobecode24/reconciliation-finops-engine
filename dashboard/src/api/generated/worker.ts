@@ -597,7 +597,7 @@ export interface components {
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
-            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
+            state?: "MEASURED" | "OLD" | "NO_ANSWER" | "NOT_MEASURED";
         };
         Approval: {
             note?: string;
@@ -692,7 +692,7 @@ export interface components {
         };
         Copy: {
             /** @enum {string} */
-            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            health?: "HEALTHY" | "UNHEALTHY" | "NO_ANSWER" | "NOT_MEASURED";
             machine?: string | null;
             name?: string;
             version?: string | null;
@@ -747,7 +747,7 @@ export interface components {
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
-            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
+            state?: "MEASURED" | "OLD" | "NO_ANSWER" | "NOT_MEASURED";
             /** Format: double */
             value?: number | null;
         };
@@ -977,7 +977,9 @@ export interface components {
         ServiceDetail: {
             copies?: components["schemas"]["Copy"][];
             /** @enum {string} */
-            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            copiesState?: "MEASURED" | "OLD" | "NO_ANSWER" | "NOT_MEASURED";
+            /** @enum {string} */
+            health?: "HEALTHY" | "UNHEALTHY" | "NO_ANSWER" | "NOT_MEASURED";
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
@@ -985,7 +987,7 @@ export interface components {
         };
         ServiceView: {
             /** @enum {string} */
-            health?: "HEALTHY" | "UNHEALTHY" | "NOT_MEASURED";
+            health?: "HEALTHY" | "UNHEALTHY" | "NO_ANSWER" | "NOT_MEASURED";
             /** Format: date-time */
             measuredAt?: string | null;
             /** @enum {string} */
@@ -1102,7 +1104,7 @@ export interface components {
             /** Format: uuid */
             runId?: string;
             /** @enum {string} */
-            state?: "MEASURED" | "OLD" | "NOT_MEASURED";
+            state?: "MEASURED" | "OLD" | "NO_ANSWER" | "NOT_MEASURED";
             steps?: components["schemas"]["Step"][];
         };
         TransactionView: {

@@ -1388,7 +1388,7 @@
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
+            "enum" : [ "MEASURED", "OLD", "NO_ANSWER", "NOT_MEASURED" ]
           }
         }
       },
@@ -1619,7 +1619,7 @@
         "properties" : {
           "health" : {
             "type" : "string",
-            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NO_ANSWER", "NOT_MEASURED" ]
           },
           "machine" : {
             "type" : [ "string", "null" ]
@@ -1763,7 +1763,7 @@
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
+            "enum" : [ "MEASURED", "OLD", "NO_ANSWER", "NOT_MEASURED" ]
           },
           "value" : {
             "type" : [ "number", "null" ],
@@ -2383,9 +2383,13 @@
               "$ref" : "#/components/schemas/Copy"
             }
           },
+          "copiesState" : {
+            "type" : "string",
+            "enum" : [ "MEASURED", "OLD", "NO_ANSWER", "NOT_MEASURED" ]
+          },
           "health" : {
             "type" : "string",
-            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NO_ANSWER", "NOT_MEASURED" ]
           },
           "measuredAt" : {
             "type" : [ "string", "null" ],
@@ -2402,7 +2406,7 @@
         "properties" : {
           "health" : {
             "type" : "string",
-            "enum" : [ "HEALTHY", "UNHEALTHY", "NOT_MEASURED" ]
+            "enum" : [ "HEALTHY", "UNHEALTHY", "NO_ANSWER", "NOT_MEASURED" ]
           },
           "measuredAt" : {
             "type" : [ "string", "null" ],
@@ -2685,7 +2689,7 @@
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "MEASURED", "OLD", "NOT_MEASURED" ]
+            "enum" : [ "MEASURED", "OLD", "NO_ANSWER", "NOT_MEASURED" ]
           },
           "steps" : {
             "type" : "array",

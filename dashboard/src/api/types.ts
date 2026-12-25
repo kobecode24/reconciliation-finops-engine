@@ -269,11 +269,14 @@ export interface NotificationMessage {
 
 // ── What happens in the background ────────────────────────────────
 
-/** A number and when it was measured. `value` is null if nobody measured it, never 0 instead */
+/**
+ * A number and when it was measured. `value` is null if nobody measured it, never 0 instead.
+ * NO_ANSWER: somebody measures it, but has not answered (yet). NOT_MEASURED: nobody measures it here
+ */
 export interface Measured {
     value: number | null
     measuredAt: string | null
-    state: 'MEASURED' | 'OLD' | 'NOT_MEASURED'
+    state: 'MEASURED' | 'OLD' | 'NO_ANSWER' | 'NOT_MEASURED'
 }
 
 export type StepName = 'UPLOAD' | 'STORAGE' | 'KAFKA' | 'IMPORT' | 'MATCHING' | 'AI' | 'REVIEW' | 'AUDIT'
@@ -289,7 +292,7 @@ export interface PathStep {
 }
 
 export type ServiceName = 'GATEWAY' | 'API' | 'WORKER' | 'AUDIT' | 'NOTIFICATIONS' | 'DATABASE' | 'KAFKA' | 'TEMPORAL' | 'STORAGE' | 'MODEL'
-export type Health = 'HEALTHY' | 'UNHEALTHY' | 'NOT_MEASURED'
+export type Health = 'HEALTHY' | 'UNHEALTHY' | 'NO_ANSWER' | 'NOT_MEASURED'
 
 export interface ServiceHealth {
     name: ServiceName
@@ -311,6 +314,7 @@ export interface ServiceCopy {
 
 export interface ServiceDetail extends ServiceHealth {
     copies: ServiceCopy[]
+    copiesState: Measured['state']
 }
 
 export type FigureKey = 'ROWS_PER_SECOND' | 'WORKERS' | 'STEPS_WAITING' | 'STEPS_RUNNING' | 'KAFKA_DELAY' | 'EVENTS_WAITING' | 'REVIEWS_WAITING'

@@ -76,23 +76,27 @@ public class OwnSystem {
         services.ask();
         long until = asking.all(List.of(sources.rows(), sources.runs()));
         var rows = sources.rows().read(until).orElse(null);
-        var runs = sources.runs().read(until).filter(answer -> answer.value().known()).orElse(null);
+        var runs = sources.runs().read(until).orElse(null);
         return new SystemView(List.of(
                 new StepView(Step.UPLOAD, null, Measured.NOT, number(rows, Rows::filesOfTheDay), null, null),
                 new StepView(Step.STORAGE, null, null, null, null, number(rows, Rows::files)),
                 new StepView(Step.KAFKA, number(rows, Rows::eventsWaiting), null, null, null, null),
                 new StepView(Step.IMPORT, number(rows, Rows::importsWaiting), number(rows, Rows::importsRunning),
                         number(rows, Rows::importsDone), number(rows, Rows::importsFailed), null),
-                new StepView(Step.MATCHING, number(runs, Runs::matchingWaits), number(runs, Runs::matching),
+                new StepView(Step.MATCHING, running(runs, Runs::matchingWaits), running(runs, Runs::matching),
                         number(rows, Rows::runsDone), number(rows, Rows::runsFailed), null),
-                new StepView(Step.AI, number(runs, Runs::aiWaits), number(runs, Runs::ai), number(rows, Rows::answers), null, null),
+                new StepView(Step.AI, running(runs, Runs::aiWaits), running(runs, Runs::ai), number(rows, Rows::answers), null, null),
                 new StepView(Step.REVIEW, number(rows, Rows::reviewsWaiting), null, number(rows, Rows::reviewsDone), null, null),
                 new StepView(Step.AUDIT, number(rows, Rows::auditWaiting), null, null, null, null)),
                 services.healthOnly(until));
     }
 
     private static <T> Measured number(Source.Answer<T> answer, Function<T, Number> value) {
-        return answer == null ? Measured.NOT : Measured.of(value.apply(answer.value()), answer.time());
+        return answer == null ? Measured.SILENT : Measured.of(value.apply(answer.value()), answer.time());
+    }
+
+    private static Measured running(Source.Answer<Runs> answer, Function<Runs, Number> value) {
+        return answer != null && !answer.value().known() ? Measured.NOT : number(answer, value);
     }
 
     /** Row-level security protects every table here but the outbox, which has no owner. So that one names the tenant. */

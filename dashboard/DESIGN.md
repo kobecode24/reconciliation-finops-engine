@@ -93,13 +93,13 @@ Sheets 12px, buttons and fields 8px, badges 6px. Round is only the point of a ma
 - **Table** (`DataTable` in `components/ui.tsx`): for open items, files, transactions and the audit log. Each column says what becomes of it on a phone.
 - **Buttons:** primary, secondary with a line, danger, quiet. 40px high, 44px on a touch screen. One primary button in a group.
 - **Loading, empty, error:** grey rows where the content will be; a sentence that says what will appear here; what went wrong, with "Try again".
-- **State of a service:** a round point for healthy, a square for broken, a ring for not measured. The word always stands next to it.
+- **State of a service:** a round point for healthy, a square for broken, a ring for not measured or not known yet. The word always stands next to it.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** show both sides wherever a match is shown.
-- **Do** write the time next to a measured number, and "not measured here" if there is none.
+- **Do** write the time next to a measured number, and "not measured here" if there is none. If somebody measures it but has not answered yet, write "not known yet".
 - **Do** keep the focus visible: 2px in `primary`, 2px away.
 
 ### Don't:

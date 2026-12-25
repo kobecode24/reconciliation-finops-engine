@@ -60,7 +60,7 @@ public class Timelines {
     }
 
     /**
-     * @param state       NOT_MEASURED: Temporal does not answer, or it has forgotten the run. It keeps finished ones for 30 days
+     * @param state       NO_ANSWER: Temporal has not answered. NOT_MEASURED: it has forgotten the run, it keeps finished ones for 30 days
      * @param filesLeftOut files whose import is not in the list
      */
     public record Timeline(UUID runId, Measured.State state, @Schema(nullable = true) Instant measuredAt, List<Step> steps, Ai ai, int filesLeftOut) {
@@ -94,7 +94,8 @@ public class Timelines {
                 asking.source("timeline", () -> TenantContext.call(key.tenant(), () -> build(key.run()))));
         return source.read(asking.all(List.of(source)))
                 .map(answer -> withTime(answer.value(), answer.time()))
-                .orElseGet(() -> new Timeline(runId, Measured.State.NOT_MEASURED, null, List.of(), new Ai(Measured.NOT, Measured.NOT, Measured.NOT), 0));
+                .orElseGet(() -> new Timeline(runId, Measured.State.NO_ANSWER, null, List.of(),
+                        new Ai(Measured.SILENT, Measured.SILENT, Measured.SILENT), 0));
     }
 
     private static Timeline withTime(Timeline line, Instant time) {

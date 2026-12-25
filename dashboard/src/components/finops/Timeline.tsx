@@ -15,16 +15,15 @@ const number = (measured: Measured) => (measured.value === null ? undefined : me
 export function Timeline({ run }: { run: RunDetail }) {
     const working = run.status === 'MATCHING'
     const query = useQuery({ queryKey: ['timeline', run.id], queryFn: () => getTimeline(run.id), 
-        // Without a time there was no answer yet, for example from a service that has just started
-        refetchInterval: ({ state }) => (working || state.data?.measuredAt === null ? 3_000 : 30_000) })
+        // For example from a service that has just started
+        refetchInterval: ({ state }) => (working || state.data?.state === 'NO_ANSWER' ? 3_000 : 30_000) })
     const line = query.data
     return (
         <Card title="Timeline" note={line?.measuredAt && line.state !== 'NOT_MEASURED' && `as of ${formatClock(line.measuredAt)}${line.state === 'OLD' ? ', it may have changed since' : ''}`}>
             {!line ? query.error ? <ErrorNote error={query.error} retry={query.refetch} /> : <Loading rows={3} /> : (
                 <>
-                    {line.state === 'NOT_MEASURED' && (line.measuredAt === null
-                        ? <Empty title="No answer yet">The system that runs the steps has not answered. This page asks again every few seconds.</Empty>
-                        : <Empty title="The steps are not known">The system that runs them does not answer, or it has forgotten this reconciliation. It keeps the steps for 30 days after the end.</Empty>)}
+                    {line.state === 'NO_ANSWER' && <Empty title="No answer yet">The system that runs the steps has not answered. This page asks again every few seconds.</Empty>}
+                    {line.state === 'NOT_MEASURED' && <Empty title="The steps are not known">The system that runs them has forgotten this reconciliation. It keeps the steps for 30 days after the end.</Empty>}
                     <ol>
                         {line.steps.map((step, index) => (
                             <Step key={`${step.kind}${step.waitingSince}${step.fileId}`} step={step} last={index === line.steps.length - 1}

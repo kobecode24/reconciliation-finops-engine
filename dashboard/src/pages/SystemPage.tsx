@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { getPlatform, getSystem } from '@/api/finops'
-import type { FigureKey, Health, Measured, PathStep, PlatformView, ServiceName, StepName } from '@/api/types'
+import type { FigureKey, Health, Measured, PathStep, PlatformView, ServiceName, StepName, SystemView } from '@/api/types'
 import { Card, Empty, ErrorNote, Loading, PageHeader } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { ROLES } from '@/lib/constants'
@@ -40,12 +40,23 @@ function show(measured: Measured, digits = 0): string {
     return value.toLocaleString('en', { maximumFractionDigits: value < 10 ? Math.max(digits, 1) : digits })
 }
 
-const isMissing = (measured: Measured) => measured.state === 'NOT_MEASURED' || measured.value === null
+const isMissing = (measured: Measured) => measured.value === null
+
+/** Who measures has not answered yet, which is not the same as nobody measuring */
+const isSilent = (measured: { state: Measured['state'] } | null) => measured?.state === 'NO_ANSWER'
+
+/** Asks again soon while something has no answer yet */
+const often = (silent: boolean) => (silent ? 2_000 : 5_000)
+
+const silentSystem = ({ path, services }: SystemView) => services.some(({ health }) => health === 'NO_ANSWER')
+    || path.some((step) => [step.waiting, step.running, step.lastDay, step.failed, step.total].some(isSilent))
+const silentPlatform = ({ figures, services, alerts }: PlatformView) => isSilent(alerts) || figures.some(({ value }) => isSilent(value))
+    || services.some(({ health, copiesState }) => health === 'NO_ANSWER' || copiesState === 'NO_ANSWER')
 
 /** The newest time of all numbers, for the head of the page. Numbers that are older say so themselves */
-function newest(times: (string | null | undefined)[]) {
+function newest(silent: boolean, times: (string | null | undefined)[]) {
     const known = times.filter((time): time is string => !!time).sort()
-    return known.length ? `Measured at ${formatClock(known[known.length - 1])}. It is asked again every 5 seconds.` : 'Nothing could be measured.'
+    return `${known.length ? `Measured at ${formatClock(known[known.length - 1])}. ` : ''}${silent ? 'Not everything has answered yet. ' : ''}It is asked again every ${often(silent) / 1_000} seconds.`
 }
 
 function Old({ measured }: { measured: Measured }) {
@@ -53,12 +64,12 @@ function Old({ measured }: { measured: Measured }) {
 }
 
 function OwnSystem() {
-    const query = useQuery({ queryKey: ['system'], queryFn: getSystem, refetchInterval: 5_000 })
+    const query = useQuery({ queryKey: ['system'], queryFn: getSystem, refetchInterval: ({ state }) => often(!!state.data && silentSystem(state.data)) })
     const data = query.data
     return (
         <div className="space-y-7">
             <PageHeader title="System" subtitle={
-                <>What happens in the background with the files of your organization. {data && newest([...data.path.flatMap((step) => [step.waiting, step.running, step.lastDay, step.total].map((number) => number?.measuredAt)), ...data.services.map((service) => service.measuredAt)])}</>
+                <>What happens in the background with the files of your organization. {data && newest(silentSystem(data), [...data.path.flatMap((step) => [step.waiting, step.running, step.lastDay, step.total].map((number) => number?.measuredAt)), ...data.services.map((service) => service.measuredAt)])}</>
             } />
             <ErrorNote error={query.error} retry={query.refetch} />
             {data ? (
@@ -88,7 +99,9 @@ function Path({ steps }: { steps: PathStep[] }) {
                     const { name, what, waiting = 'waiting', total } = STEPS[step.step]
                     const busy = (step.running?.value ?? 0) > 0
                     const person = step.step === 'REVIEW' && (step.waiting?.value ?? 0) > 0
-                    const missing = [step.waiting, step.running].some((number) => number && isMissing(number))
+                    const numbers = [step.waiting, step.running, step.lastDay, step.total]
+                    const silent = numbers.some(isSilent)
+                    const missing = [step.waiting, step.running].some((number) => number?.state === 'NOT_MEASURED')
                     return (
                         <li key={step.step}>
                             <span aria-hidden className={cn('path-dot', busy && 'path-busy', person && 'path-person')} />
@@ -98,6 +111,7 @@ function Path({ steps }: { steps: PathStep[] }) {
                                 <Count number={step.waiting} label={waiting} strong /><Count number={step.running} label="running" strong />
                                 <Count number={step.lastDay} label="in 24 hours" /><Count number={step.total} label={total ?? 'in total'} />
                                 {(step.failed?.value ?? 0) > 0 && <p className="font-semibold text-bad">{show(step.failed!)} failed in 24 hours</p>}
+                                {silent && <p className="text-sm text-muted-foreground">Not known yet</p>}
                                 {missing && <p className="text-sm text-muted-foreground">{step.step === 'UPLOAD' ? 'Running uploads are not measured here' : 'Not measured here'}</p>}
                             </div>
                         </li>
@@ -121,18 +135,19 @@ function Count({ number, label, strong }: { number: Measured | null; label: stri
 /** The form of the sign differs too, not only its colour */
 function State({ health, copies }: { health: Health; copies?: { all: number; down: number } }) {
     if (health === 'NOT_MEASURED') return <span className="flex items-center gap-2 text-right text-muted-foreground"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-current" /> Not measured here</span>
+    if (health === 'NO_ANSWER') return <span className="flex items-center gap-2 text-right text-muted-foreground"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-current" /> Not known yet</span>
     if (health === 'UNHEALTHY') return <span className="flex items-center gap-2 font-semibold text-bad"><span aria-hidden className="h-2.5 w-2.5 shrink-0 bg-current" /> Does not answer</span>
     if (copies?.down) return <span className="flex items-center gap-2 font-semibold text-todo"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rotate-45 bg-current" /> {copies.down} of {copies.all} down</span>
     return <span className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-join" /> Healthy</span>
 }
 
 function Platform() {
-    const query = useQuery({ queryKey: ['platform'], queryFn: getPlatform, refetchInterval: 5_000 })
+    const query = useQuery({ queryKey: ['platform'], queryFn: getPlatform, refetchInterval: ({ state }) => often(!!state.data && silentPlatform(state.data)) })
     const data = query.data
     return (
         <div className="space-y-7">
             <PageHeader title="System" subtitle={
-                <>All organizations together, only counts. {data && newest([...data.figures.map((figure) => figure.value.measuredAt), ...data.services.map((service) => service.measuredAt), data.alerts.measuredAt])}</>
+                <>All organizations together, only counts. {data && newest(silentPlatform(data), [...data.figures.map((figure) => figure.value.measuredAt), ...data.services.map((service) => service.measuredAt), data.alerts.measuredAt])}</>
             }>
                 {data?.links.grafana && <Outside href={data.links.grafana}>Grafana</Outside>}
                 {data?.links.temporal && <Outside href={data.links.temporal}>Temporal</Outside>}
@@ -149,7 +164,7 @@ function Platform() {
                                     <div key={key} className="flex items-baseline justify-between gap-4 px-4 py-2 md:px-5">
                                         <dt>{FIGURES[key].name}</dt>
                                         <dd className="text-right">
-                                            {isMissing(value) ? <span className="text-muted-foreground">{key === 'SECONDS_PER_ANSWER' ? 'no answer measured in 15 minutes' : 'not measured here'}</span>
+                                            {isMissing(value) ? <span className="text-muted-foreground">{isSilent(value) ? 'not known yet' : key === 'SECONDS_PER_ANSWER' ? 'no answer measured in 15 minutes' : 'not measured here'}</span>
                                                 : <><strong className="font-semibold">{show(value, FIGURES[key].digits)}</strong> <span className="text-muted-foreground">{FIGURES[key].unit}</span></>}
                                             <Old measured={value} />
                                         </dd>
@@ -173,7 +188,8 @@ function Alerts({ alerts }: { alerts: PlatformView['alerts'] }) {
     const soon = alerts.list.filter((alert) => alert.state !== 'firing')
     return (
         <Card title="Alerts" sheet note={alerts.state === 'OLD' && alerts.measuredAt && `old, from ${formatClock(alerts.measuredAt)}`}>
-            {alerts.state === 'NOT_MEASURED' ? <Empty title="Nobody watches here">Without Prometheus there are no alerts. That does not mean that everything is fine.</Empty>
+            {alerts.state === 'NO_ANSWER' ? <Empty title="Prometheus has not answered yet">So nobody knows if there is an alert. This page asks again every 2 seconds.</Empty>
+                : alerts.state === 'NOT_MEASURED' ? <Empty title="Nobody watches here">Without Prometheus there are no alerts. That does not mean that everything is fine.</Empty>
                 : alerts.list.length === 0 ? <p className="px-4 py-3.5 md:px-5">No active alert.</p> : (
                     <ul className="divide-y divide-border">
                         {[...firing, ...soon].map((alert) => (
@@ -202,10 +218,10 @@ function ServiceTable({ services }: { services: PlatformView['services'] }) {
                     </tr>
                 </thead>
                 <tbody role="rowgroup">
-                    {services.map(({ name, health, copies }) => {
+                    {services.map(({ name, health, copies, copiesState }) => {
                         const machines = list(copies.map((copy) => copy.machine))
                         const versions = list(copies.map((copy) => copy.version))
-                        const none = (done: string) => <span className="text-muted-foreground">Not {done} here</span>
+                        const none = (done: string) => <span className="text-muted-foreground">{copiesState === 'NO_ANSWER' ? 'Not known yet' : `Not ${done} here`}</span>
                         const cell = 'px-2.5 py-2 align-top [overflow-wrap:anywhere] first:pl-5 last:pr-5'
                         return (
                             <tr key={name} role="row" className="border-b border-border last:border-0">

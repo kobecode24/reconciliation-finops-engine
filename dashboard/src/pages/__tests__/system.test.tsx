@@ -26,8 +26,8 @@ const own: SystemView = {
 const platform: PlatformView = {
     figures: [{ key: 'KAFKA_DELAY', value: measured(0) }, { key: 'DATABASE_COPIES', value: missing }, { key: 'ERRORS_PER_MINUTE', value: measured(0.02) }],
     services: [{ name: 'GATEWAY', health: 'HEALTHY', measuredAt: now, copies: [
-        { name: 'gw-1', health: 'HEALTHY', machine: 'machine-a', version: 'abc' }, { name: 'gw-2', health: 'UNHEALTHY', machine: 'machine-b', version: 'abc' }] },
-        { name: 'MODEL', health: 'NOT_MEASURED', measuredAt: null, copies: [] }],
+        { name: 'gw-1', health: 'HEALTHY', machine: 'machine-a', version: 'abc' }, { name: 'gw-2', health: 'UNHEALTHY', machine: 'machine-b', version: 'abc' }], copiesState: 'MEASURED' },
+        { name: 'MODEL', health: 'NOT_MEASURED', measuredAt: null, copies: [], copiesState: 'MEASURED' }],
     alerts: { measuredAt: now, state: 'MEASURED', list: [
         { name: 'Later', severity: 'warning', summary: 'maybe', state: 'pending', since: now, runbook: null },
         { name: 'ServiceDown', severity: 'critical', summary: 'gateway does not answer', state: 'firing', since: now, runbook: 'https://example.com/runbook' }] },
@@ -52,6 +52,15 @@ describe('system, for a member of an organization', () => {
         expect(step('Review')).toHaveTextContent(/41 waiting for a person\s*old, from/)
         expect(screen.getByText('Does not answer')).toBeVisible()
         expect(await violations(container)).toEqual([])
+    })
+
+    it('says that a number is not known yet if the database or Temporal has not answered', async () => {
+        const silent: Measured = { ...missing, state: 'NO_ANSWER' }
+        answer({ '/system': { path: [{ ...nothing, step: 'MATCHING', waiting: silent, running: silent, lastDay: silent }], services: [{ name: 'KAFKA', health: 'NO_ANSWER', measuredAt: null }] } satisfies SystemView })
+        const { container } = renderPage(<SystemPage />)
+        expect(await screen.findAllByText('Not known yet')).toHaveLength(2)
+        expect(container).not.toHaveTextContent('Not measured here')
+        expect(container).toHaveTextContent('asked again every 2 seconds')
     })
 
     it('says so when the server cannot be reached', async () => {
@@ -91,6 +100,22 @@ describe('system, for the operator', () => {
         expect(await screen.findByText('Nobody watches here')).toBeVisible()
         expect(screen.queryByText('No active alert.')).toBeNull()
     })
+
+    it('does not call a Prometheus missing that has only not answered yet, and asks again soon', async () => {
+        const silent: Measured = { ...missing, state: 'NO_ANSWER' }
+        answer({ '/platform': { ...platform, figures: platform.figures.map(({ key }) => ({ key, value: silent })), alerts: { ...silent, list: [] },
+            services: [{ name: 'GATEWAY', health: 'NO_ANSWER', measuredAt: null, copies: [], copiesState: 'NO_ANSWER' }] } satisfies PlatformView })
+        const { container } = renderPage(<SystemPage />)
+        expect(await screen.findByText('Prometheus has not answered yet')).toBeVisible()
+        expect(container).toHaveTextContent('Not everything has answered yet.')
+        expect(container).not.toHaveTextContent(/without prometheus|nobody watches|not measured|not counted|no active alert/i)
+        expect(screen.getAllByText('Not known yet')).toHaveLength(2)
+        expect(await violations(container)).toEqual([])
+
+        answer({ '/platform': platform })
+        expect(await screen.findByText('ServiceDown', {}, { timeout: 3_500 })).toBeVisible()
+        expect(container).not.toHaveTextContent('answered yet')
+    })
 })
 
 describe('the timeline of a run', () => {
@@ -127,7 +152,7 @@ describe('the timeline of a run', () => {
     })
 
     it('asks again soon if there was no answer yet', async () => {
-        show({ ...timeline, state: 'NOT_MEASURED', measuredAt: null, steps: [] })
+        show({ ...timeline, state: 'NO_ANSWER', measuredAt: null, steps: [] })
         expect(await screen.findByText('No answer yet')).toBeVisible()
         answer({ '/runs/r1/timeline': timeline })
         expect(await screen.findByText('Questions to the AI', {}, { timeout: 4_500 })).toBeVisible()
