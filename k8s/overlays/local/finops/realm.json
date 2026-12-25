@@ -78,6 +78,11 @@
             "name": "finops-auditor",
             "description": "Read-only access to audit logs, batch results, reconciliation reports",
             "composite": false
+          },
+          {
+            "name": "finops-operator",
+            "description": "Runs the platform: sees totals of all organizations and the state of the services, but no payment. Not part of finops-admin",
+            "composite": false
           }
         ]
       },
@@ -287,6 +292,24 @@
           ],
           "realmRoles": [
             "finops-checker"
+          ]
+        },
+        {
+          "username": "operator",
+          "email": "operator@finops.local",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "Test",
+          "lastName": "Operator",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "operator123",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "finops-operator"
           ]
         },
         {

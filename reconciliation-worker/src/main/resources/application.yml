@@ -141,6 +141,12 @@ reconciliation:
   sod:
     enabled: ${SOD_ENABLED:true}                     # false only for local tests with one user
 
+# The page "System". Empty: there is none, and the page says that it is not measured here
+system:
+  prometheus: ${PROMETHEUS_URL:}
+  grafana: ${GRAFANA_PUBLIC_URL:}   # the address for the browser, only for links
+  temporal: ${TEMPORAL_PUBLIC_URL:}
+
 # Example of a directory (SFTP_DIRECTORIES_0_PATH, ..._TENANT, ..._ACCOUNT_ID, ..._SIDE):
 #   directories:
 #     - path: /outgoing/statements

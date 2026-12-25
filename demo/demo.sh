@@ -99,6 +99,7 @@ The demo is ready: $ORIGIN
   maker    maker123     uploads files, starts reconciliations, proposes matches
   checker  checker123   approves and signs off. Open a private window to be both at once
   auditor  auditor123   reads everything, also the audit log
+  operator operator123  runs the platform: sees the page "System", but no payment
   admin    admin123     all of it, and changes the matching rules
 
   globex-maker / globex-maker123 belongs to another organization and sees nothing of the first one.

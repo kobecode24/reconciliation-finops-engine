@@ -29,7 +29,7 @@ for name, user in people.items():
         user["credentials"][0]["value"] = password(name)
 
 if GUEST:
-    unused = {"analyst", "auditor"}  # they would keep the passwords everybody knows
+    unused = {"analyst", "auditor", "operator"}  # they would keep the passwords everybody knows
     realm["users"] = [user for user in realm["users"] if user["username"] not in unused]
     realm["users"].append({
         "username": GUEST, "email": f"{GUEST}@finops.local", "emailVerified": True, "enabled": True,

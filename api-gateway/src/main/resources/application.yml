@@ -61,7 +61,7 @@ spring:
             - id: worker
               uri: ${WORKER_BASE_URL:http://localhost:8081}
               predicates:
-                - Path=/api/v1/batches/*/draft/**,/api/v1/accounts/**,/api/v1/runs/**,/api/v1/breaks/**,/api/v1/rules/**,/api/v1/review/**,/api/v1/transactions/**,/api/v1/history/**,/api/v1/users/**
+                - Path=/api/v1/batches/*/draft/**,/api/v1/accounts/**,/api/v1/runs/**,/api/v1/breaks/**,/api/v1/rules/**,/api/v1/review/**,/api/v1/transactions/**,/api/v1/history/**,/api/v1/users/**,/api/v1/system/**,/api/v1/platform/**
 
   # ── WebFlux Codec Limits (replaces servlet.multipart) ───────
   http:

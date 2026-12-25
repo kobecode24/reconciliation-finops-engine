@@ -80,6 +80,7 @@ CALLS = {
     "minio": {9000: ["public-gateway", "minio", "minio-setup", "postgres", "synthetic-api", "prometheus", *USE_FILES]},
     "mailpit": {1025: ["notification-service"], 8025: ["public-gateway"]},
     "otel-collector": {4318: SERVICES, 4317: ["temporal"]},
+    "prometheus": {9090: ["reconciliation-api"]}, # the page "System"
 }
 # These talk to Kubernetes itself, whose address differs in every cluster
 KUBERNETES = ["postgres", "kafka", "keycloak-operator"]

@@ -18,9 +18,14 @@ right := [line |
 allow if "everybody" in right.roles
 
 allow if {
-	some role in array.concat(["admin"], right.roles)
+	some role in enough
 	concat("-", ["finops", role]) in claims.realm_access.roles
 }
+
+# An admin has all the roles of an organization. The operator sees all organizations together, so that is no right of an admin
+enough := right.roles if "operator" in right.roles
+
+else := array.concat(["admin"], right.roles)
 
 decision := {"allowed": true} if allow
 
