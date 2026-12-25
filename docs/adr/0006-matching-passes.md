@@ -11,6 +11,13 @@ A wrong match is worse than an open item: nobody looks at it again. And whoever 
 `Matcher` takes all open items at once and goes through five passes, from strict to tolerant: same reference, same amount, similar amount and name, one
 payment for several invoices, other currency. What one pass matches is gone for the next ones. If two candidates fit equally well, it takes neither.
 
+**Changed on 2026-12-25, after 4,260 real accounts** ([what they showed](../../samples/README.md#how-right-are-the-matches)):
+
+- **Equal payments are matched.** Three fees of 11.00 on one day and three times 11.00 in the books: it makes no difference which is which. If one side has more of them, the rest stays
+  open with a reason of its own. Two invoices with different numbers and only one payment are still a question for a person.
+- **The sum of a day.** Everything that one party got on a day may be one sum on the other side, with any number of parts. That is no search for a combination that happens to fit.
+- **The same number is not enough.** If a short number is on both sides, but neither the name nor the amount fits, it is there twice by chance.
+
 It is plain Java: items in, matches out, no database and no Spring.
 
 ## Consequences

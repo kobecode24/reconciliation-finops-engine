@@ -43,7 +43,48 @@ Real data has no answer sheet, but these files have two facts that our system ne
 the two rows **belong together**. If only the registration number is the same, it is at least the **right company**. `--hide-references` also takes the document numbers away from
 the system.
 
-@@RESULT@@
+**The fair test is 2023.** The rules were improved with 2022 and then measured once with 2023, through the whole system, without the AI: 3,544 accounts, 393,478 rows, 16 minutes with 8 accounts at
+a time on 4 cores.
+
+| 2023 | With the document numbers | Numbers hidden |
+|---|---|---|
+| Proven pairs matched rightly | **99.2%** (33,358 of 33,626) | @@H1@@ |
+| of them an equal twin | 1 | @@H2@@ |
+| matched with something else | 37 | @@H3@@ |
+| left open | 231 | @@H4@@ |
+| All matches: the same company on both sides | 98.6% (85,113 of 86,347) | @@H5@@ |
+| Open rows of the bank | 43.6% | @@H6@@ |
+| Open rows of the books | 49.5% | @@H7@@ |
+
+- **An equal twin** has the same company, day and amount, for example one of three equal fees. Which one it is makes no difference.
+- **Another company number is mostly no mistake.** Of 30 random ones from 2022, 29 were plausibly the same payment: the bank and the books use different numbers for the same bank, ministry or
+  phone company.
+- **About half of the rows stay open, most of them rightly.** In 2022, 63% of the open rows in the books had no row with that amount on the statement within 45 days. The books are incomplete, and
+  payments with persons were taken out.
+- Most rows are bank fees, not invoices, and these are parties in Brazil. Other organizations can give other numbers.
+
+**Read one by one.** We also read 200 random matches and 100 random open rows of 2023:
+
+| | Right | Wrong | Cannot be told |
+|---|---|---|---|
+| 200 matches | 198 | 1: one fee of 3.50 was matched with the sum of eight. It is shown to a person, because the amounts differ | 1 |
+| 100 open rows | 56 have no partner in the files | 38 have one that the system missed | 6 |
+
+Most of the missed ones have another name on each side, such as a tax that is paid through a bank, or are more than three days apart, and six are part of a sum. So a match can be trusted, but an
+open row does not mean that the payment is missing in the books.
+
+What the improved rules changed, measured with all 4,260 accounts of 2022:
+
+| 2022 | Before | Now | Before, numbers hidden | Now, numbers hidden |
+|---|---|---|---|---|
+| Matches | 116,727 | 135,846 | 97,529 | 137,008 |
+| Proven pairs matched rightly | 99.0% | 99.5% | 42.3% | 94.6% |
+| Another company number | 1.6% | 1.5% | 1.4% | 1.2% |
+| Open rows of the bank | 59% | 48% | 67% | 48% |
+
+The rules allow 3 days between the bank and the books. With 10 days they would find 6,745 more matches in 2022, and 225 of those have another company number. Everybody can change that in *Matching rules*.
+
+Where else we looked, and why we did not take it: [candidates](candidates.md).
 
 ## Files of banks
 
