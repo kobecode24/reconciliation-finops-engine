@@ -44,8 +44,9 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 | Tests | 604 Java, 134 dashboard, 46 Python, 13 for the rights at the entry, 5 in the browser. 95% of the Java lines and 94% of the dashboard, and 86% of 320 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
 
 **Missed:** the goals were a P99 below 500 ms with 500 users, and 10,000 transactions per second. It reaches 1.4 s, and between 5,000 and 8,800 with a million transactions.
-**Known limit:** the local cluster survives one failure at a time, not two at once.
-**Not proven:** it has never run in a real AWS account, the AI cases are made up, and no company has used it with its own data yet.
+**Known limits:** the local cluster survives one failure at a time, not two at once. Once, after the main copy of the database was killed, another copy had to be built again by hand,
+in 36 seconds ([runbook](docs/runbooks/alerts.md#databasecopymissing)).
+**Not proven:** it has never run in a real AWS account, the real names for the AI come from reports to an authority and not from a bank, and no company has used it with its own data yet.
 
 What I learned most from: [the bugs that all tests missed](docs/case-study.md).
 
