@@ -14,6 +14,10 @@ server {
     # File names contain a hash of the content, so they never change
     location /assets/ {
         expires 1y;
+        # Only here: answers with private data are not compressed together with text of others
+        gzip on;
+        gzip_types text/css application/javascript image/svg+xml;
+        gzip_vary on;
     }
 
     # Settings of this installation, read when the container starts. One image fits every address.
