@@ -815,11 +815,33 @@ def register_cases():
 # licensed under Creative Commons Attribution. Changed: cases were chosen, numbers and whose account it is were left out.
 
 BANK_YEARS = (2025, 2024, 2023, 2022)
-BANK_KINDS = {"different": (15, 200), "partly": (25, 200), "wording": (5, 40), "late": (10, 50), "none": (20, 70)}
-FEWEST_OTHERS, MOST_ROWS = 3, 40
+BANK_KINDS = {"different": (60, 200), "partly": (60, 200), "late": (15, 65), "none": (30, 75)}
+FEWEST_OTHERS, MOST_ROWS = 2, 60
 # The payment may have gone through another office: then the partner is there under another number
 SAME_PAYMENT_DAYS = 10
-REFUSED_AT_BANK = set()
+REFUSED_AT_BANK = {
+    "00000520", "00000745", "00000926", "00000968", "00000996", "00071208", "00296237", "00923765", "00977936",
+    "01295651", "01340613", "01489206", "01566431", "02163655", "02292798", "02344116", "03160681", "03570045",
+    "03675080", "03781860", "03805867", "03848762", "03851347", "03853064", "03857792", "03875033", "03917554",
+    "03923995", "03926104", "03961749", "03991082", "04027466", "04274447", "04324136", "04517437", "04923992",
+    "05494613", "05539576", "05572496", "05785873", "05802600", "06199437", "06223848", "06225454", "06326926",
+    "06336768", "06353854", "06355118", "06635660", "06863624", "06914547", "07099334", "07224351", "07621157",
+    "07646457", "08072308", "08202937", "08296500", "08599847", "09285766", "09512009", "09565127", "09598716",
+    "09814222", "10230480", "10397948", "10505668", "10678911", "10875062", "11601184", "12099852", "12147605",
+    "13232543", "13259966", "13885384", "13963056", "14090034", "14473360", "15402666", "15433328", "15771418",
+    "16365865", "17173724", "17210201", "17488770", "18075892", "19268632", "20167053", "21221254", "22101690",
+    "22357010", "22388171", "22609453", "23383486", "23859286", "24264887", "24461000", "24565477", "25145009",
+    "25154207", "25214374", "25383194", "25996358", "26079200", "26835073", "28036774", "28099048", "28520768",
+    "28897310", "28942436", "28954917", "29932914", "30978666", "32160317", "33149253", "33487815", "33626237",
+    "33695246", "33803331", "33851487", "34108233", "34326550", "34671775", "34690556", "34770685", "35183186",
+    "35716504", "36348442", "36543860", "37083474", "37109975", "37539459", "37576429", "38058475", "38132784",
+    "39277568", "39359158", "40085619", "40350222", "40435095", "40688048", "42791431", "43433547", "44254006",
+    "46272981", "46421297", "46884558", "47623240", "50805462", "51412719", "51745061", "52630089", "53715407",
+    "54208709", "54425118", "54444209", "54514657", "54566265", "54668128", "54714882", "54754714", "54931161",
+    "54941980", "55099920", "55152996", "55172524", "55490991", "55498708", "55839977", "55868036", "55874570",
+    "56166274", "56237661", "56441490", "60476884", "64611379", "68017631", "73458366", "76070689", "78323094",
+    "78584075", "78588431", "86623063", "86982790", "92702067", "92864446",
+}
 
 
 def bank_year(year):
@@ -851,7 +873,7 @@ def bank_year(year):
             if len(own) > 1 or own and (own[0].cents != cents or any(o is not row and abs((o.date - row.date).days) <= MAX_DAYS for o in rows)):
                 count["left out: several payments of the company, or another amount"] += 1
             elif not FEWEST_OTHERS <= len(others) <= MOST_ROWS:
-                count["left out: fewer than 3 or more than 40 others to choose from"] += 1
+                count["left out: fewer than 2 or more than 60 others to choose from"] += 1
             elif any(same_core(core(i.name), words) for i in others for words in known):
                 count["left out: the same name is in the list under another number"] += 1
             elif not own and any(i.cents == cents and abs((i.date - row.date).days) <= SAME_PAYMENT_DAYS for i in others):
@@ -878,29 +900,30 @@ def bank_cases():
             count += counted
             for year, holder, bank, near, own in cases:
                 kind = kind_of(bank, own)
+                kind = "partly" if kind == "wording" else kind
                 if kind == "late" and abs((bank["date"] - own["date"]).days) <= WINDOW or solved_by_rules(bank, near):
                     count["left out: the rules match it"] += 1
                 elif bank["payer"] not in REFUSED_AT_BANK and not any(i["payer"] in REFUSED_AT_BANK for i in near):
                     # The accounts of one holder are either for development or for the result
                     pool[kind, "dev" if zlib.crc32(holder.encode()) % 5 == 0 else "test"].append((year, bank, near, own))
-    r = random.Random(20261228)
+    def lot(*what):
+        """Drawn by lot, but the same for the same company, whoever else is there. So a refused name changes one case, not all."""
+        return zlib.crc32("/".join(map(str, (20261228, *what))).encode())
     used, numbers = set(), collections.Counter()
     chosen = []
     for kind, (development, final) in BANK_KINDS.items():
-        for split, wanted in (("dev", development), ("test", final)):
+        for split, wanted in (("test", final), ("dev", development)):  # names that differ are rare, the result comes first
             by_company = collections.defaultdict(list)
             for case in pool[kind, split]:
                 by_company[case[1]["payer"]].append(case)
-            companies = sorted(set(by_company) - used)
+            companies = sorted(set(by_company) - used, key=lambda company: (lot(kind, company), company))
             count[f"{split}, {kind}: companies"] = len(by_company)
-            r.shuffle(companies)
             for company in companies[:wanted]:
                 used.add(company)
-                chosen.append((split, kind, r.choice(by_company[company])))
+                chosen.append((split, kind, min(by_company[company], key=lambda case: lot(case[0], case[1]["date"], case[1]["amount"], len(case[2])))))
     for split, kind, (year, bank, near, own) in chosen:
         numbers[split, kind] += 1
-        near = sorted(near, key=lambda i: (i["date"], i["amount"], i["name"], i["payer"]))
-        r.shuffle(near)
+        near = sorted(near, key=lambda i: (lot(i["date"], i["amount"], i["name"], i["payer"]), i["name"]))
         print(json.dumps({
             "id": f"bank-{kind}-{split}-{numbers[split, kind]}", "split": split, "category": kind, "level": 1,
             "source": f"{year}, company {bank['payer']}", "bank": {**real_row(bank, None), "currency": "BRL"},
