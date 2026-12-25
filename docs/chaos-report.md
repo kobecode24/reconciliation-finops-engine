@@ -50,6 +50,8 @@ The unit and integration tests were green all the time. These only showed in a r
 | The file storage repairs a file with a missing copy only when somebody reads it | Hours after a failure, 25 of 320 files were still on 2 of 3 machines only. The next failure could have made them unreadable | A job looks at all files every 10 minutes, which takes 6 seconds for 321 files |
 | The API server of Kubernetes had a memory limit close to what it needs. It collected garbage without a break | It used 2.3 of 4 processor cores with the cluster at rest, and everything was slow after a failure | 2,400 MB instead of 1,400. Measured for 20 seconds at rest: 1 garbage collection instead of 33, and 0.2 cores |
 | The first start from nothing never finished: the release of the gateway waited for its public route, and the route waited for the gateway. Neither Kubernetes nor Argo CD notices such a circle | A cluster that was already running showed nothing of it. A clean start did | The order of the start is different, and a start from nothing is part of the check |
+| The connection to the file storage broke in the middle of a CSV with 492,000 rows, and the reader called that "Line 478404: Not valid CSV". Only on machines with one processor: with more, the library reads in a thread of its own and reports it differently. camt.053 had the same mistake | A good file was refused for ever instead of being read again | The import remembers that the connection broke, and tries again (`StatementImportServiceTest`) |
+| Temporal answers only one waiting question about a release at a time. The scaling and the controller of the workers both ask there | On a full cluster an old version of the worker stayed | 20 questions at a time |
 | Argo CD showed "Healthy" although no worker and no login existed, because it does not know these kinds of objects | A broken release would have looked fine | Health checks for them |
 
 **First round, on 2026-12-23, with one copy of the database:**
@@ -76,6 +78,7 @@ The unit and integration tests were green all the time. These only showed in a r
   switched off a minute after the first came back, before the disks were repaired, files could not be read until it was back. Nothing was lost and all 7 files were imported by themselves,
   but it took about 15 minutes. Now the copies are repaired after at most about 10 minutes, and only then the next machine may fail. In AWS the files are in S3.
 - If the machine that fails also held one of the two public entries, some connections hang for about 40 seconds, until Kubernetes notices that it is gone.
+- 16 GB are tight for the cluster with the language model. With too little memory the computer stands still for half a minute while the model loads, and Kubernetes restarts what does not answer, the database too.
 - The times are single measurements, not averages.
 
 ## Repeat it

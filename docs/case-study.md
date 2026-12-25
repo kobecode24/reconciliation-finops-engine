@@ -80,8 +80,12 @@ never came, and meanwhile a timer told Temporal every few seconds that all was w
 **Why no test saw it.** There was a test for a lost database. It used a proxy that closes the connections, which is the polite version of the failure.
 
 **Since then.** Both sides have time limits ([a7d2ea4](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/a7d2ea4)). `SilentProxy`, about 80 lines, does the
-impolite version: connections stay open, and nothing comes through. With it the failure takes seconds to repeat, without a cluster. All failures
-that were tried are in the [chaos report](chaos-report.md).
+impolite version: connections stay open, and nothing comes through. With it the failure takes seconds to repeat, without a cluster.
+
+The file storage had a rude way of its own. Its connection broke in the middle of a good CSV with 492,000 payments, and the system answered "Line 478404: Not valid CSV" and refused the file for ever. It only did so on
+machines with one processor, like those in the cluster, never on mine ([beafafe](https://github.com/kobecode24/Distributed-FinOps-Reconciliation-Engine/commit/beafafe)).
+
+All failures that were tried are in the [chaos report](chaos-report.md).
 
 ## 6. A security scan that passed
 

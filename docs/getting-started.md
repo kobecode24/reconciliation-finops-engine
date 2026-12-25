@@ -67,7 +67,7 @@ to its trace and from there to its log lines. For alerts in Slack put the addres
 
 **Kubernetes:** `make cluster` starts everything in a cluster on your machine, see [k8s](../k8s/README.md).
 
-**Memory:** the containers need about 2 GB and the four services up to 1 GB each. The language model needs 3 GB more. `make cluster` needs a machine with 16 GB.
+**Memory:** the containers need about 2 GB and the four services up to 1 GB each. The language model needs 3 GB more. `make cluster` needs 16 GB for Docker alone, and 3 GB more with the model.
 On Windows, WSL 2 only gets half of the memory. If that is not enough, raise it in `%UserProfile%\.wslconfig` and run `wsl --shutdown`:
 
 ```ini
