@@ -13,6 +13,7 @@ spec:
       shared_buffers: 256MB
       effective_cache_size: 768MB
       max_wal_size: 2GB
+      wal_compression: lz4 # after every checkpoint whole pages go into the log, most of it when a large reconciliation is stored
   bootstrap:
     initdb:
       database: finops
@@ -43,10 +44,11 @@ spec:
   retentionPolicy: 14d
   configuration:
     destinationPath: s3://finops-backups/
-    wal: { compression: gzip }
+    # The log must leave as fast as it grows: what is not stored yet stays on the disk of the database, until that is full
+    wal: { compression: lz4, maxParallel: 4 }
     data: { compression: gzip }
   instanceSidecarConfiguration:
-    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { cpu: 500m, memory: 256Mi } }
+    resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { cpu: "1", memory: 512Mi } }
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
