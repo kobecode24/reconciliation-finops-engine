@@ -48,13 +48,13 @@ a time on 4 cores.
 
 | 2023 | With the document numbers | Numbers hidden |
 |---|---|---|
-| Proven pairs matched rightly | **99.2%** (33,358 of 33,626) | @@H1@@ |
-| of them an equal twin | 1 | @@H2@@ |
-| matched with something else | 37 | @@H3@@ |
-| left open | 231 | @@H4@@ |
-| All matches: the same company on both sides | 98.6% (85,113 of 86,347) | @@H5@@ |
-| Open rows of the bank | 43.6% | @@H6@@ |
-| Open rows of the books | 49.5% | @@H7@@ |
+| Proven pairs matched rightly | **99.2%** (33,358 of 33,626) | **96.4%** (32,418) |
+| of them an equal twin | 1 | 10,900 |
+| matched with something else | 37 | 140 |
+| left open | 231 | 1,068 |
+| All matches: the same company on both sides | 98.6% (85,113 of 86,347) | 98.9% (85,094 of 86,012) |
+| Open rows of the bank | 43.6% | 43.6% |
+| Open rows of the books | 49.5% | 50.3% |
 
 - **An equal twin** has the same company, day and amount, for example one of three equal fees. Which one it is makes no difference.
 - **Another company number is mostly no mistake.** Of 30 random ones from 2022, 29 were plausibly the same payment: the bank and the books use different numbers for the same bank, ministry or
