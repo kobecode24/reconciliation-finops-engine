@@ -15,9 +15,11 @@ from pathlib import Path
 
 FILE = Path(__file__).with_name("answers.json")
 RECORD_FROM = os.getenv("RECORD_FROM")
-UNKNOWN = {"analysis": "This question was not recorded.", "candidate": "NONE"}
+# The worker asks two kinds of questions: which candidate, and whether two names are the same company. This says no to both
+UNKNOWN = {"analysis": "This question was not recorded.", "candidate": "NONE", "same": "NO"}
 
-recording = json.loads(FILE.read_text()) if FILE.exists() else {"model": None, "instructions": None, "answers": {}}
+# The answers are stored by the instructions they were given with, as a check sum
+recording = json.loads(FILE.read_text()) if FILE.exists() else {"model": None, "answers": {}}
 lock = threading.Lock()
 
 
@@ -30,12 +32,12 @@ def answer(request: dict) -> str:
     instructions = sha256(text(request, "system").encode()).hexdigest()
     if RECORD_FROM:
         return record(request, question, instructions)
-    known = recording["answers"].get(question)
+    known = recording["answers"].get(instructions, {}).get(question)
     if known is None:
         print(f"Not recorded:\n{question}", flush=True)
+        if instructions not in recording["answers"]:
+            print("The instructions of the worker have changed since the recording. Record again, see README.md", flush=True)
         return json.dumps(UNKNOWN)
-    if instructions != recording["instructions"]:
-        print("The instructions of the worker have changed since the recording. Record again, see README.md", flush=True)
     return known
 
 
@@ -46,9 +48,9 @@ def record(request: dict, question: str, instructions: str) -> str:
     with urllib.request.urlopen(call, timeout=300) as response:
         content = json.load(response)["message"]["content"]
     with lock:
-        if (recording["model"], recording["instructions"]) != (model, instructions):
-            recording.update(model=model, instructions=instructions, answers={})
-        recording["answers"][question] = content
+        if recording["model"] != model:
+            recording.update(model=model, answers={})
+        recording["answers"].setdefault(instructions, {})[question] = content
         FILE.write_text(json.dumps(recording, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
     print(f"Recorded:\n{question}{content}", flush=True)
     return content

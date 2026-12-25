@@ -113,7 +113,7 @@ Written on 24 December 2026. Remove a line when somebody has done it.
 
 ## Record the answers again
 
-After a change of `load.py`, of the instructions in `match-assistant.txt` or of the model, on your own machine:
+After a change of `load.py`, of the instructions in `reconciliation-worker/src/main/resources/prompts` or of the model, on your own machine:
 
 ```bash
 demo/demo.sh record
