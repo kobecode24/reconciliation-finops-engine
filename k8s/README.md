@@ -7,8 +7,9 @@ The same files run everything in four "machines" on your own computer and in AWS
 make cluster
 ```
 
-You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl`, `git`, `openssl`, `python3`, 4 processor cores, 16 GB of memory and
-50 GB of disk. The first start takes about half an hour. It ends when everything is healthy, and prints the addresses and passwords.
+You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl`, `git`, `openssl`, `python3`, 4 processor cores, 16 GB of memory for
+Docker alone and 50 GB of disk. The first start takes about half an hour. It ends when everything is healthy, and prints the addresses
+and passwords.
 
 | | |
 |---|---|
@@ -16,8 +17,9 @@ You need Docker, [kind](https://kind.sigs.k8s.io/), `kubectl`, `git`, `openssl`,
 | Addresses and passwords again | `k8s/cluster.sh passwords` |
 | Remove everything | `make cluster-down` |
 
-**The language model** runs next to the cluster, as a container with the name `finops-ollama`. Without it the system works, and
-items that no rule can match simply stay open:
+**The language model** runs next to the cluster, as a container with the name `finops-ollama`, and needs 3 GB more. With too little memory
+the whole computer stands still while it loads, and Kubernetes restarts what does not answer. Without the model the system works, and items
+that no rule can match simply stay open:
 
 ```bash
 docker run -d --name finops-ollama --network kind -v ollama:/root/.ollama ollama/ollama

@@ -419,7 +419,10 @@ const scenes = {
 }
 
 // These use the whole computer or break something. What is still recovering from the scene before would spoil them
-const HEAVY = ['real', 'load', 'release', 'failure']
+const HEAVY = ['books', 'real', 'load', 'release', 'failure']
+// The language model takes 3 GB. It is loaded before its scene, because loading it can stop everything else for a while,
+// and leaves before the next heavy one
+const model = (...args) => run('docker', ['exec', 'finops-ollama', 'ollama', ...args, 'gemma4:e2b-it-qat'])
 const recover = () => run('python3', ['-c', 'import sys; sys.path.insert(0, "chaos"); import cluster; cluster.wait_until_healed()'], { cwd: ROOT })
 
 // "review" decides about the reconciliation of "books", so there are only both together
@@ -438,6 +441,8 @@ for (const name of chosen) {
     take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
     try {
         if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
+        if (name === 'books') await model('run', '--keepalive', '30m')
+        if (name === 'audit') await model('stop')
         if (HEAVY.includes(name)) await recover()
         await scenes[name]()
         if (!watch) console.log(`   ${Math.round(await take.save(video(name), still(name), picture ?? Date.now() / 1000))} s of video`)
