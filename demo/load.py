@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fills the demo with two months of real payments, through the same API as the dashboard.
+"""Fills the demo with real payments of three accounts, through the same API as the dashboard.
 
 The files are real on both sides, see samples/real-pairs/tse: what the bank reported, and what the owner of the account declared.
 The user "maker" uploads them and starts the runs, "checker" decides. Both know something that the system does not: the registration
@@ -42,7 +42,7 @@ CLIENT = {"client_id": "demo-loader", "client_secret": SECRET} if SECRET else {"
 
 SAMPLES = Path(os.getenv("SAMPLES") or Path(__file__).resolve().parent.parent / "samples/real-pairs/tse")
 KNOWN = json.loads((SAMPLES / "cases.json").read_text())
-FIRST_MONTH, SECOND_MONTH, OTHER_COMPANY = KNOWN["cases"][:3]
+FIRST_MONTH, SECOND_MONTH, SECOND_ACCOUNT, OTHER_COMPANY = KNOWN["cases"][:4]
 
 
 def password(name: str) -> str:
@@ -185,9 +185,13 @@ def match_by_hand(user: User, run: str, month: Case, count: int) -> None:
         print(f"  {user.name} matched {items[0]['counterparty']} by hand")
 
 
+def new_account(user: User, case: dict) -> str:
+    return user.post("/accounts", {"name": case["name"], "currency": KNOWN["currency"]})["id"]
+
+
 def acme() -> None:
     maker, checker = User("maker"), User("checker")
-    account = maker.post("/accounts", {"name": FIRST_MONTH["name"], "currency": KNOWN["currency"]})["id"]
+    account = new_account(maker, FIRST_MONTH)
     month = Case(FIRST_MONTH)
     first = reconcile(maker, account, month)
     match_by_hand(maker, first, month, 2)
@@ -212,11 +216,13 @@ def acme() -> None:
         checker.post(f"/breaks/{largest['id']}/comments", {"text": "Please look there first, then ask."})
         print(f"  {maker.name} asked about an open item")
 
+    # Here suggestions of the AI wait for a second person, right and wrong ones
+    reconcile(maker, new_account(maker, SECOND_ACCOUNT), Case(SECOND_ACCOUNT))
+
 
 def globex() -> None:
     maker = User("globex-maker")
-    account = maker.post("/accounts", {"name": OTHER_COMPANY["name"], "currency": KNOWN["currency"]})["id"]
-    reconcile(maker, account, Case(OTHER_COMPANY))
+    reconcile(maker, new_account(maker, OTHER_COMPANY), Case(OTHER_COMPANY))
 
 
 def names_of_accounts(user: str) -> list:

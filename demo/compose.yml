@@ -271,6 +271,9 @@ services:
       CONNECT_ORIGINS: ""            # everything has the same address
       GUEST_LOGIN: ${GUEST:-}
       RESET_AT: ${RESET_AT:-}
+      # The licence of the sample data wants its source to be named
+      DATA_SOURCE_NOTE: "Data: Tribunal Superior Eleitoral (TSE), Brazil, 2025, Creative Commons Attribution. Changed: only payments between organizations"
+      DATA_SOURCE_URL: https://dadosabertos.tse.jus.br/dataset/prestacao-de-contas-partidarias-2025
     ports: ["127.0.0.1:${DEMO_PORT:-8090}:8080"]
     volumes:
       - ./edge.locations.template:/etc/nginx/templates/edge.locations.template:ro
