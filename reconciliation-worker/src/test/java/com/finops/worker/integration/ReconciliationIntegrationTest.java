@@ -1,5 +1,6 @@
 package com.finops.worker.integration;
 
+import com.finops.common.tenant.TenantAwareDataSource;
 import com.finops.common.tenant.TenantContext;
 import com.finops.worker.ai.Suggestion;
 import com.finops.worker.matching.Item;
@@ -13,12 +14,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -92,6 +96,9 @@ class ReconciliationIntegrationTest extends IntegrationTest {
     @Autowired
     @Qualifier("aiReadOnlyJdbcClient")
     private JdbcClient aiDatabase;
+    @Autowired
+    @Qualifier("aiReadOnlyDataSource")
+    private DataSource aiDataSource;
 
     // ── Runs ──────────────────────────────────────────────────────────
 
@@ -539,6 +546,19 @@ class ReconciliationIntegrationTest extends IntegrationTest {
         });
         TenantContext.run("somebody-else", () ->
                 assertThat(aiDatabase.sql("SELECT count(*) FROM transactions").query(Long.class).single()).isZero());
+    }
+
+    @Test
+    @DisplayName("earlier decisions about a name are found through an index, although the tenant of every row is checked")
+    void earlierDecisionsUseAnIndex() throws Exception {
+        DataSource database = new TenantAwareDataSource(aiDataSource);
+        JdbcClient jdbc = JdbcClient.create(database);
+        String plan = inTenant(() -> new TransactionTemplate(new DataSourceTransactionManager(database)).execute(status -> {
+            jdbc.sql("SET LOCAL enable_seqscan = off").update(); // the table is small here
+            return String.join("\n", jdbc.sql("EXPLAIN SELECT row_id FROM transactions WHERE party = party_key('Acme 12')").query(String.class).list());
+        }));
+        // What may only run after the check of the tenant would be a filter, and that reads every transaction
+        assertThat(plan).containsPattern("Index Cond: .*party = 'ACME'").contains("idx_tx_party");
     }
 
     /** The model always chooses the first candidate. */
