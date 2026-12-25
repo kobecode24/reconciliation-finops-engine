@@ -28,7 +28,12 @@ export function Card({ title, note, actions, className, sheet, children }: {
         <section aria-labelledby={title && id} className={className}>
             {(title || actions) && (
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    {title && <h2 id={id} className="text-[17px] font-semibold">{title}{note && <span className="ml-3 text-[15px] font-normal text-muted-foreground">{note}</span>}</h2>}
+                    {title && (
+                        <div className="flex flex-wrap items-baseline gap-x-3">
+                            <h2 id={id} className="text-[17px] font-semibold">{title}</h2>
+                            {note && <span className="text-muted-foreground">{note}</span>}
+                        </div>
+                    )}
                     {actions}
                 </div>
             )}

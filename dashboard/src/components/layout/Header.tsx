@@ -59,7 +59,7 @@ export function Header() {
                 )}
                 {tenant && <NotificationBell />}
                 <span className="hidden menu:block">
-                    <Popover label="Account" panelClass="md:w-72" buttonClass="px-2" icon={
+                    <Popover label="User" panelClass="md:w-72" buttonClass="px-2" icon={
                         <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-shell-ink text-sm font-bold text-shell">{displayName.charAt(0).toUpperCase()}</span>
                     }>{() => <>{who}{account}</>}</Popover>
                 </span>

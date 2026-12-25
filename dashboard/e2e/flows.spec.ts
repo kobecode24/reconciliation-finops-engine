@@ -1,17 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
-
-/** Logs in through Keycloak like a person does, in a browser session of its own. */
-async function login(browser: Browser, name: string): Promise<Page> {
-    const page = await (await browser.newContext()).newPage()
-    await page.goto('/')
-    await page.getByRole('button', { name: 'Sign in with Keycloak' }).click()
-    await page.locator('#username').fill(name)
-    await page.locator('#kc-login').click()
-    await page.locator('#password').fill(`${name}123`)
-    await page.locator('#kc-login').click()
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-    return page
-}
+import { expect, test, type Page } from '@playwright/test'
+import { login } from './login'
 
 const file = (name: string, content: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) })
 
@@ -19,6 +7,9 @@ const menu = (page: Page, name: string) => page.getByRole('navigation').getByRol
 
 test('from two files to a signed report, with two people', async ({ browser }) => {
     const account = `Browser test ${Date.now()}`
+    // New names every time: the system remembers who was the same company, and would propose it by itself
+    const letters = () => Array.from({ length: 9 }, () => String.fromCharCode(65 + Math.random() * 26)).join('')
+    const [alpha, omega] = [letters(), letters()]
     const maker = await login(browser, 'maker')
     await expect(maker.getByText('Live', { exact: true })).toBeVisible()
 
@@ -32,11 +23,11 @@ test('from two files to a signed report, with two people', async ({ browser }) =
         ':20:X', `:25:${account}`, ':28C:1/1', ':60F:C260228EUR1000,00',
         ':61:260302C100,00NTRFINV-1001', ':86:/NAME/Acme/',
         ':61:260306C90,00NTRFINV-1003', ':86:/NAME/Fee Co/',
-        ':61:260308C500,00NTRFNONREF', ':86:/NAME/Alpha/',
+        ':61:260308C500,00NTRFNONREF', `:86:/NAME/${alpha}/`,
         ':62F:C260308EUR1690,00', ''].join('\n')))
     await inputs.nth(1).setInputFiles(file('ledger.csv', [
         'reference,date,amount,counterparty', 'INV-1001,2026-03-01,100.00,Acme GmbH',
-        'INV-1003,2026-03-05,99.00,Fee Co', `Z${account},2026-01-06,480.00,Omega`, ''].join('\n')))
+        'INV-1003,2026-03-05,99.00,Fee Co', `Z${account},2026-01-06,480.00,${omega}`, ''].join('\n')))
     await expect(maker.getByText('Imported', { exact: true })).toHaveCount(2)
     await maker.getByLabel('From').fill('2026-03-01')
     await maker.getByLabel('To', { exact: true }).fill('2026-03-31')
@@ -45,10 +36,10 @@ test('from two files to a signed report, with two people', async ({ browser }) =
     await expect(maker.getByText('Needs review')).toBeVisible({ timeout: 60_000 })
     const run = maker.url()
 
-    // The rules cannot know that Alpha and Omega are the same company
-    for (const name of [/Alpha/, /Omega/]) await maker.getByRole('row', { name }).getByRole('checkbox').check()
+    // The rules cannot know that these two are the same company
+    for (const name of [alpha, omega]) await maker.getByRole('row', { name }).getByRole('checkbox').check()
     await maker.getByRole('button', { name: 'Match 2 selected' }).click()
-    await maker.getByLabel('Why do these belong together?').fill('Alpha was renamed')
+    await maker.getByLabel('Why do these belong together?').fill('The company was renamed')
     await maker.getByRole('button', { name: 'Propose match' }).click()
     await expect(maker.getByText('2 proposals wait for a second person')).toBeVisible()
 

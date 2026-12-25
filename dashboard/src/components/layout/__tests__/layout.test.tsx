@@ -78,7 +78,7 @@ describe('Header', () => {
 
     it('signs out', () => {
         show(<Header />)
-        fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+        fireEvent.click(screen.getByRole('button', { name: 'User' }))
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
         expect(auth.signoutRedirect).toHaveBeenCalled()
     })
@@ -96,7 +96,7 @@ describe('Header', () => {
     it('changes the colours', () => {
         useStore.setState({ theme: 'light' })
         show(<Header />)
-        fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+        fireEvent.click(screen.getByRole('button', { name: 'User' }))
         fireEvent.click(screen.getByRole('button', { name: 'Dark colours' }))
         expect(document.documentElement).toHaveClass('dark')
         fireEvent.click(screen.getByRole('button', { name: 'Light colours' }))
