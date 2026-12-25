@@ -39,7 +39,7 @@ Open <http://localhost:5173> and sign in. The password is the user name plus `12
 The quickest tour: sign in as `maker`, choose **Demo data**, then look at **Reconciliations**. Sign in
 as `checker` in a private window to decide on the proposals and sign off.
 
-![Two proposals wait for the decision of a second person](images/review.png)
+![Suggestions of the AI wait for the decision of a second person](images/review.png)
 
 | Address | What |
 |---|---|
