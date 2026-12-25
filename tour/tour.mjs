@@ -29,12 +29,16 @@ const sleep = seconds => new Promise(done => setTimeout(done, seconds * 1000))
 const number = value => Number(value).toLocaleString('en-US')
 
 const browser = await playwright.chromium.launch({ headless: !watch, executablePath: process.env.CHROMIUM_PATH })
-let page, take, words, step, picture
+let page, take, words, step, picture, data
+
+// How real the data of a scene is, in the words of samples/README.md. A scene without data of its own has no level
+const REAL = { 1: ['Level 1', 'both sides are real'], 2: ['Level 2', 'one side is real'], 3: ['Level 3', 'generated data'] }
+const LEVELS = { books: 3, review: 3, audit: 3, real: 2, load: 3, failure: 2 }
 
 // ── What one sees ────────────────────────────────────────────────────
 
 /** The line at the bottom, and a dot where the mouse is. */
-function subtitle([title, text, step, speed]) {
+function subtitle([title, text, step, speed, data]) {
     let bar = document.getElementById('tour')
     if (!bar) {
         bar = Object.assign(document.createElement('div'), { id: 'tour' })
@@ -49,14 +53,15 @@ function subtitle([title, text, step, speed]) {
         document.body.style.paddingBottom = '88px'
     }
     const part = (text, style) => Object.assign(document.createElement('div'), { textContent: text, style })
-    bar.replaceChildren(part(step, 'color:#7db4ff;font-size:15px;white-space:nowrap'),
-        Object.assign(document.createElement('div'), { style: 'flex:1' }),
-        part(speed, 'color:#ffcf70;font-size:16px;font-weight:650;white-space:nowrap'))
+    const group = style => Object.assign(document.createElement('div'), { style })
+    bar.replaceChildren(part(step, 'color:#7db4ff;font-size:15px;white-space:nowrap'), group('flex:1'),
+        part(speed, 'color:#ffcf70;font-size:16px;font-weight:650;white-space:nowrap'), group('white-space:nowrap;text-align:right'))
+    if (data) bar.children[3].append(part(data[0], 'font-size:15px;font-weight:650;color:#9be7c4'), part(data[1], 'font-size:13px;color:#c4d1e5'))
     bar.children[1].append(part(title, 'font-size:20px;font-weight:650;line-height:1.3'), part(text, 'font-size:15.5px;color:#c4d1e5;line-height:1.35'))
 }
 
 let speed = 1
-const draw = () => page?.evaluate(subtitle, [...words, step, speed > 1 && speed < Infinity ? `▶▶ ${speed} × faster` : '']).catch(() => { /* loading */ })
+const draw = () => page?.evaluate(subtitle, [...words, step, speed > 1 && speed < Infinity ? `▶▶ ${speed} × faster` : '', data]).catch(() => { /* loading */ })
 
 async function say(title, text = '', seconds = 0) {
     words = [title, text]
@@ -389,7 +394,7 @@ const scenes = {
 
     async failure() {
         const guest = await visitor()
-        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, while it imports files.')
+        await say('Now we switch off a machine', 'Not just any: the one with the main copy of the database, while it imports 140,000 real payments of the City of Chicago.')
         let step = 'working', off = false
         const result = await proof('chaos/run.py', 'machine', async nodes => {
             const { good, bad, longest } = await guest.count()
@@ -440,6 +445,7 @@ for (const name of chosen) {
     speed = 1
     step = `${all.indexOf(name) + 1} / ${all.length}`
     picture = undefined
+    data = REAL[LEVELS[name]]
     take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
     try {
         if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
