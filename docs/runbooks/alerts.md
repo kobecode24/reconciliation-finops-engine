@@ -164,8 +164,7 @@ Reconciliation works without it. The items it would have looked at stay open.
 
 1. `curl localhost:11434/api/tags` shows whether Ollama is running and has the model.
 2. If it is slow and not gone: *Overview → Median time per question*.
-3. It is there and fast: then the message is misleading. Any error while the suggestions are made is counted here, also a database that was too slow after a
-   [very large reconciliation](../ai-evaluation.md#limits). The log line of the worker names the real reason behind the colon.
+3. It is there and fast: the log line of the worker names the real reason behind the colon.
 
 ## Error budgets
 

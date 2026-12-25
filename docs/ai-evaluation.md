@@ -91,7 +91,8 @@ Time and memory: four questions each on an otherwise idle machine with 4 cores a
 - **The cases are made up.** I wrote the names, and real bank statements are messier. The numbers say which model and which instructions are better;
   how good it is on your data shows *Accepted by people* on the overview dashboard.
 - **After a very large reconciliation the suggestions can be missing.** Seen once, with 915,066 rows: the question for earlier decisions about the same name took longer than the 60 seconds that the worker waits for
-  the database. The run goes on and nothing is lost, the open items wait for a person without a suggestion. The log then says "The model cannot be reached", although the database was too slow.
+  the database. The step is tried again up to 24 times. If every attempt is too slow, that takes about half an hour (calculated, not measured), and then the run goes on. Nothing is lost, the open items
+  wait for a person without a suggestion. No alert fires; the log of the worker says "No suggestions for run".
 - 215 cases are few. 97% can be anything between 92% and 99%.
 - The names are European and American.
 - The model files came from Docker's catalogue (`ai/gemma4:e2b-qat` and so on), because Ollama's own library could not be reached from the test
