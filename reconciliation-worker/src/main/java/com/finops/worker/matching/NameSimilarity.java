@@ -26,8 +26,8 @@ final class NameSimilarity {
             "payment", "transfer", "sepa", "card", "purchase", "pos", "invoice", "ref", "from", "to", "wire",
             "virement", "vir", "prlv", "pix");
 
-    /** "u.s.a.", "s&b", "j p morgan": letters that stand alone belong together. */
-    private static final Pattern SINGLE_LETTERS = Pattern.compile("(?<![\\p{L}\\p{N}'’])\\p{L}(?:[.&\\s]{1,3}\\p{L}(?![\\p{L}\\p{N}]))+");
+    /** "u.s.a.", "s&b", "k+s", "j p morgan": letters that stand alone belong together. */
+    private static final Pattern SINGLE_LETTERS = Pattern.compile("(?<![\\p{L}\\p{N}'’])\\p{L}(?:[.&+\\s]{1,3}\\p{L}(?![\\p{L}\\p{N}]))+");
     /** Words with less weight than this do not identify anybody. In 1,000 names: words that more than 30 of them have. */
     private static final double COMMON = 0.5;
 
@@ -36,7 +36,10 @@ final class NameSimilarity {
     private NameSimilarity() {
     }
 
-    /** @return the name in the form that {@link #of} expects; empty if nothing usable is left */
+    /**
+     * @return the name in the form that {@link #of} expects. Empty if it is unknown who it is: only booking texts, legal
+     * forms and numbers. An empty name fits everybody, so "3M", "HP" and "X Corp" must not become one
+     */
     static String normalize(String name) {
         if (name == null) {
             return "";
@@ -44,10 +47,9 @@ final class NameSimilarity {
         String ascii = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
         String joined = SINGLE_LETTERS.matcher(ascii).replaceAll(letters -> letters.group().replaceAll("[^\\p{L}]", ""));
         List<String> tokens = Arrays.stream(joined.split("[^\\p{L}\\p{N}]+"))
-                .filter(token -> token.length() > 1 && !NOISE.contains(token) && !token.matches("\\d+"))
-                .toList();
-        String result = String.join(" ", tokens);
-        return result.length() < 3 ? "" : result;
+                .filter(token -> !token.isEmpty() && !NOISE.contains(token) && !token.matches("\\d+")).toList();
+        List<String> words = tokens.stream().filter(token -> token.length() > 1).toList();
+        return String.join(" ", words.isEmpty() ? tokens : words);
     }
 
     /** All words count the same. */
@@ -69,6 +71,13 @@ final class NameSimilarity {
         }
         if (a.equals(b)) {
             return 1;
+        }
+        if (a.length() < 3 || b.length() < 3) {
+            // "HP" and "HPE" differ in one letter and are two companies. "HP Germany" has the whole name in it
+            String shorter = a.length() < b.length() ? a : b;
+            String longer = a.length() < b.length() ? b : a;
+            return Arrays.asList(longer.split(" ")).contains(shorter)
+                    ? Math.min(1, weights.getOrDefault(shorter, 1.0) / COMMON) : 0;
         }
         String[] first = a.split(" ");
         String[] second = b.split(" ");

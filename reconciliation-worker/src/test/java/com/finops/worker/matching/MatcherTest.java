@@ -104,10 +104,18 @@ class MatcherTest {
 
     @Test
     void withoutANameTheNearestDateIsNoReason() {
-        MatchResult result = match(bank("b", "100", 0, null, "BA 125"), erp("e1", "100", 1, null, "British Airways"),
+        MatchResult result = match(bank("b", "100", 0, null, "SEPA 125"), erp("e1", "100", 1, null, "British Airways"),
                 erp("e2", "100", 3, null, "Other"));
         assertThat(result.groups()).isEmpty();
         assertThat(result.open()).containsEntry(id("b"), BreakReason.AMBIGUOUS);
+    }
+
+    @Test
+    @DisplayName("initials are a name that the rules do not know, so they match nobody and the model can look at them")
+    void initialsAreAnotherName() {
+        MatchResult result = match(bank("b", "100", 0, null, "BA 125"), erp("e", "100", 1, null, "Other"));
+        assertThat(result.groups()).isEmpty();
+        assertThat(result.open()).containsEntry(id("b"), BreakReason.COUNTERPARTY_MISMATCH);
     }
 
     @Test
@@ -182,7 +190,15 @@ class MatcherTest {
             "SEPA TRANSFER John Smith, 'Smith, John',        true",
             "AMZN Mktp,                Walmart,              false",
             "Acme Ltd,                 Globex Ltd,           false",
-            "12345,                    12345,                false"})
+            "12345,                    12345,                false",
+            "3M Deutschland,           3M Company,           true",
+            "GE HEALTHCARE,            GE,                   true",
+            "HP INC,                   HP,                   true",
+            "HP,                       HPE,                  false",
+            "K+S AG,                   K + S Aktiengesellschaft, true",
+            "O2,                       A1,                   false",
+            "X Corp,                   X,                    true",
+            "X Corp,                   Y Corp,               false"})
     void names(String a, String b, boolean similar) {
         double similarity = NameSimilarity.of(NameSimilarity.normalize(a), NameSimilarity.normalize(b));
         assertThat(similarity >= RuleSet.DEFAULT.nameSimilarity()).as("similarity %s", similarity).isEqualTo(similar);
@@ -201,6 +217,13 @@ class MatcherTest {
         items.add(bank("right", "100", 0, null, "ALDER FACILITY SERV"));
         assertThat(match(items).groups()).singleElement().satisfies(group ->
                 assertThat(group.bank()).extracting(Item::id).containsExactly(id("right")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3M COMPANY, false", "HP INC, false", "EY, false", "X Corp, false", "'SEPA TRANSFER 4711', true", "'', true"})
+    @DisplayName("a short name is a name: the same amount is not enough. Only an unknown name fits everybody")
+    void shortNames(String name, boolean fits) {
+        assertThat(match(bank("b", "100", 0, null, "Brush Materials"), erp("e", "100", 0, null, name)).groups().isEmpty()).isNotEqualTo(fits);
     }
 
     // ── Properties, checked with random data ──────────────────────────

@@ -93,7 +93,7 @@ public final class Candidates {
         }
         Map<String, Long> count = names.stream().flatMap(other -> Arrays.stream(other.split(" ")).distinct())
                 .collect(Collectors.groupingBy(word -> word, Collectors.counting()));
-        Predicate<String> common = word -> 2 * count.getOrDefault(word, 0L) >= names.size();
+        Predicate<String> common = word -> word.length() > 2 && 2 * count.getOrDefault(word, 0L) >= names.size();
         if (Arrays.stream(NameSimilarity.normalize(name).split(" ")).allMatch(common)) {
             return name;
         }
