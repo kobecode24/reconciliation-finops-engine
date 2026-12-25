@@ -18,7 +18,8 @@ broken, and then counts in the database. Before the next scenario it waits until
 
 All six passed. When the storage is full, uploads are refused, nothing half-finished is left, and it goes on when there is space. No event was left over in any case.
 Another copy of the database takes over 23 seconds after the main one is killed, and 95 seconds after its machine is switched off.
-A second run with another machine took 123 seconds, and another copy took over after 75. A third one on another computer took 152 seconds. There the longest interruption for a visitor was 76 seconds.
+A second run with another machine took 123 seconds, and another copy took over after 75. A third one on another computer took 152 seconds. There the longest interruption for a visitor was 76 seconds. On that computer the database (94 seconds, the takeover was 25 of them)
+and the workers (70 seconds) were repeated with the final state as well: again every row, and none twice.
 
 Before all the mistakes below were fixed, the loss of a machine took 201 seconds, and in the worst run 517. Nothing was lost then either.
 

@@ -61,7 +61,7 @@ Measured on 25 December 2026 in freshly started clusters, on machines with 4 cor
 
 | | Result |
 |---|---|
-| Start from nothing | everything healthy after 12 to 17 minutes, five starts on two machines, with images that were built before |
+| Start from nothing | everything healthy after 12 to 17 minutes, six starts on two computers, with images that were built before |
 | `merge` | a merge is live after 26 seconds, and a change that somebody makes by hand is put back after 6 |
 | `rights` | a right that is taken away in Git is refused after 26 seconds, no pod restarts. Six ways around the rules do not work |
 | `canary` | a version that reaches no other service gets at most 20% of the visitors and is taken back after 45 seconds. 155 of 1,808 calls failed, none after that |
@@ -71,7 +71,7 @@ Measured on 25 December 2026 in freshly started clusters, on machines with 4 cor
 | `worker` | a new version that cannot continue old runs gets the new work after 139 seconds. An open review moves over at its next pause, and both runs complete |
 | `scale` | 40 files with 800,000 rows start at the same moment: from 2 to 7 workers on three machines, 40 of 40 files are imported after 408 seconds. On one computer that is not faster, because all workers share its four cores: when the files arrived one after another, 3 workers needed 179 seconds, with the upload |
 | `restore` | 915,066 of 915,066 transactions and a deleted table are back after 242 seconds |
-| `chaos/run.py` | six failures, 6 of 6 passed: 140,000 of 140,000 rows each time, none twice. All files are done after 35 to 61 seconds, and after 140 when a whole machine is switched off |
+| `chaos/run.py` | six failures, 6 of 6 passed: 140,000 of 140,000 rows each time, none twice. All files are done after 35 to 94 seconds, and after 123 to 152 when a whole machine is switched off, on two computers |
 
 `make tour` does the same in front of a camera and makes the [film](../tour/finops-tour.mp4).
 
