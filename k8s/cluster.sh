@@ -31,6 +31,17 @@ machines() {
             printf "[host.\"http://finops-registry:5000\"]\n" > "/etc/containerd/certs.d/finops-registry:5000/hosts.toml"'
     done
     kubectl wait --for=condition=Ready node --all --timeout=10m >/dev/null
+    # Both copies of the name service start on the machine that is ready first. If that one dies, nobody finds anybody
+    # for 5 minutes. So: never on the same machine, and away from a dead one after 30 seconds
+    kubectl patch deployment -n kube-system coredns -p '{"spec": {"template": {"spec": {
+        "topologySpreadConstraints": [{"topologyKey": "kubernetes.io/hostname", "maxSkew": 1, "whenUnsatisfiable": "DoNotSchedule",
+            "labelSelector": {"matchLabels": {"k8s-app": "kube-dns"}}, "matchLabelKeys": ["pod-template-hash"]}],
+        "tolerations": [
+            {"key": "CriticalAddonsOnly", "operator": "Exists"},
+            {"key": "node-role.kubernetes.io/control-plane", "effect": "NoSchedule"},
+            {"key": "node.kubernetes.io/not-ready", "operator": "Exists", "effect": "NoExecute", "tolerationSeconds": 30},
+            {"key": "node.kubernetes.io/unreachable", "operator": "Exists", "effect": "NoExecute", "tolerationSeconds": 30}]}}}}' >/dev/null
+    kubectl rollout status -n kube-system deployment/coredns --timeout=5m >/dev/null
 }
 
 # Builds an image, pushes it and signs its check sum. Prints the check sum
