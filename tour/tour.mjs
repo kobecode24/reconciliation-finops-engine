@@ -468,6 +468,7 @@ if (missing.length && !watch) console.log(`Not joined yet, these scenes are miss
 else if (!watch) {
     const length = film.join(all.map(video), join(HERE, 'finops-tour.mp4'))
     copyFileSync(still('failure'), join(HERE, 'poster.png'))
+    film.preview(join(HERE, 'finops-tour.mp4'), join(HERE, 'preview.gif'))
     console.log(`tour/finops-tour.mp4: ${Math.floor(length / 60)} min ${Math.round(length % 60)} s`)
 }
 process.exit(failed.length)

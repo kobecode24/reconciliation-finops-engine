@@ -61,7 +61,9 @@ All phases are built (✅ done, 🟡 something is open). What differs from the p
 - **6.12:** `terraform test` and a complete apply against a simulated AWS. **Open:** the one apply in a real account, about 2 USD for three hours.
 - **7.2:** 7 min 26 s from nothing on 4 cores, 95 s of it for the start. **Open:** `docker compose build` on a normal laptop. Here a script had to
   stand in for it, because everything goes through a proxy.
-- **7.3:** The [tour](../tour) is a script. It uses the running cluster, breaks things in it, and records the video.
+- **7.3:** The [tour](../tour) is a script. It uses the running cluster, breaks things in it, and records the [film](../tour/finops-tour.mp4), 3 min 20 s.
+  GitHub does not play a video from a repository, so the README shows a moving preview. **Open:** somebody who is logged in can drag the film into the
+  README on GitHub, then it plays there.
 - **7.4:** Built and tested with a guest who may change nothing and a reset every night, see [demo](../demo/README.md). **Open:** a server and a domain.
 - **7.7:** Comments in old database migrations stay, because Liquibase compares their check sums. **Open:** a license, which only the owner can choose.
 

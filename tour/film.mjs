@@ -15,6 +15,12 @@ export function join(videos, result) {
     return Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', result]))
 }
 
+/** A moving picture for the README, because GitHub does not play a video from a repository: one frame of every five seconds. */
+export function preview(video, result) {
+    ffmpeg('-i', video, '-filter_complex', 'fps=1/5,setpts=1.5*N/TB,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[colors];'
+        + '[b][colors]paletteuse=dither=none:diff_mode=rectangle', '-r', '2', result)
+}
+
 export class Film {
     frames = []
     speeds = [{ at: 0, speed: Infinity }]
