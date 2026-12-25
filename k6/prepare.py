@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Prepares the load test: 100 users in a new organization, some data, and a token for each user.
+"""Prepares the load test: 100 users in a new organization, some reconciliations of real accounts, and a token for each user.
 
 Every user may send 600 requests a minute (see RateLimitFilter), so 500 virtual users cannot share one.
 Writes k6/tokens.json, which is ignored by git. Needs the local system: make up build services
 """
+import csv
+import io
 import json
 import time
 import urllib.error
@@ -15,6 +17,7 @@ from pathlib import Path
 KEYCLOAK, GATEWAY = "http://localhost:8180", "http://localhost:8080"
 USERS = 100
 RUNS = 20
+REAL = Path(__file__).resolve().parent.parent / "samples/real-pairs/tse"
 
 
 def request(method, url, token=None, body=None, form=None):
@@ -59,11 +62,26 @@ def create_users():
         return list(pool.map(lambda name: login("finops", "finops-dashboard", name, "load"), names))
 
 
+def upload(token, number):
+    """A real month of a real account, with the bank and the books in one file. The column "upload" makes it another file each time."""
+    cases = json.loads((REAL / "cases.json").read_text())
+    folder, out = REAL / cases["cases"][number % len(cases["cases"])]["folder"], io.StringIO()
+    rows = [{"upload": number, "source_type": side, "currency": cases["currency"], **row}
+            for side, name in (("BANK", "bank.csv"), ("ERP", "ledger.csv")) for row in csv.DictReader((folder / name).open(encoding="utf-8", newline=""))]
+    writer = csv.DictWriter(out, rows[0].keys())
+    writer.writeheader()
+    writer.writerows(rows)
+    content = out.getvalue().encode()
+    ticket = request("POST", f"{GATEWAY}/api/v1/batches/initiate", token, {"filename": f"{folder.name}.csv", "sizeBytes": len(content)})
+    urllib.request.urlopen(urllib.request.Request(ticket["presignedUrl"], content, method="PUT")).close()
+    request("POST", f"{GATEWAY}/api/v1/batches/{ticket['batchId']}/confirm", token)
+
+
 def main():
     tokens = create_users()
     runs = request("GET", f"{GATEWAY}/api/v1/runs?size=100", tokens[0])["page"]["totalElements"]
     for i in range(runs, RUNS):
-        request("POST", f"{GATEWAY}/api/v1/synthesize", tokens[i % USERS], {"format": "CSV", "size": 200, "seed": i})
+        upload(tokens[i % USERS], i)
     for _ in range(120):
         if request("GET", f"{GATEWAY}/api/v1/runs?size=1", tokens[0])["page"]["totalElements"] >= RUNS:
             break

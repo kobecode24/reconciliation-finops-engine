@@ -11,6 +11,13 @@ import { randomIntBetween, randomItem } from './random.js'
 const API = `${__ENV.BASE_URL || 'http://localhost:8080'}/api/v1`
 const VUS = Number(__ENV.VUS || 500)
 const tokens = new SharedArray('tokens', () => JSON.parse(open('./tokens.json')))
+// Real months of real accounts (samples/README.md), the bank and the books of each in one file
+const REAL = '../samples/real-pairs/tse'
+const rows = (folder, side) => open(`${REAL}/${folder}/${side}.csv`).trim().split('\n')
+const months = new SharedArray('months', () => JSON.parse(open(`${REAL}/cases.json`)).cases.map(({ folder }) => [
+    `source_type,currency,${rows(folder, 'bank')[0]}`,
+    ...rows(folder, 'bank').slice(1).map((row) => `BANK,BRL,${row}`), ...rows(folder, 'ledger').slice(1).map((row) => `ERP,BRL,${row}`),
+].join('\n')))
 
 export const options = {
     stages: [
@@ -52,11 +59,14 @@ function openItems() {
     read('breaks', '/breaks?status=OPEN&size=20')
 }
 
+/** The names have accents, which take two bytes. */
+const utf8Length = (text) => text.replace(/[\u0080-\u07ff]/g, 'xx').replace(/[\u0800-\uffff]/g, 'xxx').length
+
 function upload() {
-    const file = 'source_type,date,amount,currency,reference\n' + [...Array(20).keys()]
-        .map((i) => `${i % 2 ? 'BANK' : 'ERP'},2026-03-01,${Math.floor(i / 2) + 1}.00,EUR,${__VU}-${__ITER}-${1000 + Math.floor(i / 2)}`).join('\n')
+    // One more column, so that every upload is another file
+    const file = 'upload,' + randomItem(months).replaceAll('\n', `\n${__VU}-${__ITER},`)
     const params = { headers: headers(), tags: { kind: 'write', name: 'upload' } }
-    const ticket = http.post(`${API}/batches/initiate`, JSON.stringify({ filename: 'load.csv', sizeBytes: file.length }), params)
+    const ticket = http.post(`${API}/batches/initiate`, JSON.stringify({ filename: 'load.csv', sizeBytes: utf8Length(file) }), params)
     if (!check(ticket, { 'upload starts': (r) => r.status === 200 })) return
     http.put(ticket.json('presignedUrl'), file, { tags: { kind: 'write', name: 'storage' } })
     const done = http.post(`${API}/batches/${ticket.json('batchId')}/confirm`, null, params)

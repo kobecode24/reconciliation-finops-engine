@@ -1,33 +1,57 @@
 #!/usr/bin/env python3
-"""How many transactions per second: imports a bank and a ledger file and matches them.
+"""How many transactions per second: imports a bank and a ledger file with real rows and matches them in one run.
 
-k6/throughput.py [rows per file, default 1000000]. Needs the local system: make up build services
+    k6/throughput.py [rows of both sides together, default: all]
+
+The rows are real on both sides: all accounts of samples/real-volume/tse/out, the largest first, see samples/README.md. But they are
+thousands of accounts of different owners, put into a single one, because no real account is that large. So the matches mean nothing here,
+only the time does. How right the matches are, account by account, is what samples/check.py measures.
+
+Needs the local system: make up build services
 """
+import csv
 import io
 import json
-import random
+import subprocess
 import sys
 import time
-
-from prepare import GATEWAY, login, request
 import urllib.error
 import urllib.request
+from pathlib import Path
 
-ROWS = int(sys.argv[1]) if len(sys.argv) > 1 else 1_000_000
+from prepare import GATEWAY, login, request
+
+REAL = Path(__file__).resolve().parent.parent / "samples/real-volume/tse"
+COLUMNS = ["row", "date", "amount", "counterparty", "reference"]
+MAX_BYTES = 49_000_000  # the gateway takes 50 MB
 
 
-def files():
-    """One of ten rows has another date, one of a hundred has no partner. Amounts repeat, references do not."""
-    rng = random.Random(1)
-    bank, ledger = io.StringIO(), io.StringIO()
-    for out in (bank, ledger):
-        out.write("date,amount,reference\n")
-    for i in range(ROWS):
-        day, amount = rng.randint(1, 28), rng.randint(100, 9_999_999)
-        line = f"{amount // 100}.{amount % 100:02},R{i}\n"
-        bank.write(f"2026-03-{day:02},{line}")
-        ledger.write(f"2026-03-{min(28, day + (i % 10 == 0)):02},{line}" if i % 100 else f"2026-03-{day:02},1.00,X{i}\n")
-    return bank.getvalue().encode(), ledger.getvalue().encode()
+def cases():
+    if not list(REAL.glob("out/*/cases.json")):
+        subprocess.run([sys.executable, str(REAL / "cases.py")], check=True)
+    for path in sorted(REAL.glob("out/*/cases.json")):
+        for case in json.loads(path.read_text())["cases"]:
+            yield path.parent / case["folder"], case
+
+
+def files(limit):
+    """@return for each side the contents of its files, the number of rows, and the first and the last day"""
+    sides, rows, days = {"BANK": [], "ERP": []}, 0, []
+    current = {}
+    for folder, case in cases():
+        if limit and rows >= limit:
+            break
+        days += [case["from"], case["to"]]
+        for side, name in (("BANK", "bank.csv"), ("ERP", "ledger.csv")):
+            if side not in current or current[side].tell() > MAX_BYTES * 0.9:
+                current[side] = io.StringIO()
+                sides[side].append(current[side])
+                csv.writer(current[side]).writerow(COLUMNS)
+            with (folder / name).open(encoding="utf-8", newline="") as file:
+                lines = list(csv.reader(file))[1:]
+            csv.writer(current[side]).writerows(lines)
+            rows += len(lines)
+    return {side: [part.getvalue().encode() for part in parts] for side, parts in sides.items()}, rows, min(days), max(days)
 
 
 def main():
@@ -44,28 +68,30 @@ def main():
                     raise
             time.sleep(0.25)
 
-    bank, ledger = files()
-    account = api("POST", "/accounts", {"name": f"Throughput {time.time()}", "currency": "EUR"})["id"]
+    sides, rows, first, last = files(int(sys.argv[1]) if len(sys.argv) > 1 else None)
+    account = api("POST", "/accounts", {"name": f"Throughput {time.time()}", "currency": "BRL"})["id"]
     start = time.time()
     batches = []
-    for side, content in (("BANK", bank), ("ERP", ledger)):
-        ticket = api("POST", "/batches/initiate", {"filename": f"{side}.csv", "sizeBytes": len(content), "accountId": account, "side": side})
-        urllib.request.urlopen(urllib.request.Request(ticket["presignedUrl"], content, method="PUT"))
-        api("POST", f"/batches/{ticket['batchId']}/confirm")
-        batches.append(ticket["batchId"])
+    for side, contents in sides.items():
+        for number, content in enumerate(contents):
+            ticket = api("POST", "/batches/initiate", {"filename": f"{side}-{number}.csv", "sizeBytes": len(content), "accountId": account, "side": side})
+            urllib.request.urlopen(urllib.request.Request(ticket["presignedUrl"], content, method="PUT"))
+            api("POST", f"/batches/{ticket['batchId']}/confirm")
+            batches.append(ticket["batchId"])
     uploaded = time.time()
     for batch in batches:
         assert (state := wait(f"/batches/{batch}", ("IMPORTED", "FAILED")))["status"] == "IMPORTED", state
     imported = time.time()
-    run = api("POST", "/runs", {"accountId": account, "from": "2026-03-01", "to": "2026-03-31"})["id"]
+    run = api("POST", "/runs", {"accountId": account, "from": first, "to": last})["id"]
     result = wait(f"/runs/{run}", ("COMPLETED", "AWAITING_REVIEW", "FAILED"))
     matched = time.time()
     print(json.dumps({
-        "rows": 2 * ROWS, "megabytes": round((len(bank) + len(ledger)) / 1e6),
+        "data": "real rows on both sides (level 1), thousands of accounts in one",
+        "rows": rows, "megabytes": round(sum(map(len, sum(sides.values(), []))) / 1e6),
         "upload_seconds": round(uploaded - start, 1), "import_seconds": round(imported - uploaded, 1),
-        "import_rows_per_second": round(2 * ROWS / (imported - uploaded)),
-        "matching_seconds": round(matched - imported, 1), "matching_rows_per_second": round(2 * ROWS / (matched - imported)),
-        "total_rows_per_second": round(2 * ROWS / (matched - uploaded)),
+        "import_rows_per_second": round(rows / (imported - uploaded)),
+        "matching_seconds": round(matched - imported, 1), "matching_rows_per_second": round(rows / (matched - imported)),
+        "total_rows_per_second": round(rows / (matched - uploaded)),
         "status": result["status"], "matched": result["matched"], "open": result["open"], "error": result.get("errorMessage")}, indent=1))
 
 
