@@ -24,7 +24,7 @@ export function RunPage() {
         refetchInterval: ({ state }) => (state.data?.status === 'MATCHING' ? 1_500 : 15_000),
     })
     const run = query.data
-    if (query.error) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} />
     if (!run) return <Loading />
 
     const canSign = CHECKERS.some((role) => roles.includes(role)) && run.status === 'COMPLETED' && run.pending === 0 && !run.signedOffAt

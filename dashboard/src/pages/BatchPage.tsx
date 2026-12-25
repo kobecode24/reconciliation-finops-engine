@@ -28,7 +28,7 @@ export function BatchPage() {
         queryKey: ['transactions', batchId, page], queryFn: () => listTransactions(batchId, page),
         placeholderData: keepPreviousData, enabled: batch?.status === 'IMPORTED',
     })
-    if (query.error) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} />
     if (!batch) return <Loading />
     const currency = transactions.data?.content[0]?.currency
     return (

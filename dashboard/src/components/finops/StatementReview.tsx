@@ -20,7 +20,7 @@ interface Row {
 /** The page of the statement next to what was read from it, for a person to correct. */
 export function StatementReview({ batch, canEdit }: { batch: Batch; canEdit: boolean }) {
     const query = useQuery({ queryKey: ['draft', batch.id], queryFn: () => getDraft(batch.id), staleTime: Infinity })
-    if (query.error) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} />
     if (!query.data) return <Loading />
     return <Editor batch={batch} draft={query.data} canEdit={canEdit} />
 }

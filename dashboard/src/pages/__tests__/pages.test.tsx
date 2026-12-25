@@ -112,6 +112,17 @@ describe('reconciliation', () => {
         expect(screen.queryByText('No matches.')).toBeNull()
     })
 
+    it('stays on the screen when only the refresh fails', async () => {
+        serve({ '/runs/r1': { ...run, status: 'MATCHING' } }) // asks again after 1.5 seconds
+        open()
+        expect(await screen.findByText('Omega')).toBeVisible()
+        const get = vi.spyOn(client, 'get').mockRejectedValue(new Error('Request failed with status code 503'))
+        get.mockClear()
+        await waitFor(() => expect(get.mock.calls.map(([url]) => url)).toContain('/runs/r1'), { timeout: 5_000 })
+        await expect(screen.findByText(/503/, undefined, { timeout: 500 })).rejects.toThrow()
+        expect(screen.getByText('Omega')).toBeVisible()
+    })
+
     it('can be signed off by a checker, but not by a maker or with pending proposals', async () => {
         serve()
         open()

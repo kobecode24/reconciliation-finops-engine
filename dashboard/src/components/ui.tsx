@@ -108,7 +108,7 @@ export function DataTable<T extends { id: string }>({ columns, query, empty, onP
     onSelect?: (row: T) => void
     selectable?: (row: T) => boolean
 }) {
-    if (query.error) return <ErrorNote error={query.error} />
+    if (query.error && !query.data) return <ErrorNote error={query.error} />
     if (query.isPending || !query.data) return <Loading />
     const { content, page } = query.data
     if (content.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">{empty}</p>
