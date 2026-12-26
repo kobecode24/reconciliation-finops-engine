@@ -202,7 +202,23 @@ def images():
     unsigned = "finops-registry:5000/finops/dashboard@sha256:" + pushed.split("sha256:")[-1][:64]
     result = {"signed": start(signed), "changed and not signed": start(unsigned), "from somewhere else": start("docker.io/library/busybox:1.37"),
               "without a fixed version": start("docker.io/library/redis:latest")}
-    return {**result, "passed": [answer == "starts" for answer in result.values()] == [True, False, False, False]}
+    # The same for a pod that is already running: another image, and a container for debugging next to it
+    pod = pods("dashboard")[0]
+
+    def change(kind, image):
+        container = {"image": image, "name": "dashboard" if kind == "containers" else "proof",
+                     "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}
+        if kind == "containers":
+            del container["securityContext"]  # cannot be changed any more
+        answer = kubectl("patch", "pod", pod, "--dry-run=server", "-p", json.dumps({"spec": {kind: [container]}}),
+                         *(["--subresource=ephemeralcontainers"] if kind == "ephemeralContainers" else []), check=False)
+        return "allowed" if answer.returncode == 0 else answer.stderr.split("failed: ")[-1].split(";")[0].strip()
+    running = {"signed container for debugging": change("ephemeralContainers", signed),
+               "running pod gets a not signed image": change("containers", unsigned),
+               "not signed container for debugging": change("ephemeralContainers", unsigned)}
+    label = kubectl("label", "pod", pod, "proof=yes", "--dry-run=server", check=False).returncode == 0
+    return {**result, **running, "a new label is no problem": label,
+            "passed": [answer in ("starts", "allowed") for answer in (*result.values(), *running.values())] == [True, *[False] * 3, True, False, False] and label}
 
 
 # What a service answers if one speaks to it at all. The first byte is enough

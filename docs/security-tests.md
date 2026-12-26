@@ -28,7 +28,11 @@ kept. 22,539 such tokens took 279 MB, and the limit is 256. Now 24,000 of them t
 
 At first a call with a double slash was not checked at the entry, only in the service. The gateway now puts such paths in order before it asks, and `k8s/prove.py rights` tries six such ways every time.
 
-Images: one with our signature starts. The same one, changed and without a signature, one from an unknown place and one without a fixed version are refused.
+Images: one with our signature starts. The same one, changed and without a signature, one from an unknown place and one without a fixed version are refused. At first that was
+only checked when a pod was created: a running pod could get a not signed image, and a not signed container for debugging. Now both are refused, and `k8s/prove.py images` tries them.
+
+The programs of others (Prometheus, Grafana, Redis, Temporal and so on) follow the same rules as our services: no root, no special rights, and they can only write to the folders that they
+need. The only exception reads the logs of the machine. Trivy finds nothing serious in the manifests any more, and `make check` keeps it that way.
 
 ## Scan of the running system
 
@@ -57,7 +61,5 @@ With that it found, and a test now covers:
 - **The services hold the password of the owner of the tables**, because they run the migrations when they start: `reconciliation-api`, the worker and the audit service. Whoever takes over one of
   these pods can get around the separation of organizations and the rule that nobody changes the audit log. A changed audit log would still differ from the digest that is stored once a day in a locked
   bucket. Migrations in a job of their own would solve it.
-- **The rules for images are checked when a pod is created.** If somebody with rights in the cluster changes the image of a running pod, or adds a container to it for debugging, nothing checks it.
-  For the containers that run before the main one (init containers) only the origin and a fixed version are checked, not our signature.
 
-Both were found by reading the files, and nobody has tried them in a cluster.
+It was found by reading the files, and nobody has tried it in a cluster.
