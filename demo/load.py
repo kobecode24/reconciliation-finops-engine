@@ -33,9 +33,6 @@ if not OPTIONS.url:
     parser.error("--url is missing")
 URL = OPTIONS.url.rstrip("/")
 LOGIN = (OPTIONS.login or f"{URL}/auth/realms/finops").rstrip("/")
-TLS = ssl.create_default_context()
-if OPTIONS.insecure:
-    TLS.check_hostname, TLS.verify_mode = False, ssl.CERT_NONE
 # The demo has a client for this script. Elsewhere the one of the dashboard allows it too
 SECRET = os.getenv("LOADER_SECRET")
 CLIENT = {"client_id": "demo-loader", "client_secret": SECRET} if SECRET else {"client_id": "finops-dashboard"}
@@ -56,10 +53,14 @@ def connection(url: urllib.parse.SplitResult) -> http.client.HTTPConnection:
     host = "127.0.0.1" if url.hostname.endswith(".localhost") else url.hostname
     if url.scheme == "http":
         return http.client.HTTPConnection(host, url.port, timeout=60)
-    secure = http.client.HTTPSConnection(host, url.port or 443, timeout=60, context=TLS)
+    tls = ssl.create_default_context()
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    if OPTIONS.insecure:
+        tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE
+    secure = http.client.HTTPSConnection(host, url.port or 443, timeout=60, context=tls)
     plain = http.client.HTTPConnection(host, url.port or 443, timeout=60)
     plain.connect()
-    secure.sock = TLS.wrap_socket(plain.sock, server_hostname=url.hostname)  # the server chooses by this name
+    secure.sock = tls.wrap_socket(plain.sock, server_hostname=url.hostname)  # the server chooses by this name
     return secure
 
 

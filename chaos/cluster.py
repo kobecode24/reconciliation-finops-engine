@@ -24,6 +24,7 @@ socket.getaddrinfo = lambda host, *rest, **more: _lookup("127.0.0.1" if str(host
 # The certificate is made by the cluster itself
 UNTRUSTED = ssl.create_default_context()
 UNTRUSTED.check_hostname, UNTRUSTED.verify_mode = False, ssl.CERT_NONE
+UNTRUSTED.minimum_version = ssl.TLSVersion.TLSv1_2
 
 
 def kubectl(*args, stdin=None, namespace="finops", check=True):

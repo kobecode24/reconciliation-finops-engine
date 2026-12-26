@@ -23,6 +23,7 @@ ORIGIN = sys.argv[1].rstrip("/")
 GUEST = "guest"
 REALM = f"{ORIGIN}/auth/realms/finops"
 TLS = ssl.create_default_context()
+TLS.minimum_version = ssl.TLSVersion.TLSv1_2
 if "--insecure" in sys.argv:
     TLS.check_hostname, TLS.verify_mode = False, ssl.CERT_NONE
 if urllib.parse.urlsplit(ORIGIN).hostname.endswith(".localhost"):  # browsers know these names, Python does not

@@ -480,7 +480,7 @@ for (const name of chosen) {
     step = `${all.indexOf(name) + 1} / ${all.length}`
     picture = undefined
     data = REAL[LEVELS[name]]
-    take = new film.Film(join(tmpdir(), `finops-tour-${name}`))
+    take = new film.Film(name)
     try {
         if (name === 'review' && failed.includes('books')) throw new Error('it needs the scene "books"')
         // The language model takes 3 GB, which the heavy scenes need. Without it the rules work alone

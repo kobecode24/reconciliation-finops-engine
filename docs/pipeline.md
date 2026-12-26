@@ -79,9 +79,11 @@ They are not part of the code, so somebody has to switch them on once.
 | Advanced Security | Dependabot alerts and security updates. **Only for a public repository:** secret protection with push protection, private vulnerability reporting |
 | General > Releases | *Enable release immutability* |
 | Environments > aws | Required reviewers, before Terraform changes anything |
+| *Not in the settings of the repository:* your profile > Packages > each of the six images > Package settings | *Change visibility* to public. Until then nobody else can download an image or check its signature |
 
-**These parts wait until the repository is public**, because GitHub offers them free of charge only then: CodeQL, the look at the new packages of a pull request and their
-licences ([code-scanning.yml](../.github/workflows/code-scanning.yml)), the [Scorecard](../.github/workflows/scorecard.yml) of the OpenSSF, and the signed statements about the images.
+**These parts only run in a public repository**, because GitHub offers them free of charge only there: CodeQL ([what it does not report, and why](../.github/codeql/config.yml)),
+the look at the new packages of a pull request and their licences ([code-scanning.yml](../.github/workflows/code-scanning.yml)), the
+[Scorecard](../.github/workflows/scorecard.yml) of the OpenSSF, and the signed statements about the images.
 
 ## Left out on purpose
 

@@ -1,6 +1,7 @@
 /** Records what a browser shows as a video: only the frames that changed, waiting times faster, preparations left out. */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 
 export const WIDTH = 1440, HEIGHT = 810
 
@@ -25,10 +26,9 @@ export class Film {
     frames = []
     speeds = [{ at: 0, speed: Infinity }]
 
-    constructor(folder) {
-        this.folder = folder
-        rmSync(folder, { recursive: true, force: true })
-        mkdirSync(folder, { recursive: true })
+    /** A new folder that only we can open. */
+    constructor(name) {
+        this.folder = mkdtempSync(`${tmpdir()}/finops-tour-${name}-`)
     }
 
     /** From now on this page is what one sees. */

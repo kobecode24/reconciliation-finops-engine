@@ -1,0 +1,15 @@
+# What CodeQL looks at, and what it does not have to report, each with the reason
+name: FinOps
+queries:
+  - uses: security-extended
+
+paths-ignore:
+  # Writes the passwords of the demo into the file that Keycloak reads at its first start. There is no other way in
+  - demo/realm.py
+
+query-filters:
+  # That attack needs a login in a cookie, which the browser sends along by itself. Our services have no cookies and no
+  # sessions: every request carries its token in a header, and only our own page knows it
+  - exclude: { id: java/spring-disabled-csrf-protection }
+  # Only a test does that: it asks whether the text recognition is installed
+  - exclude: { id: java/relative-path-command }
