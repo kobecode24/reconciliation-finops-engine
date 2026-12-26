@@ -1,6 +1,7 @@
 # Security
 
-**Found a weakness?** Please report it privately under *Security > Report a vulnerability* in this repository, not as an issue. Only the newest version of `main` gets fixes.
+**Found a vulnerability?** Please [report it privately](https://github.com/kobecode24/reconciliation-finops-engine/security/advisories/new) and not as an issue, so that it
+can be fixed before its disclosure. Helpful are the steps to repeat it, and what somebody could do with it. Only the newest version of `main` gets fixes.
 
 What was attacked so far, and the known limits: [security tests](docs/security-tests.md).
 
