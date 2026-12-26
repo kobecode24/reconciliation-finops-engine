@@ -61,7 +61,8 @@ their contents and check sums.
 - **Install scripts of npm packages do not run** ([dashboard/.npmrc](../dashboard/.npmrc)). Most attacks through npm in the last years used them.
 - **Docker never looks for our own images on Docker Hub**, where anybody could offer one with the same name (`pull_policy: never`).
 - **Every job has only the rights that it needs.** No password is stored on GitHub: the registry gets the token of the run, AWS a login that is valid for this one run.
-- **[Dependabot](../.github/dependabot.yml) proposes newer versions** every Monday, but only those that are at least a week old. Nothing is merged by itself.
+- **[Dependabot](../.github/dependabot.yml) proposes newer versions** once a month, but only those that are at least a week old. Corrections of known weak spots
+  come at once. Nothing is merged by itself.
 - **[Every Monday](../.github/workflows/watch.yml)** packages and published images are scanned again, because new weak spots become known also when nobody changes the code.
 
 By hand, because Dependabot does not know them: the charts in `k8s/operators/`, the versions of Kubernetes, MinIO and Terraform, and Ubuntu and Node.js in the workflows.

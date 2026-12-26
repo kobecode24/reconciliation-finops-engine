@@ -1,4 +1,5 @@
-# Dependabot proposes newer versions every Monday, and the pipeline tests them. Nothing is merged by itself.
+# Dependabot proposes newer versions once a month, and the pipeline tests them. Nothing is merged by itself.
+# Not every week, because the whole pipeline runs for each proposal, about 100 minutes of machine time.
 # A new version has to be a week old, and a new major version a month: bad versions are usually found within days.
 # Corrections of known weak spots come at once, that is a switch in the settings of the repository (docs/pipeline.md).
 version: 2
@@ -7,19 +8,19 @@ version: 2
 # Kubernetes and in the tools (scripts/check_versions.py)
 multi-ecosystem-groups:
   containers:
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
 
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
 
   - package-ecosystem: maven
     directory: /
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7, semver-major-days: 30 }
     groups:
       spring: { patterns: ["org.springframework*"] }
@@ -27,7 +28,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /dashboard
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7, semver-major-days: 30 }
     groups:
       dashboard: { patterns: ["*"], update-types: [minor, patch] }
@@ -35,14 +36,14 @@ updates:
   # Changes requirements.in, and writes requirements.txt with the new check sums
   - package-ecosystem: pip
     directory: /data-synthesis-service
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7, semver-major-days: 30 }
     groups:
       python: { patterns: ["*"], update-types: [minor, patch] }
 
   - package-ecosystem: terraform
     directories: [/terraform, /terraform/bootstrap]
-    schedule: { interval: weekly, day: monday, time: "05:00" }
+    schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7 }
     groups:
       terraform: { patterns: ["*"] }

@@ -1,5 +1,5 @@
 # Only images that the CI of this repository has built from the main branch: it attests where each one
-# comes from (.github/workflows/ci.yml). Not tested yet, because no image has been published. While the
+# comes from (.github/workflows/image.yml). Not tested yet, because no image has been published. While the
 # repository is private GitHub signs with its own certificates, and this needs their trusted root as well.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -19,7 +19,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subject: https://github.com/kobecode24/reconciliation-finops-engine/.github/workflows/ci.yml@refs/heads/main
+              subject: https://github.com/kobecode24/reconciliation-finops-engine/.github/workflows/image.yml@refs/heads/main
   attestations: [{ name: origin, intoto: { type: https://slsa.dev/provenance/v1 } }]
   validations:
     - expression: images.containers.map(image, verifyAttestationSignatures(image, attestations.origin, [attestors.ci])).all(count, count > 0)
