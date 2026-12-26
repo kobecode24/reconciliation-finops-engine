@@ -21,7 +21,11 @@ dockerfiles() { git ls-files -z '*Dockerfile' | xargs -0 docker compose --progre
 workflows() {
     tool actionlint -color
     # With a token it also asks GitHub whether an action is known to be bad
-    if [ -n "${GH_TOKEN:-}" ]; then tool zizmor --no-progress .github; else tool zizmor --no-progress --offline .github; fi
+    if [ -n "${GH_TOKEN:-}" ]; then
+        tool zizmor --no-progress .github
+    else
+        (unset GH_TOKEN; tool zizmor --no-progress --offline .github) # an empty one is refused
+    fi
 }
 
 python() { tool ruff check --no-cache .; }
