@@ -71,7 +71,7 @@ manifests() {
         build "$folder" > "$out/others/$(tr / - <<< "${folder%/}").yaml"
     done
     tool kubeconform -strict -summary -kubernetes-version 1.36.0 -schema-location default \
-        -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$out/own"
+        -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/949aa8790a8382b195262b7b0655f7c91989fb62/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$out/own"
     tool trivy config --quiet --severity HIGH,CRITICAL --ignorefile config/trivyignore.yaml --table-mode detailed --exit-code 1 "$out/own"
 }
 
