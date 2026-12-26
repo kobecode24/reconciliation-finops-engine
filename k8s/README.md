@@ -66,7 +66,7 @@ Two numbers are the results on two computers:
 | `merge` | a merge is live after 26 to 33 seconds, and a change that somebody makes by hand is put back after 6 to 9 |
 | `rights` | a right that is taken away in Git is refused after 26 to 72 seconds, no pod restarts. Six ways around the rules do not work |
 | `canary` | a version that reaches no other service gets at most 20% of the visitors and is taken back after 45 seconds. 155 of 1,808 calls failed, none after that |
-| `images` | a signed image is let in. The same one with a change and without a signature, one from an unknown place and one without a fixed version are refused |
+| `images` | a signed image is let in. The same one with a change and without a signature, one from an unknown place and one without a fixed version are refused. The same for the image of a running pod, and for a container that is added for debugging |
 | `mesh` | 12 of 12 services refuse a call without encryption |
 | `network` | 84 connections tried: 16 are open, 68 are refused, all as in the table |
 | `worker` | a new version that cannot continue old runs gets the new work after 139 to 191 seconds. An open review moves over at its next pause, and both runs complete |
