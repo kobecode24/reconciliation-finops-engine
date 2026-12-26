@@ -37,7 +37,9 @@ jobs:
           cache: maven
       - name: Text recognition for scanned statements
         if: matrix.module == 'reconciliation-worker'
-        run: sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por
       - run: mvn -B verify -pl "$MODULE" -am
         env:
           MODULE: ${{ matrix.module }}
@@ -175,7 +177,9 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - name: Text recognition for scanned statements
-        run: sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por
       - run: make up build
       - run: scripts/services.sh start
         env:
