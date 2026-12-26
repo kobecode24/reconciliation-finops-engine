@@ -31,6 +31,8 @@ updates:
     schedule: { interval: monthly, time: "05:00" }
     cooldown: { default-days: 7, semver-major-days: 30 }
     groups:
+      # Build and tests: a new major version of one of them needs the new ones of the others
+      vite: { patterns: ["vite", "vitest*", "@vitejs/*", "@vitest/*", "@testing-library/*"] }
       dashboard: { patterns: ["*"], update-types: [minor, patch] }
 
   # Changes requirements.in, and writes requirements.txt with the new check sums

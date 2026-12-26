@@ -5,7 +5,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-tool() { docker compose --progress quiet -f tools/compose.yml run --rm -T "$@"; }
+# A registry can be away for a moment, and that is no reason for a red pipeline
+get() {
+    local try
+    for try in 1 2 3; do
+        docker compose --progress quiet -f tools/compose.yml pull --quiet --policy missing "$1" && return
+        echo "$1 could not be downloaded, attempt $try of 3" >&2
+        sleep $((try * 10))
+    done
+    return 1
+}
+
+tool() {
+    get "$1"
+    docker compose --progress quiet -f tools/compose.yml run --rm -T "$@"
+}
 
 # Broken links inside of the documents
 links() { python3 scripts/check_links.py; }
@@ -13,9 +27,17 @@ links() { python3 scripts/check_links.py; }
 # One version of an image in Docker Compose, the demo, Kubernetes and the tools
 versions() { python3 scripts/check_versions.py; }
 
-shell() { git ls-files -z '*.sh' .githooks | xargs -0 docker compose --progress quiet -f tools/compose.yml run --rm -T shellcheck -x; }
+shell() {
+    local file files=()
+    while IFS= read -r file; do files+=("$file"); done < <(git ls-files '*.sh' .githooks)
+    tool shellcheck -x "${files[@]}"
+}
 
-dockerfiles() { git ls-files -z '*Dockerfile' | xargs -0 docker compose --progress quiet -f tools/compose.yml run --rm -T hadolint; }
+dockerfiles() {
+    local file files=()
+    while IFS= read -r file; do files+=("$file"); done < <(git ls-files '*Dockerfile')
+    tool hadolint "${files[@]}"
+}
 
 # Mistakes and weak spots in the pipeline itself
 workflows() {
