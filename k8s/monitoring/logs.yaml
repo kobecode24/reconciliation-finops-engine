@@ -55,7 +55,7 @@ spec:
       securityContext: { runAsUser: 0, seccompProfile: { type: RuntimeDefault } } # only root may read the logs of the machine
       containers:
         - name: collector
-          image: otel/opentelemetry-collector-contrib:0.147.0
+          image: otel/opentelemetry-collector-contrib:0.167.0
           args: [--config=/etc/otel/config.yaml]
           securityContext: { runAsUser: 0, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL], add: [DAC_READ_SEARCH] } }
           volumeMounts:
