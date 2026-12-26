@@ -13,3 +13,18 @@ resources:
   - tempo.yaml
   - kube-state-metrics.yaml
   - opencost.yaml
+
+patches:
+  # The same strict rules as for the services: an ordinary user, no special rights, and only the mounted folders can be written.
+  # Only the collector of the logs cannot follow them, because it reads the files of the machine
+  - target: { kind: Deployment }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext
+        value: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  - target: { kind: Deployment, name: (grafana|loki|tempo|alertmanager) }
+    patch: |- # they do not talk to Kubernetes
+      - { op: add, path: /spec/template/spec/automountServiceAccountToken, value: false }

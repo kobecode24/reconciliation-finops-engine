@@ -35,6 +35,8 @@ spec:
               subPath: dashboards.yml
             - name: dashboards
               mountPath: /etc/grafana/provisioning/dashboards/json
+            - name: data
+              mountPath: /var/lib/grafana
           resources:
             requests:
               memory: 256Mi
@@ -43,6 +45,8 @@ spec:
               memory: 512Mi
               cpu: 250m
       volumes:
+        - name: data
+          emptyDir: {}
         - name: datasources
           configMap:
             name: grafana-datasources

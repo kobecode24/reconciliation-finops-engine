@@ -52,8 +52,8 @@ spec:
             - name: MY_ADDRESS
               valueFrom: { fieldRef: { fieldPath: status.podIP } }
           resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
-          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }, { name: tmp, mountPath: /tmp }]
       containers:
         - name: temporal
           image: docker.io/temporalio/server:1.33.0
@@ -79,6 +79,7 @@ spec:
             requests: { cpu: 100m, memory: 192Mi }
             limits: { cpu: "1", memory: 768Mi }
       volumes:
+        - { name: tmp, emptyDir: {} }
         - { name: settings, configMap: { name: temporal-settings } }
         - { name: scripts, configMap: { name: temporal-scripts } }
 ---

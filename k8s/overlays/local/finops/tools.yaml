@@ -23,6 +23,8 @@ spec:
         - name: mailpit
           image: docker.io/axllent/mailpit:v1.35.1
           resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { cpu: 200m, memory: 128Mi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }] # its database
+      volumes: [{ name: tmp, emptyDir: {} }]
 ---
 # Shows the workflows
 apiVersion: v1
