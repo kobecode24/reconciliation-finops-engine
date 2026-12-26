@@ -194,6 +194,14 @@ class GatewayIntegrationTest {
     }
 
     @Test
+    @DisplayName("no other site may embed an answer, also not that of another service or an error")
+    void noOtherSiteMayEmbedAnAnswer() {
+        for (var answer : List.of(client.get().uri("/api/v1/health"), as("d", "AUDITOR").get().uri("/api/v1/audit"), client.get().uri("/api/v1/runs"))) {
+            answer.exchange().expectHeader().valueEquals("Cross-Origin-Resource-Policy", "same-origin");
+        }
+    }
+
+    @Test
     void onlyConfiguredOriginsMayCallTheApi() {
         client.options().uri("http://gateway/api/v1/batches").header("Origin", "https://evil.example")
                 .header("Access-Control-Request-Method", "GET")

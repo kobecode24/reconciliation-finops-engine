@@ -20,8 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "k6"))
 from prepare import GATEWAY, login, request  # noqa: E402
 
-# Version 2.17.1
-IMAGE = "zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
+IMAGE = "finops-zap"  # from the Dockerfile in this folder
 DASHBOARD = os.environ.get("DASHBOARD_URL", "http://localhost:5173")
 OUT = ROOT / "zap" / "out"
 
@@ -92,7 +91,8 @@ def zap(script, target, name, header=None):
     command = ["docker", "run", "--network", "host", "--name", f"finops-zap-{name}", "-v", f"{OUT}:/zap/wrk:rw"]
     if header:
         command += ["-e", "ZAP_AUTH_HEADER_VALUE"]
-    command += [IMAGE, script, "-t", target, "-c", "rules.tsv", "-r", f"{name}.html", "-J", f"{name}.json"]
+    # Silent: only the rules in the image, nothing is downloaded
+    command += [IMAGE, script, "-t", target, "-c", "rules.tsv", "-r", f"{name}.html", "-J", f"{name}.json", "-z", "-silent"]
     if script == "zap-api-scan.py":
         command += ["-f", "openapi"]
     result = subprocess.run(command, env=os.environ | {"ZAP_AUTH_HEADER_VALUE": header or ""}, capture_output=True, text=True)
@@ -116,6 +116,7 @@ def answers():
 
 def main():
     what = sys.argv[1:] or ["api", "dashboard"]
+    subprocess.run(["docker", "build", "--quiet", "--tag", IMAGE, str(ROOT / "zap")], check=True)
     OUT.mkdir(exist_ok=True)
     OUT.chmod(0o777)  # ZAP runs as another user in its container
     (OUT / "rules.tsv").write_text((ROOT / "zap/rules.tsv").read_text())

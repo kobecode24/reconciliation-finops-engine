@@ -39,8 +39,9 @@ need. The only exception reads the logs of the machine. Trivy finds nothing seri
 `make security-scan` attacks the API and the dashboard with [OWASP ZAP](https://www.zaproxy.org/): SQL injection, scripts,
 paths, commands and about 110 other checks, logged in as an administrator. It takes 12 minutes and is part of the CI.
 
-Result on 2026-12-23: **111 checks of the API and 61 of the dashboard passed. None of 18,700 requests ended in an internal
-error.** Four checks are switched off or limited, each with its reason in [zap/rules.tsv](../zap/rules.tsv).
+Result on 2026-12-26: **117 checks of the API and 66 of the dashboard passed. None of 18,900 requests ended in an internal
+error.** Five checks are switched off or limited, each with its reason in [zap/rules.tsv](../zap/rules.tsv). ZAP and its rules
+have fixed versions ([zap/Dockerfile](../zap/Dockerfile)), so that the result only changes when something here changes.
 
 The first scan passed as well, but it proved nothing: 96% of its requests were refused with 400, because ZAP filled ids with
 made-up text. Now it gets the API contract with real ids and valid values, and it fails if most requests are refused anyway.
@@ -55,6 +56,7 @@ With that it found, and a test now covers:
 | Two accounts with the same name at the same moment: one got an internal error (found by the load test) | 409 |
 | Errors in the worker reached the browser as 403 instead of their own code | They keep their code |
 | The dashboard allowed scripts from everywhere and loaded fonts from Google | A strict content security policy, and the fonts are part of the dashboard |
+| Two headers were missing, found in the first run on GitHub: there ZAP had loaded more rules than on our own computer | Other sites cannot embed an answer of the API, and the dashboard loads nothing from elsewhere that does not allow it |
 
 ## Known limits
 

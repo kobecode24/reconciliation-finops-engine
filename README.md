@@ -43,7 +43,7 @@ Everything measured on one machine with 4 cores and 16 GB, load generator includ
 | Failures | Worker, Kafka broker, database, network, storage or a whole machine fails: 6 of 6 survived, nothing lost or doubled. A backup with 915,066 transactions is restored in 242 s | [Chaos report](docs/chaos-report.md) |
 | Releases | A bad version gets at most 20% of the visitors and is taken back after about 45 s. Open reviews survive a new version of their workflow | [Kubernetes](k8s/README.md) |
 | AI | 91 of 95 proposals right (96%) with names from real bank statements, finds 65% of the matches that the rules cannot find. With real American names it was 72% at first, and 95% after the changes | [AI evaluation](docs/ai-evaluation.md) |
-| Tests | 676 Java, 166 dashboard, 46 Python, 15 for the rights at the entry, 11 in the browser. 95% of the Java lines and 94% of the dashboard, and 85% of 542 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
+| Tests | 677 Java, 166 dashboard, 46 Python, 15 for the rights at the entry, 11 in the browser. 95% of the Java lines and 94% of the dashboard, and 85% of 542 deliberate mistakes in the matching are noticed | `make test`, `make mutation` |
 
 **Missed:** the goals were a P99 below 500 ms with 500 users, and 10,000 transactions per second. It reaches 0.57 s, and between 9,859 and 11,118 with a million transactions.
 **Known limits:** an open row does not mean that the payment is missing: of 100 that we read, 38 had a partner that the system had not found. The local cluster survives one failure at a time, not two at once. Once, after the main copy of the database was killed, another copy had to be built again by hand,

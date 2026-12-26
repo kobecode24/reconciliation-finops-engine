@@ -68,6 +68,7 @@ updates:
       - /dashboard
       - /data-synthesis-service
       - /docker/minio
+      - /zap
       - /k8s/platform
       - /k8s/services
       - /k8s/monitoring

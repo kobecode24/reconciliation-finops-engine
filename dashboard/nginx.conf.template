@@ -10,6 +10,7 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Cross-Origin-Embedder-Policy require-corp always;
 
     # File names contain a hash of the content, so they never change. A missing one is a 404 and never index.html:
     # that is how the page finds out that there is a new version, see src/lib/newVersion.ts
@@ -28,6 +29,7 @@ server {
         add_header Cache-Control no-store always;
         add_header X-Content-Type-Options nosniff always;
         add_header Cross-Origin-Resource-Policy same-origin always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
         return 200 'window.FINOPS_CONFIG = { oidcAuthority: "${OIDC_AUTHORITY}", oidcClientId: "${OIDC_CLIENT_ID}", guest: "${GUEST_LOGIN}", resetAt: "${RESET_AT}", sourceNote: "${DATA_SOURCE_NOTE}", sourceUrl: "${DATA_SOURCE_URL}" }';
     }
 
