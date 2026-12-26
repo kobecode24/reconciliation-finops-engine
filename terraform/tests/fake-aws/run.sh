@@ -59,6 +59,7 @@ vpc='cluster.resourcesVpcConfig'
 check "API open to" "203.0.113.7/32" eks describe-cluster --name "$name" --query "$vpc.publicAccessCidrs[]"
 check "secrets in the cluster encrypted" "secrets" eks describe-cluster --name "$name" --query 'cluster.encryptionConfig[0].resources[]'
 check "node groups" "3" eks list-nodegroups --cluster-name "$name" --query 'length(nodegroups)'
+# shellcheck disable=SC2016 # AWS knows a version with the name $Latest
 check "machine templates with IMDSv2, one hop and an encrypted disk" "3" ec2 describe-launch-template-versions --versions '$Latest' \
   --query "length(LaunchTemplateVersions[].LaunchTemplateData | [?MetadataOptions.HttpTokens=='required' && MetadataOptions.HttpPutResponseHopLimit==\`1\` && BlockDeviceMappings[0].Ebs.Encrypted==\`true\`])"
 check "security groups, all without a port that is open to the internet" "True 0" ec2 describe-security-groups --filters "Name=tag:Environment,Values=$environment" \

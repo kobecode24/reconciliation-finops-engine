@@ -21,7 +21,7 @@ secret() { kubectl get secret -n "$1" "$2" -o go-template="{{index .data \"$3\" 
 
 machines() {
     say "1/6 Four nodes, their network and a registry for our images"
-    kind get clusters 2>/dev/null | grep -qx finops || kind create cluster --config k8s/cluster/kind.yaml
+    grep -qx finops <<<"$(kind get clusters 2>/dev/null)" || kind create cluster --config k8s/cluster/kind.yaml
     kubectl apply --server-side --force-conflicts -k k8s/cluster/calico >/dev/null
     docker inspect finops-registry >/dev/null 2>&1 ||
         docker run -d --name finops-registry --restart unless-stopped --network kind -p 127.0.0.1:5001:5000 \

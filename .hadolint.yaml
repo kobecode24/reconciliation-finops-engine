@@ -1,0 +1,5 @@
+ignored:
+  - DL3003 # two folders are built one after the other, and WORKDIR would only add layers
+  - DL3008 # the newest packages of the distribution are wanted: they have the security fixes
+  - DL3025 # "sh -c" finds the name of the program, and a health check needs a shell for "||"
+failure-threshold: style

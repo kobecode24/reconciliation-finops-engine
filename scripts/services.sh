@@ -21,6 +21,7 @@ start() {
     stop
     if [ -f .env ]; then
         set -a
+        # shellcheck source=.env.example
         . ./.env
         set +a
     fi

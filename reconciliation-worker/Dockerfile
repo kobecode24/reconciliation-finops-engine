@@ -1,5 +1,5 @@
 # Build from the project root: docker build -f reconciliation-worker/Dockerfile .
-FROM maven:3.9-eclipse-temurin-21-alpine AS build
+FROM maven:3.9-eclipse-temurin-21-alpine@sha256:308cba8b638ed7e4658cea3f8399066219466211c805f6d5728c3c9c7614661b AS build
 WORKDIR /app
 COPY pom.xml ./
 COPY common/pom.xml common/
@@ -12,7 +12,7 @@ COPY reconciliation-worker/src/ reconciliation-worker/src/
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -pl reconciliation-worker -am -DskipTests \
     && java -Djarmode=tools -jar reconciliation-worker/target/reconciliation-worker-*.jar extract --layers --destination /extracted
 
-FROM eclipse-temurin:21-jre-noble
+FROM eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7
 # Reads the text of scanned statements
 RUN apt-get update -q && apt-get upgrade -y -q \
     && apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-por \

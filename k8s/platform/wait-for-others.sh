@@ -1,3 +1,4 @@
+#!/bin/bash
 # Waits until every living pod of Temporal has a fresh sign of life in the database. Why: see temporal.yaml
 # Alive are those that Kubernetes would send calls to. Linux gives up a connection to a dead machine after about 15
 # minutes, so whoever shows no sign after 20 is broken. Then this one starts without it
@@ -17,10 +18,10 @@ until [ "$SECONDS" -gt 1200 ]; do
             missing=$(grep -vxF -e "${seen:-nobody}" <<< "$others")
             if [ -z "$missing" ]; then
                 sure=$((sure + 1))
-                [ "$sure" -ge 3 ] && echo "others:" ${others:-none} && exit 0
+                [ "$sure" -ge 3 ] && echo "others: ${others:-none}" && exit 0
             else
                 sure=0
-                echo "no fresh sign of life yet of" $missing
+                echo "no fresh sign of life yet of ${missing//$'\n'/ }"
             fi
         else
             sure=0

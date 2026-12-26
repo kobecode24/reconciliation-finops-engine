@@ -1,0 +1,32 @@
+# The programs that check this repository. "make check" and the pipeline use the same ones, in exactly these versions, and
+# Dependabot proposes newer ones. They can read the repository but not change it, and most of them have no network.
+name: finops-tools
+
+x-tool: &tool
+  working_dir: /repository
+  volumes: ["..:/repository:ro"]
+  network_mode: none
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  shellcheck: { <<: *tool, image: "koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149" }
+  hadolint: { <<: *tool, image: "hadolint/hadolint:v2.17.0-alpine@sha256:4bddb3dfc0f5183dfd32ddd0d63b4371a472b1845dd967aef63bc2cd7a89a480", entrypoint: hadolint }
+  actionlint: { <<: *tool, image: "rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667" }
+  zizmor: { <<: *tool, image: "ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516" }
+  gitleaks: { <<: *tool, image: "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f" }
+  ruff: { <<: *tool, image: "ghcr.io/astral-sh/ruff:0.17.8@sha256:49a800f3cfca89f992186078528dc5b8d331c25256b215b598dabcaa982f98fb" }
+  opa: { <<: *tool, image: "openpolicyagent/opa:1.23.3@sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74" }
+  promtool: { <<: *tool, image: "prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9", entrypoint: promtool, working_dir: /repository/monitoring/prometheus }
+
+  # These two ask for the newest list of weak spots, and for the schemas of Kubernetes
+  trivy:
+    <<: *tool
+    image: "ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+    network_mode: bridge
+    volumes: ["..:/repository:ro", "trivy:/root/.cache"]
+    environment: { TRIVY_DISABLE_VEX_NOTICE: "true", TRIVY_SKIP_VERSION_CHECK: "true", TRIVY_NO_PROGRESS: "true" }
+  kubeconform: { <<: *tool, image: "ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e", network_mode: bridge }
+
+volumes:
+  trivy:

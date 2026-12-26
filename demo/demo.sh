@@ -169,6 +169,7 @@ reset() {
     say "Removing everything but the certificates"
     # The containers "caddy" and "reset" go on running. Visitors see a note in the meantime
     parts=$(docker compose ps -a --services | grep -vxE 'caddy|reset' || true)
+    # shellcheck disable=SC2086 # one name in each line, and each of them is a word
     [ -z "$parts" ] || quietly docker compose rm -s -f -v $parts
     remove_data
     start
