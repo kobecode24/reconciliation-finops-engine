@@ -4,7 +4,7 @@ What is done, what is open, and what was decided against. How each part is prove
 
 | Phase | Result | State |
 |---|---|---|
-| 0. Safe base | Supported versions, no known gap that has a fix, one pipeline | Done. **Open:** the first run of the pipeline on GitHub |
+| 0. Safe base | Supported versions, no known gap that has a fix, one pipeline | Done. The [pipeline](pipeline.md) runs on GitHub since 2026-12-26, with all 16 jobs green |
 | 1. Real reconciliation | A bank file is matched with a ledger file, and every open row has a reason | Done |
 | 2. Complete product | Tenants, rules that can be changed, reports, alerts, 9 bank formats, SFTP | Done |
 | 3. Trustworthy AI | Suggestions with [measured accuracy](ai-evaluation.md), and a person decides | Done |
