@@ -1,5 +1,9 @@
 # FinOps Reconciliation Engine
 
+[![CI](https://github.com/kobecode24/reconciliation-finops-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kobecode24/reconciliation-finops-engine/actions/workflows/ci.yml)
+[![Code scanning](https://github.com/kobecode24/reconciliation-finops-engine/actions/workflows/code-scanning.yml/badge.svg?branch=main)](https://github.com/kobecode24/reconciliation-finops-engine/actions/workflows/code-scanning.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kobecode24/reconciliation-finops-engine/badge)](https://scorecard.dev/viewer/?uri=github.com/kobecode24/reconciliation-finops-engine)
+
 **Does the bank agree with the books?** Companies upload bank statements and exports of their accounting system. The system finds what belongs together, a local AI model
 proposes the rest, a second person approves, and an audit log records everything. A live page shows what happens in the background.
 
