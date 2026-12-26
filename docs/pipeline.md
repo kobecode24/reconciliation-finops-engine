@@ -65,7 +65,7 @@ their contents and check sums.
   come at once. Nothing is merged by itself.
 - **[Every Monday](../.github/workflows/watch.yml)** packages and published images are scanned again, because new weak spots become known also when nobody changes the code.
 
-By hand: a new major version of a container image (a database, Java, the monitoring), because the pipeline does not try all of them. And what Dependabot does not know: the
+By hand: a new major version of a container image (a database, Java, the monitoring), because the pipeline does not try all of them. The Maven image, because its name contains the version of Java. And what Dependabot does not know: the
 charts in `k8s/operators/`, the versions of Kubernetes, MinIO and Terraform, and Ubuntu and Node.js in the workflows.
 
 ## Settings on GitHub

@@ -40,7 +40,7 @@ need. The only exception reads the logs of the machine. Trivy finds nothing seri
 paths, commands and about 110 other checks, logged in as an administrator. It takes 12 minutes and is part of the CI.
 
 Result on 2026-12-26: **117 checks of the API and 66 of the dashboard passed. None of 18,900 requests ended in an internal
-error.** Seven checks are switched off or limited, each with its reason in [zap/rules.tsv](../zap/rules.tsv). ZAP and its rules
+error.** Eight checks are switched off or limited, each with its reason in [zap/rules.tsv](../zap/rules.tsv). ZAP and its rules
 have fixed versions ([zap/Dockerfile](../zap/Dockerfile)), so that the result only changes when something here changes.
 
 The first scan passed as well, but it proved nothing: 96% of its requests were refused with 400, because ZAP filled ids with

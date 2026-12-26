@@ -56,10 +56,10 @@ updates:
     patterns: ["*"]
     cooldown: { default-days: 7 }
     # A new major version of a database, of Java or of the monitoring is a decision, and the pipeline does not try all of them.
-    # The name of the Maven image also contains the version of Java
+    # The Maven image not at all: its name also contains the version of Java, and that would be changed with it
     ignore:
       - { dependency-name: "*", update-types: ["version-update:semver-major"] }
-      - { dependency-name: maven, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: maven }
 
   - package-ecosystem: docker
     directories:
@@ -82,4 +82,4 @@ updates:
     cooldown: { default-days: 7 }
     ignore:
       - { dependency-name: "*", update-types: ["version-update:semver-major"] }
-      - { dependency-name: maven, update-types: ["version-update:semver-minor"] }
+      - { dependency-name: maven }
