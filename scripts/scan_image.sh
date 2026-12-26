@@ -12,4 +12,4 @@ trap 'rm -f target/image.tar' EXIT
 # Trivy gets a file, because with the socket of Docker it could do anything on this machine
 docker save "$image" > target/image.tar
 trivy --format cyclonedx > "$sbom"
-trivy --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+trivy --scanners vuln --table-mode detailed --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1

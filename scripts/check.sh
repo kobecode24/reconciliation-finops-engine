@@ -72,13 +72,13 @@ manifests() {
     done
     tool kubeconform -strict -summary -kubernetes-version 1.36.0 -schema-location default \
         -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$out/own"
-    tool trivy config --quiet --severity HIGH,CRITICAL --ignorefile config/trivyignore.yaml --exit-code 1 "$out/own"
+    tool trivy config --quiet --severity HIGH,CRITICAL --ignorefile config/trivyignore.yaml --table-mode detailed --exit-code 1 "$out/own"
 }
 
 # Weak spots in what Terraform creates at AWS. The modules of others only after "terraform init"
 infrastructure() {
     tool trivy config --quiet --misconfig-scanners terraform --tf-vars terraform/environments/production.tfvars \
-        --ignorefile terraform/.trivyignore --severity HIGH,CRITICAL --exit-code 1 terraform
+        --ignorefile terraform/.trivyignore --severity HIGH,CRITICAL --table-mode detailed --exit-code 1 terraform
 }
 
 # In the whole history
@@ -87,7 +87,7 @@ secrets() { tool gitleaks git --no-banner --redact .; }
 # Known weak spots in the packages of npm and Python, if there is a fix. Those of Java are found in the finished images, which
 # have the exact versions. From a pom.xml Trivy would ask Maven Central for each of them, and that soon answers "too many requests"
 vulnerabilities() {
-    tool trivy fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+    tool trivy fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --table-mode detailed --exit-code 1 \
         --skip-files '**/pom.xml' --skip-dirs dashboard/node_modules .
 }
 

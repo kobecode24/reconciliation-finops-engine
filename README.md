@@ -76,6 +76,7 @@ make demo
 | [Case study](docs/case-study.md) | eight bugs, why no test saw them, and what is different now |
 | [Decision records](docs/adr/README.md) | why Kafka *and* Temporal, why the AI never writes, and what speaks against it |
 | [Security tests](docs/security-tests.md) | what was attacked, and what was found |
+| [Pipeline](docs/pipeline.md) | what is checked before a change gets in, and how the images are protected on their way |
 | [Runbooks](docs/runbooks/alerts.md) | what to do when an alert fires, also for [Kafka](docs/runbooks/kafka-recovery.md) and the [database](docs/runbooks/database-failover.md) |
 | [Roadmap](docs/ROADMAP.md) | what is done, what is open, and all sources |
 
