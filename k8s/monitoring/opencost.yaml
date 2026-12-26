@@ -61,6 +61,8 @@ spec:
           resources:
             requests: { memory: 64Mi, cpu: 20m }
             limits: { memory: 512Mi }
+          volumeMounts: [{ name: prices, mountPath: /var/configs }] # copies its price list there
+      volumes: [{ name: prices, emptyDir: {} }]
 ---
 apiVersion: v1
 kind: Service

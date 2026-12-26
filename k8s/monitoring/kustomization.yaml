@@ -25,6 +25,9 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/securityContext
         value: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  - target: { kind: Deployment, name: opencost }
+    patch: |- # only its own user can read its price list. Without that all costs are 0, and nothing fails
+      - { op: replace, path: /spec/template/spec/securityContext/runAsUser, value: 1001 }
   - target: { kind: Deployment, name: (grafana|loki|tempo|alertmanager) }
     patch: |- # they do not talk to Kubernetes
       - { op: add, path: /spec/template/spec/automountServiceAccountToken, value: false }
