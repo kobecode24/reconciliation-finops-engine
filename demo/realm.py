@@ -1,6 +1,7 @@
 """Writes the Keycloak realm of the demo: the one of the project with another address and other passwords."""
 import json
 import os
+from pathlib import Path
 
 ORIGIN = os.environ["ORIGIN"]
 GUEST = os.getenv("GUEST")  # set on a server only
@@ -10,8 +11,7 @@ def password(name: str) -> str:
     return os.getenv(name.upper().replace("-", "_") + "_PASSWORD") or f"{name}123"
 
 
-with open("/demo/realm-export.json") as file:
-    realm = json.load(file)
+realm = json.loads(Path("/demo/realm-export.json").read_text())
 
 clients = {client["clientId"]: client for client in realm["clients"]}
 dashboard = clients["finops-dashboard"]
@@ -50,6 +50,5 @@ if GUEST:
                       "CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES", "webauthn-register",
                       "webauthn-register-passwordless", "delete_account", "delete_credential", "idp_link")]
 
-with open("/realm/realm.json", "w") as file:
-    json.dump(realm, file, indent=1)
+Path("/realm/realm.json").write_text(json.dumps(realm, indent=1))
 print(f"Realm for {ORIGIN} with {len(realm['users'])} users")

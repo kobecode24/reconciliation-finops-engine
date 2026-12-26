@@ -1,0 +1,83 @@
+# Dependabot proposes newer versions every Monday, and the pipeline tests them. Nothing is merged by itself.
+# A new version has to be a week old, and a new major version a month: bad versions are usually found within days.
+# Corrections of known weak spots come at once, that is a switch in the settings of the repository (docs/pipeline.md).
+version: 2
+
+# One pull request for all container images, because a program has the same version in Docker Compose, in the demo, in
+# Kubernetes and in the tools (scripts/check_versions.py)
+multi-ecosystem-groups:
+  containers:
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7, semver-major-days: 30 }
+    groups:
+      spring: { patterns: ["org.springframework*"] }
+      java: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7, semver-major-days: 30 }
+    groups:
+      dashboard: { patterns: ["*"], update-types: [minor, patch] }
+
+  # Changes requirements.in, and writes requirements.txt with the new check sums
+  - package-ecosystem: pip
+    directory: /data-synthesis-service
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7, semver-major-days: 30 }
+    groups:
+      python: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: terraform
+    directories: [/terraform, /terraform/bootstrap]
+    schedule: { interval: weekly, day: monday, time: "05:00" }
+    cooldown: { default-days: 7 }
+    groups:
+      terraform: { patterns: ["*"] }
+
+  - package-ecosystem: docker-compose
+    directories: [/, /demo, /tools]
+    multi-ecosystem-group: containers
+    patterns: ["*"]
+    cooldown: { default-days: 7 }
+    ignore: # a new Java, a new database and a new licence are decisions and not updates
+      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "*pgvector*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "*postgresql", update-types: ["version-update:semver-major"] }
+      - { dependency-name: redis, update-types: ["version-update:semver-major"] }
+
+  - package-ecosystem: docker
+    directories:
+      - /api-gateway
+      - /reconciliation-worker
+      - /audit-service
+      - /notification-service
+      - /dashboard
+      - /data-synthesis-service
+      - /docker/minio
+      - /k8s/platform
+      - /k8s/services
+      - /k8s/monitoring
+      - /k8s/operators/argo-rollouts
+      - /k8s/overlays/local/finops
+      - /k8s/overlays/local/gitea
+    multi-ecosystem-group: containers
+    patterns: ["*"]
+    cooldown: { default-days: 7 }
+    ignore:
+      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "*pgvector*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "*postgresql", update-types: ["version-update:semver-major"] }
+      - { dependency-name: redis, update-types: ["version-update:semver-major"] }

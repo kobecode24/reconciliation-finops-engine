@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# Bank files stay as they are, some have the line ends of Windows
+samples/** -text
+**/src/test/resources/** -text
+
+# Written by a program: GitHub folds them in a pull request, and does not count them as a language
+contracts/**/*.json linguist-generated
+dashboard/src/api/generated/** linguist-generated
+dashboard/package-lock.json linguist-generated
+data-synthesis-service/requirements*.txt linguist-generated
+monitoring/grafana/provisioning/dashboards/json/*.json linguist-generated

@@ -1,0 +1,72 @@
+# git tag v1.0.0 && git push origin v1.0.0
+# Nothing is built again: the images that passed all tests on main get the name of the version. The release stays a draft until
+# everything is attached, because with "immutable releases" nobody can change it afterwards, also we cannot
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the release
+      packages: write # the new name of the images
+      checks: read # has this commit passed?
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGES: api-gateway reconciliation-worker audit-service notification-service dashboard data-synthesis-service
+      PREFIX: ghcr.io/${{ github.repository_owner }}/finops
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Only a commit of main that has passed everything
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=CI%20passed" --jq '.check_runs[0].conclusion')
+          echo "CI passed: $result"
+          [ "$result" = success ]
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Contents and digests of the images
+        run: |
+          mkdir release
+          for image in $IMAGES; do
+            docker pull --quiet "$PREFIX/$image:$GITHUB_SHA"
+            scripts/scan_image.sh "$PREFIX/$image:$GITHUB_SHA" "release/$image.sbom.json"
+            docker inspect --format '{{index .RepoDigests 0}}' "$PREFIX/$image:$GITHUB_SHA" >> release/images.txt
+          done
+          cat release/images.txt
+      - name: Who built them?
+        if: "!github.event.repository.private"
+        run: |
+          while read -r image; do
+            gh attestation verify "oci://$image" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml"
+          done < release/images.txt
+      - name: Give the images the name of the version
+        run: |
+          for image in $IMAGES; do
+            docker tag "$PREFIX/$image:$GITHUB_SHA" "$PREFIX/$image:$GITHUB_REF_NAME"
+            docker push --quiet "$PREFIX/$image:$GITHUB_REF_NAME"
+          done
+      - name: Publish
+        run: |
+          (cd release && sha256sum -- * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes release/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false

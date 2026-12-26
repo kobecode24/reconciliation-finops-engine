@@ -107,6 +107,7 @@ services:
     # MinIO publishes source only; the first start builds it (a few minutes)
     build: ./docker/minio
     image: finops/minio:local
+    pull_policy: never # otherwise Docker first looks on Docker Hub, and there anybody could offer an image with this name
     container_name: finops-minio
     ports:
       - "127.0.0.1:9000:9000"
@@ -134,6 +135,7 @@ services:
 
   minio-init:
     image: finops/minio:local  # includes the mc client
+    pull_policy: never
     container_name: finops-minio-init
     depends_on:
       minio:
@@ -317,6 +319,7 @@ services:
   synthetic-api:
     build: ./data-synthesis-service
     image: finops/data-synthesis-service:local
+    pull_policy: never
     container_name: finops-synthetic-api
     ports:
       - "127.0.0.1:8000:8000"

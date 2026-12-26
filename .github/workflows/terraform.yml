@@ -19,6 +19,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: terraform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   TF_IN_AUTOMATION: true
   TF_INPUT: false
@@ -64,16 +68,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Weak spots
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_MISCONFIG_SCANNERS: terraform # not the examples inside of the downloaded modules
-        with:
-          scan-type: config
-          scan-ref: terraform
-          tf-vars: terraform/environments/production.tfvars
-          trivyignores: terraform/.trivyignore
-          severity: CRITICAL,HIGH
-          exit-code: 1
+        working-directory: .
+        run: scripts/check.sh infrastructure
 
   plan:
     name: Plan

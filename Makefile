@@ -1,4 +1,4 @@
-.PHONY: demo demo-down up down build test services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down tour
+.PHONY: demo demo-down up down build test check hooks lock services dashboard e2e monitoring slo dashboards ai-eval mutation security-scan cluster cluster-down tour
 
 # The whole system with sample data, only Docker is needed: http://localhost:8090, see demo/README.md
 # With the real language model instead of recorded answers: make demo AI=real
@@ -23,7 +23,21 @@ build:
 test:
 	mvn -B verify
 	cd dashboard && npm ci && npm run lint && npm run test:run
-	cd data-synthesis-service && pip install -q -r requirements-dev.txt && python -m pytest
+	cd data-synthesis-service && pip install -q --require-hashes -r requirements-dev.txt && mypy && python -m pytest
+
+# Everything the pipeline checks without a running system: links, scripts, Dockerfiles, workflows, manifests, secrets, weak spots
+check:
+	scripts/check.sh
+
+# From now on Git refuses a commit with a password in it
+hooks:
+	git config core.hooksPath .githooks
+
+# After a change of data-synthesis-service/requirements*.in: writes all versions and check sums. Needs pip-tools
+lock:
+	cd data-synthesis-service && for list in requirements requirements-dev; do \
+		pip-compile --quiet --generate-hashes --strip-extras --allow-unsafe --no-emit-index-url --no-emit-trusted-host \
+			--output-file $$list.txt $$list.in; done
 
 services:
 	scripts/services.sh start

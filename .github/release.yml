@@ -1,0 +1,8 @@
+# The groups in the list of changes of a release
+changelog:
+  categories:
+    - title: Changes
+      labels: ["*"]
+      exclude: { labels: [dependencies] }
+    - title: Newer packages
+      labels: [dependencies]

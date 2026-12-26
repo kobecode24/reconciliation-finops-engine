@@ -1,0 +1,5 @@
+# What Trivy does not have to report in the manifests, each with the reason
+misconfigurations:
+  - id: KSV-0109
+    paths: ["**/k8s-overlays-aws-*.yaml"]
+    statement: These are the names of the secrets in AWS Secrets Manager. The secrets themselves never get here

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stops a commit that contains a password or a key. Switch it on once: make hooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+docker compose --progress quiet -f tools/compose.yml run --rm -T gitleaks git --pre-commit --staged --no-banner --redact .

@@ -1,0 +1,51 @@
+# New weak spots become known every day, also when nobody changes the code. So once a week this looks at the packages and at the
+# published images again. If something is found, the run fails and GitHub sends a mail
+name: Weekly watch
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  repository:
+    name: Packages, workflows and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: scripts/check.sh workflows secrets vulnerabilities
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  images:
+    name: Published image ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api-gateway, reconciliation-worker, audit-service, notification-service, dashboard, data-synthesis-service]
+    env:
+      NAME: ghcr.io/${{ github.repository_owner }}/finops/${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: docker pull --quiet "$NAME:latest"
+      - run: scripts/scan_image.sh "$NAME:latest" sbom.json

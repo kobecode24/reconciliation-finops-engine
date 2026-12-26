@@ -42,7 +42,7 @@ spec:
             - { name: GITEA__log__LEVEL, value: Warn }
           ports: [{ name: http, containerPort: 3000 }]
           readinessProbe: { httpGet: { path: /api/healthz, port: 3000 }, periodSeconds: 3 }
-          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
           volumeMounts:
             - { name: data, mountPath: /var/lib/gitea }
             - { name: settings, mountPath: /etc/gitea }

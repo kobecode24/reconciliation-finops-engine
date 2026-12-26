@@ -1,0 +1,83 @@
+# Builds one image, looks for weak spots, and on main publishes it with a signed statement about its origin and its contents.
+# As a workflow of its own nobody can change these steps from outside, which is what level 3 of SLSA asks for:
+# https://docs.github.com/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      image: { type: string, required: true }
+      context: { type: string, required: true }
+      file: { type: string, required: true }
+
+permissions: {}
+
+jobs:
+  image:
+    name: Build and scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # signs the attestations
+      attestations: write
+    env:
+      NAME: ghcr.io/${{ github.repository_owner }}/finops/${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.file }}
+          load: true
+          tags: ${{ env.NAME }}:${{ github.sha }}
+      - name: Scan before anything is published
+        run: scripts/scan_image.sh "$NAME:$GITHUB_SHA" sbom.json
+
+      # From here on only for main
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push the scanned image
+        id: push
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker push "$NAME:$GITHUB_SHA"
+          docker tag "$NAME:$GITHUB_SHA" "$NAME:latest"
+          docker push "$NAME:latest"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$NAME:$GITHUB_SHA")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      # GitHub offers this for public repositories, and for private ones only in the Enterprise plan
+      - name: Attest where the image comes from
+        if: github.ref == 'refs/heads/main' && !github.event.repository.private
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Attest what is in it
+        if: github.ref == 'refs/heads/main' && !github.event.repository.private
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom.json
+          push-to-registry: true
+      - name: Everybody can check both
+        if: github.ref == 'refs/heads/main' && !github.event.repository.private
+        run: |
+          for kind in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
+            gh attestation verify "oci://$NAME@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --predicate-type "$kind"
+          done
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}

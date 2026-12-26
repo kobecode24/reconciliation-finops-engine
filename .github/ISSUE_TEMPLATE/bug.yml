@@ -1,0 +1,28 @@
+name: Something does not work
+description: A mistake in the program or in the documents
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read this. Please leave out real bank statements, names, account numbers and passwords.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: "1. make demo  2. Upload a CSV file  3. ..."
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What did you expect? }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it run?
+      options: [Demo (make demo), Docker Compose, Kubernetes (make cluster), AWS]
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages from the log
+      render: text
