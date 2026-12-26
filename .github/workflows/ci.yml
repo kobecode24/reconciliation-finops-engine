@@ -189,6 +189,9 @@ jobs:
         run: docker compose --profile dashboard up -d --build --wait dashboard
       - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e
         working-directory: dashboard
+      # GitHub only promises 14 GB, and the images, the build and ZAP together need nearly that
+      - name: Make room on the disk
+        run: docker builder prune --all --force
       - name: Security scan
         run: python3 zap/scan.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
