@@ -53,11 +53,11 @@ updates:
     multi-ecosystem-group: containers
     patterns: ["*"]
     cooldown: { default-days: 7 }
-    ignore: # a new Java, a new database and a new licence are decisions and not updates
-      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
-      - { dependency-name: "*pgvector*", update-types: ["version-update:semver-major"] }
-      - { dependency-name: "*postgresql", update-types: ["version-update:semver-major"] }
-      - { dependency-name: redis, update-types: ["version-update:semver-major"] }
+    # A new major version of a database, of Java or of the monitoring is a decision, and the pipeline does not try all of them.
+    # The name of the Maven image also contains the version of Java
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: maven, update-types: ["version-update:semver-minor"] }
 
   - package-ecosystem: docker
     directories:
@@ -79,7 +79,5 @@ updates:
     patterns: ["*"]
     cooldown: { default-days: 7 }
     ignore:
-      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
-      - { dependency-name: "*pgvector*", update-types: ["version-update:semver-major"] }
-      - { dependency-name: "*postgresql", update-types: ["version-update:semver-major"] }
-      - { dependency-name: redis, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: maven, update-types: ["version-update:semver-minor"] }
