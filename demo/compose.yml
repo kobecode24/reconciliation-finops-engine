@@ -4,7 +4,17 @@
 # The databases are those of ../docker-compose.yml, with less memory and without open ports.
 name: finops-demo
 
+# This can run on a server where everybody may log in. So a container can write nothing but temporary files, and has no
+# special rights, also when somebody finds a way into a program. The same rules as in Kubernetes
+x-strict: &strict
+  read_only: true
+  tmpfs: ["/tmp:exec"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+
 x-java: &java
+  <<: *strict
   restart: unless-stopped
   environment: &java-environment
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60.0 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
@@ -47,6 +57,7 @@ services:
 
   postgres:
     extends: { file: ../docker-compose.yml, service: postgres }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     command: !override [postgres, -c, shared_buffers=128MB, -c, max_connections=120]
@@ -55,10 +66,12 @@ services:
 
   postgres-roles:
     extends: { file: ../docker-compose.yml, service: postgres-roles }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
 
   redis:
     extends: { file: ../docker-compose.yml, service: redis }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -66,6 +79,7 @@ services:
 
   minio:
     extends: { file: ../docker-compose.yml, service: minio }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -76,12 +90,14 @@ services:
 
   minio-init:
     extends: { file: ../docker-compose.yml, service: minio-init }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     environment:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secret_key}
 
   kafka:
     extends: { file: ../docker-compose.yml, service: kafka }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -91,10 +107,12 @@ services:
 
   temporal-schema:
     extends: { file: ../docker-compose.yml, service: temporal-schema }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
 
   temporal:
     extends: { file: ../docker-compose.yml, service: temporal }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -102,10 +120,12 @@ services:
 
   temporal-namespace:
     extends: { file: ../docker-compose.yml, service: temporal-namespace }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
 
   synthetic-api:
     extends: { file: ../docker-compose.yml, service: synthetic-api }
+    <<: *strict
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -119,6 +139,7 @@ services:
   # The realm of the project with the address, the users and the passwords of this demo
   realm:
     image: python:3.13-slim-trixie
+    <<: *strict
     command: [python, /demo/realm.py]
     environment:
       <<: *users
@@ -130,6 +151,7 @@ services:
 
   keycloak:
     extends: { file: ../docker-compose.yml, service: keycloak }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     restart: unless-stopped
@@ -233,6 +255,7 @@ services:
   # Answers like the language model, from a list of recorded answers
   recorded-answers:
     image: python:3.13-slim-trixie
+    <<: *strict
     command: [python, /answers/server.py]
     user: "${RECORD_USER:-1000}"
     restart: unless-stopped
@@ -249,6 +272,7 @@ services:
   # The real model instead of the recorded answers: make demo AI=real
   ollama:
     extends: { file: ../docker-compose.yml, service: ollama }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     ports: !reset []
     profiles: [real-ai]
@@ -257,6 +281,7 @@ services:
 
   ollama-init:
     extends: { file: ../docker-compose.yml, service: ollama-init }
+    security_opt: ["no-new-privileges:true"]
     container_name: !reset null
     profiles: [real-ai]
     # "pull" asks the internet also when the model is already here
@@ -269,6 +294,8 @@ services:
     image: finops/dashboard:local
     pull_policy: never
     build: ../dashboard
+    <<: *strict
+    tmpfs: ["/tmp", "/etc/nginx/conf.d:uid=101,gid=101"] # the start script writes the settings
     restart: unless-stopped
     environment:
       GATEWAY_URL: http://api-gateway:8080
@@ -295,6 +322,7 @@ services:
   # Uploads the sample files and decides about them, as the users maker and checker would. Runs once
   load:
     image: python:3.13-slim-trixie
+    <<: *strict
     command: [python, -u, /demo/load.py, --connect, "dashboard:8080"]
     user: "1000"
     profiles: [load]

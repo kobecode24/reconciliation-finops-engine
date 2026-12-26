@@ -200,3 +200,4 @@ zap/out/
 # Charts that Kustomize downloads, and the keys of the local cluster
 k8s/**/charts/
 k8s/cluster/.local/
+.coverage

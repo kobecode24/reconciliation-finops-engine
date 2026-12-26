@@ -215,7 +215,7 @@ jobs:
           - { image: notification-service, context: ., file: notification-service/Dockerfile }
           - { image: dashboard, context: dashboard, file: dashboard/Dockerfile }
           - { image: data-synthesis-service, context: data-synthesis-service, file: data-synthesis-service/Dockerfile }
-    uses: ./.github/workflows/image.yml # always from the same commit. zizmor: ignore[self-repository]
+    uses: ./.github/workflows/image.yml # zizmor: ignore[self-repository] "." is always the same commit here
     with:
       image: ${{ matrix.image }}
       context: ${{ matrix.context }}

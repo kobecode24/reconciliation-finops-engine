@@ -50,7 +50,8 @@ def test_files_are_stored_announced_and_followed(api):
     assert topic == "synthesis.files.generated" and event["tenantId"] == "acme"
 
     feedback = {"batchId": job["files"][0]["batchId"], "status": "FAILED", "error": "Line 3: bad"}
-    api.jobs.store_feedback(b"not json")
+    for unreadable in (b"not json", b"[]", b"", None):  # None: Kafka has messages without a value
+        api.jobs.store_feedback(unreadable)
     api.jobs.store_feedback(json.dumps(feedback).encode())
     status = api.client.get(f"/api/v1/synthesize/{job['jobId']}", headers=token()).json()
     assert status["files"][0]["result"]["error"] == "Line 3: bad"
