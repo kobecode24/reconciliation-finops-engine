@@ -49,7 +49,8 @@ jobs:
           for image in $IMAGES; do
             docker pull --quiet "$PREFIX/$image:$GITHUB_SHA"
             scripts/scan_image.sh "$PREFIX/$image:$GITHUB_SHA" "release/$image.sbom.json"
-            docker inspect --format '{{index .RepoDigests 0}}' "$PREFIX/$image:$GITHUB_SHA" >> release/images.txt
+            digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$PREFIX/$image:$GITHUB_SHA")
+            echo "$PREFIX/$image@$digest" >> release/images.txt
           done
           cat release/images.txt
       - name: Who built them?
