@@ -1,5 +1,5 @@
 # Dependabot proposes newer versions once a month, and the pipeline tests them. Nothing is merged by itself.
-# Not every week, because the whole pipeline runs for each proposal, about 100 minutes of machine time.
+# Not every week, because the whole pipeline runs for each proposal, about an hour of machine time.
 # A new version has to be a week old, and a new major version a month: bad versions are usually found within days.
 # Corrections of known weak spots come at once, that is a switch in the settings of the repository (docs/pipeline.md).
 version: 2
