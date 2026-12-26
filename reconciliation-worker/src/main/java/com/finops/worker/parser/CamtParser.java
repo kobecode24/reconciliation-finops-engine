@@ -316,6 +316,9 @@ public class CamtParser implements StatementParser {
         }
 
         private static BigDecimal amount(String value, String mark) {
+            if (value == null || mark == null) {
+                throw new StatementFormatException("Invalid amount: Amt '" + value + "', CdtDbtInd '" + mark + "'");
+            }
             try {
                 BigDecimal amount = new BigDecimal(value);
                 return switch (mark) {
@@ -323,16 +326,19 @@ public class CamtParser implements StatementParser {
                     case "DBIT" -> amount.negate();
                     default -> throw new StatementFormatException("Invalid CdtDbtInd '" + mark + "'");
                 };
-            } catch (NumberFormatException | NullPointerException e) {
+            } catch (NumberFormatException e) {
                 throw new StatementFormatException("Invalid amount: Amt '" + value + "', CdtDbtInd '" + mark + "'");
             }
         }
 
         private static LocalDate date(int line, Map<String, String> fields) {
             String value = first(fields, "ValDt/Dt", "ValDt/DtTm", "BookgDt/Dt", "BookgDt/DtTm");
+            if (value == null) {
+                throw new StatementFormatException(line, "Entry has no valid date");
+            }
             try {
                 return LocalDate.parse(value.substring(0, 10)); // DtTm starts with the date
-            } catch (DateTimeException | NullPointerException | IndexOutOfBoundsException e) {
+            } catch (DateTimeException | IndexOutOfBoundsException e) {
                 throw new StatementFormatException(line, "Entry has no valid date");
             }
         }

@@ -513,12 +513,12 @@ public final class Matcher {
     private Set<Cluster> matchEqualPayments(Map<Cluster, List<Pair>> best) {
         Set<Cluster> seen = new HashSet<>();
         Set<Cluster> done = new HashSet<>();
-        for (Cluster start : best.keySet()) {
-            Set<Cluster> tied = tied(start, best, seen);
+        for (Map.Entry<Cluster, List<Pair>> start : best.entrySet()) {
+            Set<Cluster> tied = tied(start.getKey(), best, seen);
             List<Item> bank = inOrder(tied, Side.BANK);
             List<Item> erp = inOrder(tied, Side.ERP);
             int count = Math.min(bank.size(), erp.size());
-            if (count > 0 && best.get(start).getFirst().score().first() == 0 && equal(bank, false) && equal(erp, erp.size() > count)) {
+            if (count > 0 && start.getValue().getFirst().score().first() == 0 && equal(bank, false) && equal(erp, erp.size() > count)) {
                 for (int i = 0; i < count; i++) {
                     accept(MatchRule.EXACT, List.of(bank.get(i)), List.of(erp.get(i)), BigDecimal.ZERO, bank.get(i).currency(), false);
                 }

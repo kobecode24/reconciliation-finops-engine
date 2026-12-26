@@ -49,8 +49,6 @@ public class HealthController {
      */
     @GetMapping
     public Mono<Map<String, Object>> deepHealthCheck() {
-        Instant start = Instant.now();
-
         Mono<ComponentHealth> minioHealth = checkMinio();
         Mono<ComponentHealth> kafkaHealth = checkKafka();
 

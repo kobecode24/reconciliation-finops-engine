@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.beans.factory.annotation.Value;
@@ -194,10 +195,13 @@ public class MatchAssistant {
                 .outputSchema(json.writeValueAsString(Map.of("type", "object",
                         "properties", new TreeMap<>(fields), "required", fields.keySet().stream().sorted().toList())))
                 .build();
-        String text = chat.call(new Prompt(List.of(new SystemMessage(system), new UserMessage(question)), options))
-                .getResult().getOutput().getText();
+        Generation answer = chat.call(new Prompt(List.of(new SystemMessage(system), new UserMessage(question)), options)).getResult();
+        if (answer == null || answer.getOutput().getText() == null) {
+            log.warn("Empty answer of {}", model);
+            return Optional.empty();
+        }
         try {
-            return Optional.ofNullable(json.readValue(text, type));
+            return Optional.ofNullable(json.readValue(answer.getOutput().getText(), type));
         } catch (JacksonException | IllegalArgumentException e) {
             log.warn("Unusable answer of {}: {}", model, e.getMessage());
             return Optional.empty();

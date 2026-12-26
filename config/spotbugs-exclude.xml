@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What SpotBugs does not have to report, each with the reason -->
+<FindBugsFilter>
+    <!-- Records and services of Spring pass on lists that nobody changes. Copying all of them would only cost time -->
+    <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+    <!-- "\n" is meant: the texts go to the language model and to Slack, and must be the same on every computer -->
+    <Match><Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/></Match>
+    <!-- About subclasses with a finalizer, which Java no longer has in use -->
+    <Match><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
+
+    <!-- Looked at one by one -->
+    <!-- DTDs and external entities are switched off a few lines above. StatementParsersTest tries to read a file that way -->
+    <Match><Class name="com.finops.worker.parser.CamtParser"/><Bug pattern="XXE_XMLSTREAMREADER"/></Match>
+    <!-- Its name and languages come from the settings, and the files have names that the service makes itself -->
+    <Match><Class name="com.finops.worker.pdf.TextRecognition"/><Bug pattern="COMMAND_INJECTION"/></Match>
+    <!-- No repetition inside of a repetition. Measured: 200,000 characters that nearly fit need 56 ms -->
+    <Match><Class name="~com\.finops\.worker\.(ai\.MatchAssistant|pdf\.StatementLayout)"/><Bug pattern="REDOS"/></Match>
+    <!-- Every field of an answer stands in contracts/openapi. A new one changes that file, and then the pipeline fails -->
+    <Match><Class name="~com\.finops\.(worker\.controller\.AccountController|audit\.controller\.AuditQueryController)"/><Bug pattern="ENTITY_LEAK"/></Match>
+    <!-- JdbcTemplate closes the statement that it gets here -->
+    <Match><Class name="com.finops.audit.archive.AuditRetentionService"/><Bug pattern="OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"/></Match>
+</FindBugsFilter>

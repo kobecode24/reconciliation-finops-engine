@@ -59,10 +59,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             @Override
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
                 StompHeaderAccessor headers = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                if (headers == null || headers.getCommand() == null) {
+                StompCommand command = headers == null ? null : headers.getCommand();
+                if (command == null) {
                     return message; // heartbeat
                 }
-                switch (headers.getCommand()) {
+                switch (command) {
                     case CONNECT, STOMP -> headers.setUser(authenticate(headers));
                     case SUBSCRIBE -> requireOwnTopic(headers);
                     case SEND -> throw new MessageDeliveryException("Clients cannot send messages");

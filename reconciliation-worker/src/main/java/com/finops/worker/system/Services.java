@@ -82,7 +82,10 @@ class Services {
         direct.put(Name.KAFKA, asking.source("Kafka", () -> answers(kafka::clusterId)));
         direct.put(Name.TEMPORAL, asking.source("Temporal", () -> answers(temporal::check)));
         if (isWorker) { // in the cluster only the workers can reach the model
-            ollama.ifPresent(health -> direct.put(Name.MODEL, asking.source("model", () -> Status.UP.equals(health.health().getStatus()))));
+            ollama.ifPresent(indicator -> direct.put(Name.MODEL, asking.source("model", () -> {
+                var health = indicator.health();
+                return health != null && Status.UP.equals(health.getStatus());
+            })));
         }
         answers = asking.source("services", () -> prometheus.query(ANSWERS));
         storage = asking.source("storage", () -> prometheus.query(STORAGE));

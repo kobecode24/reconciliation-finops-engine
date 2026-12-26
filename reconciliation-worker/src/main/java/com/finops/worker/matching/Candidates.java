@@ -146,7 +146,7 @@ public final class Candidates {
                 : Math.max(Math.max(NameSimilarity.of(name, other, weights), NameSimilarity.of(text, other, weights)),
                         sameInitials(bank.name(), item.name(), initials) ? INITIALS : 0);
         double reference = numbers.stream()
-                .flatMap(a -> numbers(item).stream().map(b -> (double) JARO_WINKLER.apply(a, b)))
+                .flatMap(a -> numbers(item).stream().map(b -> JARO_WINKLER.apply(a, b)))
                 .max(Double::compare).orElse(0.0);
         double amount = 1 - bank.amount().subtract(item.amount()).abs().doubleValue()
                 / MAX_FEE.max(item.amount().abs().multiply(MAX_DISCOUNT)).doubleValue();

@@ -37,7 +37,9 @@ final class Deskew {
         }
         double best = 0;
         double bestScore = -1;
-        for (double angle = -MAX_DEGREES; angle <= MAX_DEGREES; angle += STEP) {
+        int steps = (int) Math.round(MAX_DEGREES / STEP);
+        for (int step = -steps; step <= steps; step++) {
+            double angle = step * STEP;
             double score = score(dark, width, height, Math.tan(Math.toRadians(angle)));
             if (score > bestScore) {
                 bestScore = score;

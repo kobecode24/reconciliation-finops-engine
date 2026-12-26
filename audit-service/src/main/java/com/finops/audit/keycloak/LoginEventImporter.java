@@ -71,6 +71,9 @@ public class LoginEventImporter {
                 .headers(headers -> headers.setBearerAuth(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() { });
+        if (events == null) {
+            return; // an answer without a body, the next one comes soon
+        }
 
         for (LoginEvent event : events) {
             if (event.userId() == null) {
@@ -103,7 +106,8 @@ public class LoginEventImporter {
                 .body(form)
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() { });
-        return (String) response.get("access_token");
+        return Optional.ofNullable(response).map(answer -> (String) answer.get("access_token"))
+                .orElseThrow(() -> new IllegalStateException("Keycloak answered without a token"));
     }
 
     private Optional<String> tenantOf(UUID userId, String token) {
@@ -112,7 +116,7 @@ public class LoginEventImporter {
                 .headers(headers -> headers.setBearerAuth(token))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() { });
-        return organizations.size() == 1
+        return organizations != null && organizations.size() == 1
                 ? Optional.of(organizations.getFirst().alias()).filter(TenantClaim::isValid)
                 : Optional.empty();
     }
