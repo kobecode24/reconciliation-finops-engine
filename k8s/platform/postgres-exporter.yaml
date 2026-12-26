@@ -27,7 +27,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: postgres-exporter
-          image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
           env:
             - { name: DATA_SOURCE_URI, value: "postgres-rw:5432/finops?sslmode=require" }
             - { name: DATA_SOURCE_USER, value: monitoring }

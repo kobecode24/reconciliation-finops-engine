@@ -98,7 +98,7 @@ spec:
       serviceAccountName: otel-collector
       containers:
         - name: otel-collector
-          image: otel/opentelemetry-collector-contrib:0.147.0
+          image: otel/opentelemetry-collector-contrib:0.167.0
           args: ["--config=/etc/otel/otel-collector-config.yaml"]
           ports:
             - containerPort: 4317

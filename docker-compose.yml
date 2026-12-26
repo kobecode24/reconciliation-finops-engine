@@ -357,7 +357,7 @@ services:
       retries: 10
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.147.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     container_name: finops-otel-collector
     ports:
       - "127.0.0.1:4317:4317"    # OTLP gRPC
@@ -369,7 +369,7 @@ services:
       - tempo
 
   tempo:
-    image: grafana/tempo:2.10.0
+    image: grafana/tempo:2.10.11
     container_name: finops-tempo
     ports:
       - "127.0.0.1:3200:3200"    # Tempo API
@@ -381,7 +381,7 @@ services:
       - tempo_data:/var/tempo
 
   loki:
-    image: grafana/loki:3.6.7
+    image: grafana/loki:3.7.11
     container_name: finops-loki
     ports:
       - "127.0.0.1:3100:3100"
@@ -389,7 +389,7 @@ services:
     command: ["-config.file=/etc/loki/local-config.yaml", "-log.level=warn"]
 
   prometheus:
-    image: prom/prometheus:v3.10.0
+    image: prom/prometheus:v3.17.0
     container_name: finops-prometheus
     ports:
       - "127.0.0.1:9090:9090"
@@ -408,7 +408,7 @@ services:
       - ./monitoring/alertmanager:/etc/alertmanager:ro
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.19.1
+    image: prometheuscommunity/postgres-exporter:v0.21.1
     container_name: finops-postgres-exporter
     environment:
       DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-finops}?sslmode=disable
@@ -416,7 +416,7 @@ services:
       DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-finops_secret}
 
   grafana:
-    image: grafana/grafana:12.4.0
+    image: grafana/grafana:12.4.17
     container_name: finops-grafana
     ports:
       - "127.0.0.1:3000:3000"
