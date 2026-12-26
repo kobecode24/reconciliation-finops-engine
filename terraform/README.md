@@ -164,7 +164,7 @@ into the overlay and push that to `main` as well. The cluster only starts images
 ```bash
 commit=$(git rev-parse origin/main)
 for service in api-gateway reconciliation-worker audit-service notification-service dashboard; do
-  image=ghcr.io/kobecode24/finops/$service
+  image=ghcr.io/kobecode24/reconciliation-finops-engine/$service
   digest=$(docker buildx imagetools inspect "$image:$commit" --format '{{.Manifest.Digest}}')
   IMAGE=$image DIGEST=$digest perl -pi -e 's/newName: \Q$ENV{IMAGE}\E, .*? \}/newName: $ENV{IMAGE}, digest: "$ENV{DIGEST}" }/' ../k8s/overlays/aws/finops/kustomization.yaml
 done

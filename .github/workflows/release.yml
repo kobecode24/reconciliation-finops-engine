@@ -26,7 +26,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       IMAGES: api-gateway reconciliation-worker audit-service notification-service dashboard data-synthesis-service
-      PREFIX: ghcr.io/${{ github.repository_owner }}/finops
+      PREFIX: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

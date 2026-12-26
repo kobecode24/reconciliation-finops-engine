@@ -47,7 +47,7 @@ Changes in `terraform/` have their [own tests](../terraform/README.md).
 3. Everybody can check both:
 
    ```bash
-   gh attestation verify oci://ghcr.io/kobecode24/finops/api-gateway:latest --repo kobecode24/reconciliation-finops-engine \
+   gh attestation verify oci://ghcr.io/kobecode24/reconciliation-finops-engine/api-gateway:latest --repo kobecode24/reconciliation-finops-engine \
      --signer-workflow kobecode24/reconciliation-finops-engine/.github/workflows/image.yml
    ```
 4. The cluster only starts images with a valid signature ([Kubernetes](../k8s/README.md)).

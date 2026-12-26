@@ -22,7 +22,7 @@ spec:
       expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
     - name: places
       expression: >-
-        ["finops-registry:5000/finops/", "ghcr.io/kobecode24/finops/",
+        ["finops-registry:5000/finops/", "ghcr.io/kobecode24/reconciliation-finops-engine/",
         "docker.io/temporalio/", "docker.io/openpolicyagent/opa:", "docker.io/library/redis:", "docker.io/axllent/mailpit:",
         "ghcr.io/cloudnative-pg/", "quay.io/strimzi/", "quay.io/keycloak/", "quay.io/prometheuscommunity/"]
   validations:

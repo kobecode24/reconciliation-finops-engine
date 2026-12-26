@@ -95,11 +95,11 @@ replacements:
 # The check sums of the images that CI has built belong here, step 5 in terraform/README.md writes them. Without them
 # the rule in ../policies/images.yaml refuses the pods
 images:
-  - { name: finops/api-gateway, newName: ghcr.io/kobecode24/finops/api-gateway, newTag: missing }
-  - { name: finops/reconciliation-worker, newName: ghcr.io/kobecode24/finops/reconciliation-worker, newTag: missing }
-  - { name: finops/audit-service, newName: ghcr.io/kobecode24/finops/audit-service, newTag: missing }
-  - { name: finops/notification-service, newName: ghcr.io/kobecode24/finops/notification-service, newTag: missing }
-  - { name: finops/dashboard, newName: ghcr.io/kobecode24/finops/dashboard, newTag: missing }
+  - { name: finops/api-gateway, newName: ghcr.io/kobecode24/reconciliation-finops-engine/api-gateway, newTag: missing }
+  - { name: finops/reconciliation-worker, newName: ghcr.io/kobecode24/reconciliation-finops-engine/reconciliation-worker, newTag: missing }
+  - { name: finops/audit-service, newName: ghcr.io/kobecode24/reconciliation-finops-engine/audit-service, newTag: missing }
+  - { name: finops/notification-service, newName: ghcr.io/kobecode24/reconciliation-finops-engine/notification-service, newTag: missing }
+  - { name: finops/dashboard, newName: ghcr.io/kobecode24/reconciliation-finops-engine/dashboard, newTag: missing }
 
 patches:
   # The public addresses come last, because the operator of Keycloak only makes its service when Keycloak starts

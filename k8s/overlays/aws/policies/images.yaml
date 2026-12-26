@@ -19,7 +19,7 @@ spec:
         object.spec.containers.map(c, c.image) != oldObject.spec.containers.map(c, c.image) ||
         object.spec.?initContainers.orValue([]).map(c, c.image) != oldObject.spec.?initContainers.orValue([]).map(c, c.image) ||
         object.spec.?ephemeralContainers.orValue([]).map(c, c.image) != oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.image)
-  matchImageReferences: [{ glob: "ghcr.io/kobecode24/finops/**" }]
+  matchImageReferences: [{ glob: "ghcr.io/kobecode24/reconciliation-finops-engine/**" }]
   validationConfigurations: { mutateDigest: false, verifyDigest: true, required: true }
   attestors:
     - name: ci
