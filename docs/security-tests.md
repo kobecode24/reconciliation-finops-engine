@@ -39,7 +39,7 @@ need. The only exception reads the logs of the machine. Trivy finds nothing seri
 `make security-scan` attacks the API and the dashboard with [OWASP ZAP](https://www.zaproxy.org/): SQL injection, scripts,
 paths, commands and about 110 other checks, logged in as an administrator. It takes 12 minutes and is part of the CI.
 
-Result on 2026-12-26: **117 checks of the API and 66 of the dashboard passed. None of 18,900 requests ended in an internal
+Result on 2026-12-26: **117 checks of the API and 65 of the dashboard passed. None of 18,900 requests ended in an internal
 error.** Eight checks are switched off or limited, each with its reason in [zap/rules.tsv](../zap/rules.tsv). ZAP and its rules
 have fixed versions ([zap/Dockerfile](../zap/Dockerfile)), so that the result only changes when something here changes.
 
