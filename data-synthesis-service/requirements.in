@@ -1,0 +1,12 @@
+# What the service needs itself. "make lock" writes requirements.txt from it, with everything that these packages need and
+# the check sum of each file, so that nobody can exchange one
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+boto3==1.45.7
+confluent-kafka==2.16.2
+redis==8.2.1
+PyJWT==2.15.1
+cryptography==51.0.1
+openpyxl==3.1.5
+Faker==40.83.0

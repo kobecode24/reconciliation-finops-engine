@@ -207,9 +207,7 @@ def images():
 
 # What a service answers if one speaks to it at all. The first byte is enough
 TALK = {"postgres-rw:5432": r"\0\0\0\010\004\322\026\057", "redis:6379": r"PING\r\n",
-        **{address: r"GET / HTTP/1.0\r\n\r\n" for address in (
-            "api-gateway:8080", "reconciliation-api:8081", "audit-service:8083", "notification-service:8082", "dashboard:8080",
-            "keycloak-service:8080", "minio:9000", "synthetic-api:8000", "mailpit:8025", "temporal-ui:8080")}}
+        **dict.fromkeys(("api-gateway:8080", "reconciliation-api:8081", "audit-service:8083", "notification-service:8082", "dashboard:8080", "keycloak-service:8080", "minio:9000", "synthetic-api:8000", "mailpit:8025", "temporal-ui:8080"), r"GET / HTTP/1.0\r\n\r\n")}
 NAMES = {"postgres-rw": "postgres", "keycloak-service": "keycloak"}
 
 
@@ -223,7 +221,7 @@ def answers(source, address, text, namespace="finops"):
 
 def network():
     """6.7 Everybody reaches exactly what is in the table (access.py). Notification does not reach the database."""
-    sources = [app for app in ("api-gateway", "reconciliation-api", "reconciliation-worker", "audit-service", "notification-service", "dashboard", "mailpit")]
+    sources = ["api-gateway", "reconciliation-api", "reconciliation-worker", "audit-service", "notification-service", "dashboard", "mailpit"]
     open_, refused, wrong = 0, 0, []
     results = {}
 
@@ -310,7 +308,7 @@ def worker():
         wait("the old version to have no work left", lambda: "Drained" in kubectl(
             "get", "workerdeployment", "reconciliation-worker", "-o", "jsonpath={.status.deprecatedVersions[*].status}"))
     finally:
-        original = [line.split()[1] for line in (ROOT / "k8s/cluster/.local/images").read_text().splitlines() if line.startswith("reconciliation-worker ")][0]
+        original = next(line.split()[1] for line in (ROOT / "k8s/cluster/.local/images").read_text().splitlines() if line.startswith("reconciliation-worker "))
         git.merge("The workflow as before", SETTINGS, lambda text: replace_digest(text, "reconciliation-worker", original))
     return {"new version current after seconds": round(seconds), "versions at the same time": both, "open review": states[0],
             "new run": states[1], "old version without work": True, "passed": both >= 2 and states == ("COMPLETED", "COMPLETED")}

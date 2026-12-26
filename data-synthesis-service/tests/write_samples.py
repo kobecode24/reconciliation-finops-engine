@@ -3,6 +3,7 @@ import json
 
 from src.formats import FORMATS
 from src.jobs import build
+
 from tests.test_files import DAY, SAMPLES, SEED
 
 for name in FORMATS:

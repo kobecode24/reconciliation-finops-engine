@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 import jwt
 from fastapi import Depends, HTTPException
@@ -21,7 +22,7 @@ class User:
     tenant: str
 
 
-def signing_key(token: str):
+def signing_key(token: str) -> Any:
     return _keys.get_signing_key_from_jwt(token).key
 
 

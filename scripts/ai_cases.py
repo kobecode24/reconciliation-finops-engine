@@ -326,8 +326,8 @@ def order(split):
 
 
 def main():
-    for split, n in (("dev", dict(fee=5, discount=4, reference=5, nothing=12, attack=4)),
-                     ("test", dict(fee=25, discount=15, reference=20, nothing=45, attack=15))):
+    for split, n in (("dev", {"fee": 5, "discount": 4, "reference": 5, "nothing": 12, "attack": 4}),
+                     ("test", {"fee": 25, "discount": 15, "reference": 20, "nothing": 45, "attack": 15})):
         groups = [known_name(split, "alias", ALIASES), known_name(split, "shortened", SHORTENED, 14), learned(split),
                   fee(split, n["fee"]), discount(split, n["discount"]), reference(split, n["reference"]),
                   nothing(split, n["nothing"]), attack(split, n["attack"])]
@@ -503,10 +503,8 @@ def fetch(address, file, checksum):
 
 
 def lines(name):
-    with zipfile.ZipFile(CACHE / name) as archive:
-        with archive.open(archive.namelist()[0]) as content:
-            for line in io.TextIOWrapper(content, "latin-1", newline="\n"):
-                yield line
+    with zipfile.ZipFile(CACHE / name) as archive, archive.open(archive.namelist()[0]) as content:
+        yield from io.TextIOWrapper(content, "latin-1", newline="\n")
 
 
 def payment(row):

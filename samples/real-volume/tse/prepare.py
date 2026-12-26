@@ -80,7 +80,7 @@ def main():
         "name": "Bank statements of party accounts, Brazil",
         "publisher": "Tribunal Superior Eleitoral (TSE), the electoral court of Brazil",
         "link": "https://dadosabertos.tse.jus.br/dataset/?groups=prestacao-de-contas-partidarias",
-        "downloaded": f"{max(dt.datetime.fromtimestamp(path.stat().st_mtime, dt.timezone.utc).date() for path, _ in files)}",
+        "downloaded": f"{max(dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC).date() for path, _ in files)}",
         "sha256": {path.name: found for path, found in files},
         "licence": "Creative Commons Attribution, the publisher names no version",
         "terms": "http://www.opendefinition.org/licenses/cc-by",

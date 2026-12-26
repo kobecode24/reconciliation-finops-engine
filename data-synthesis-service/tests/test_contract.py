@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from src.jobs import GENERATED_TOPIC, Jobs
 from src.security import User
 

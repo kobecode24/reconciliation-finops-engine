@@ -1,0 +1,23 @@
+# Checks for everything in Python. The names of the rules: https://docs.astral.sh/ruff/rules
+target-version = "py312"
+line-length = 170 # for the order of imports. Long lines are allowed, because many are tables
+
+[lint]
+select = ["E", "F", "W", "B", "I", "UP", "C4", "SIM", "PTH", "RUF", "S"]
+ignore = [
+    "E501",   # see above
+    "E731",   # a short function in one line may be a lambda
+    "B905",   # zip of lists that have the same length by design
+    "RUF021", # "a or b and c" is clear enough
+    "RUF023", # __slots__ in the order of the columns of the source
+    "SIM905", # a long list of words is easier to read as one text
+]
+
+[lint.per-file-ignores]
+"data-synthesis-service/tests/**" = ["S"]
+# Tools for developers. They call docker, kubectl and addresses that they made themselves, and nobody else can give them an input
+"{chaos,demo,k6,k8s,keycloak,monitoring,samples,scripts,terraform,zap}/**" = ["S"]
+"data-synthesis-service/src/{jobs,main,scenario}.py" = ["S311"] # the same seed has to give the same file, it is no secret
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.security.HTTPBearer"]

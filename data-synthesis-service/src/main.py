@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 import random
 import threading
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Any, Literal, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -18,7 +19,7 @@ logging.basicConfig(level=logging.INFO)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.jobs = Jobs()
     stop = threading.Event()
     listener = threading.Thread(target=app.state.jobs.listen, args=(stop,), name="feedback", daemon=True)
@@ -39,10 +40,14 @@ class SynthesisRequest(BaseModel):
     broken: bool = Field(False, description="Damage the bank file, to see how the error is reported")
 
 
+def _jobs(request: Request) -> Jobs:
+    return cast(Jobs, request.app.state.jobs)
+
+
 @app.post("/api/v1/synthesize", status_code=202)
-def synthesize(body: SynthesisRequest, request: Request, user: User = Depends(current_user)) -> dict:
+def synthesize(body: SynthesisRequest, request: Request, user: User = Depends(current_user)) -> dict[str, Any]:
     seed = body.seed if body.seed is not None else random.randrange(2**31)
-    return request.app.state.jobs.create(user, body.format, body.size, seed, body.broken)
+    return _jobs(request).create(user, body.format, body.size, seed, body.broken)
 
 
 @app.get("/api/v1/synthesize/formats")
@@ -51,13 +56,13 @@ def list_formats(_: User = Depends(current_user)) -> list[str]:
 
 
 @app.get("/api/v1/synthesize/{job_id}")
-def status(job_id: str, request: Request, user: User = Depends(current_user)) -> dict:
-    job = request.app.state.jobs.get(job_id, user.tenant)
+def status(job_id: str, request: Request, user: User = Depends(current_user)) -> dict[str, Any]:
+    job = _jobs(request).get(job_id, user.tenant)
     if job is None:
         raise HTTPException(404, "Unknown or expired job")
     return job
 
 
 @app.get("/health")
-def health() -> dict:
+def health() -> dict[str, str]:
     return {"status": "ok"}

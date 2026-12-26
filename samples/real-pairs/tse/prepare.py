@@ -17,7 +17,7 @@ import pathlib
 import re
 
 from organizations import plain
-from source import DECLARED, OWN_BOOKINGS, STATEMENTS, download, declared, organizations_only, proven, statements
+from source import DECLARED, OWN_BOOKINGS, STATEMENTS, declared, download, organizations_only, proven, statements
 
 HERE = pathlib.Path(__file__).resolve().parent
 YEAR = 2025

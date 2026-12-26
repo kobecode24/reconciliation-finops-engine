@@ -13,6 +13,7 @@ Needs the local system: make up build services
 """
 import csv
 import io
+import itertools
 import json
 import random
 import subprocess
@@ -106,7 +107,7 @@ def main():
     matched = time.time()
     print(json.dumps({
         "data": "real rows on both sides (level 1), several accounts in one" if real else "generated (level 3)",
-        "rows": rows, "megabytes": round(sum(map(len, sum(sides.values(), []))) / 1e6),
+        "rows": rows, "megabytes": round(sum(map(len, itertools.chain.from_iterable(sides.values()))) / 1e6),
         "upload_seconds": round(uploaded - start, 1), "import_seconds": round(imported - uploaded, 1),
         "import_rows_per_second": round(rows / (imported - uploaded)),
         "matching_seconds": round(matched - imported, 1), "matching_rows_per_second": round(rows / (matched - imported)),

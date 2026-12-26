@@ -6,6 +6,7 @@ advance. The same seed always gives the same story.
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -80,7 +81,7 @@ def create(size: int, seed: int, currency: str, last_day: date, direction: int =
     return scenario
 
 
-def _add(s: Scenario, case: str, day: date, sign: int, amounts, name: str, reference: str) -> None:
+def _add(s: Scenario, case: str, day: date, sign: int, amounts: Iterator[Decimal], name: str, reference: str) -> None:
     amount = sign * next(amounts)
     if case == "same_reference":
         s.bank.append(Entry(day, amount, name.upper(), reference))
@@ -114,7 +115,7 @@ def _add(s: Scenario, case: str, day: date, sign: int, amounts, name: str, refer
         s.expected.open += 1
 
 
-def _distinct_amounts(rng: random.Random):
+def _distinct_amounts(rng: random.Random) -> Iterator[Decimal]:
     """No amount twice, so that no other pair fits by chance."""
     used: set[int] = set()
     while True:
@@ -124,7 +125,7 @@ def _distinct_amounts(rng: random.Random):
             yield Decimal(cents).scaleb(-2)
 
 
-def _distinct_names(fake: Faker):
+def _distinct_names(fake: Faker) -> Iterator[str]:
     """Company names that do not look alike. Above 400 names some do, and the expected result is only close."""
     used: set[str] = set()
     while True:

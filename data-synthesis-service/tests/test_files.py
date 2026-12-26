@@ -4,7 +4,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-
 from src import privacy, scenario
 from src.formats import FORMATS, damage
 from src.jobs import build

@@ -6,7 +6,8 @@ import logging
 import threading
 import uuid
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
+from typing import Any
 
 import boto3
 import redis
@@ -31,9 +32,9 @@ class Jobs:
         self._redis = redis.Redis.from_url(config.REDIS_URL, decode_responses=True)
         self._producer = Producer({"bootstrap.servers": config.KAFKA_BROKERS, "enable.idempotence": True})
 
-    def create(self, user: User, format_name: str, size: int, seed: int, broken: bool) -> dict:
+    def create(self, user: User, format_name: str, size: int, seed: int, broken: bool) -> dict[str, Any]:
         job_id = str(uuid.uuid4())
-        story, files = build(format_name, size, seed, broken, datetime.now(timezone.utc).date())
+        story, files = build(format_name, size, seed, broken, datetime.now(UTC).date())
         created = []
         for side, name, content in files:
             key = f"synthetic/{user.tenant}/{job_id}/{name}"
@@ -53,9 +54,9 @@ class Jobs:
             raise RuntimeError("Kafka did not accept the event")
         return job
 
-    def get(self, job_id: str, tenant: str) -> dict | None:
+    def get(self, job_id: str, tenant: str) -> dict[str, Any] | None:
         stored = self._redis.get(f"synthesis:job:{job_id}")
-        job = json.loads(stored) if stored else None
+        job: dict[str, Any] | None = json.loads(stored) if stored else None
         if job is None or job["tenantId"] != tenant:
             return None
         for file in job["files"]:
@@ -77,13 +78,13 @@ class Jobs:
                     log.warning("Kafka: %s", message.error())
                     continue
                 self.store_feedback(message.value())
-                consumer.commit(message)
+                consumer.commit(message=message, asynchronous=False)
         finally:
             consumer.close()
 
-    def store_feedback(self, value: bytes) -> None:
+    def store_feedback(self, value: bytes | str | None) -> None:
         try:
-            feedback = json.loads(value)
+            feedback = json.loads(value or "")
             batch = feedback["batchId"]
         except (ValueError, KeyError, TypeError):
             log.error("Unreadable feedback skipped: %.200s", value)
@@ -93,7 +94,7 @@ class Jobs:
         self._redis.set(f"synthesis:batch:{batch}", json.dumps(feedback), ex=_KEEP_SECONDS)
 
 
-def build(format_name: str, size: int, seed: int, broken: bool, today: date):
+def build(format_name: str, size: int, seed: int, broken: bool, today: date) -> tuple[scenario.Scenario, list[tuple[str, str, bytes]]]:
     """:return: the scenario and the files as (side, name, content)"""
     bank_format = formats.FORMATS[format_name]
     story = scenario.create(size, seed, bank_format.currency, today, bank_format.direction)

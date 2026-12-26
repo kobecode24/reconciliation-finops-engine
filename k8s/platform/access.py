@@ -146,7 +146,7 @@ def network_rule(name):
     if outgoing:
         lines += ["  egress:", *outgoing]
     kinds = [kind for kind, rules in (("Ingress", incoming), ("Egress", outgoing)) if rules]
-    return lines + [f"  policyTypes: [{', '.join(kinds)}]"] if kinds else []
+    return [*lines, f"  policyTypes: [{', '.join(kinds)}]"] if kinds else []
 
 
 def mesh_rule(target):

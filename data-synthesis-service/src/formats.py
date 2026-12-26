@@ -5,6 +5,7 @@ import csv
 import io
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
@@ -30,7 +31,8 @@ def _fields(width: int, *parts: tuple[int, str]) -> str:
     line = [" "] * width
     for position, text in parts:
         line[position - 1:position - 1 + len(text)] = text
-    assert len(line) == width, f"line has {len(line)} instead of {width} characters"
+    if len(line) != width:
+        raise ValueError(f"line has {len(line)} instead of {width} characters")
     return "".join(line)
 
 
@@ -59,7 +61,7 @@ def write_xlsx(s: Scenario) -> bytes:
 
 
 def write_mt940(s: Scenario) -> bytes:
-    def balance(amount: Decimal, day) -> str:
+    def balance(amount: Decimal, day: date) -> str:
         return f"{'D' if amount < 0 else 'C'}{day:%y%m%d}{s.currency}{abs(amount):.2f}".replace(".", ",")
 
     lines = ["{1:F01TESTDEFFAXXX0000000000}{2:I940TESTDEFFXXXXN}{4:", ":20:SYNTHETIC", ":25:SYNTHETIC/0001",
@@ -77,7 +79,7 @@ def write_camt053(s: Scenario) -> bytes:
     def mark(amount: Decimal) -> str:
         return "DBIT" if amount < 0 else "CRDT"
 
-    def balance(code: str, amount: Decimal, day) -> str:
+    def balance(code: str, amount: Decimal, day: date) -> str:
         return (f"<Bal><Tp><CdOrPrtry><Cd>{code}</Cd></CdOrPrtry></Tp><Amt Ccy=\"{s.currency}\">{abs(amount):.2f}</Amt>"
                 f"<CdtDbtInd>{mark(amount)}</CdtDbtInd><Dt><Dt>{day}</Dt></Dt></Bal>")
 
@@ -124,7 +126,7 @@ def write_nacha(s: Scenario) -> bytes:
                      (64, "SYNTHETIC ORIGIN"))]
     entries = 0
 
-    def totals(payments) -> str:
+    def totals(payments: list[Entry]) -> str:
         debit, credit = (sum(_cents(e.amount) for e in payments if (e.amount < 0) == out) for out in (True, False))
         return f"{0:010d}{debit:012d}{credit:012d}"
 
@@ -163,7 +165,7 @@ def write_cfonb120(s: Scenario) -> bytes:
         digits = f"{_cents(amount):014d}"
         return digits[:-1] + ("}JKLMNOPQR" if amount < 0 else "{ABCDEFGHI")[int(digits[-1])]
 
-    def balance(code: str, amount: Decimal, day) -> str:
+    def balance(code: str, amount: Decimal, day: date) -> str:
         return _fields(120, (1, code), (3, "00000"), (17, f"{s.currency}2"), (22, "SYNTHETIC00"), (35, f"{day:%d%m%y}"),
                        (91, signed(amount)))
 

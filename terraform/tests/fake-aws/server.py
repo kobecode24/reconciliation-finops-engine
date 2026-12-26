@@ -160,7 +160,7 @@ def app(environ, start_response):
         cluster.setdefault("kubernetesNetworkConfig", {}).setdefault("serviceIpv4Cidr", "172.20.0.0/16")
         data = json.dumps(answer).encode()
     headers = [(k, v) for k, v in captured["headers"] if k.lower() != "content-length"]
-    start_response(captured["status"], headers + [("Content-Length", str(len(data)))])
+    start_response(captured["status"], [*headers, ("Content-Length", str(len(data)))])
     return [data]
 
 
