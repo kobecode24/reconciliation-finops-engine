@@ -17,7 +17,7 @@ spec:
       serviceAccountName: kube-state-metrics
       containers:
         - name: kube-state-metrics
-          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.14.0
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
           args:
             # Without secrets, which it would read by default. The same list as in the ClusterRole below
             - >-
