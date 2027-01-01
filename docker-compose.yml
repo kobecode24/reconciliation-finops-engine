@@ -283,7 +283,7 @@ services:
   #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d ollama ollama-init
 
   ollama:
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     container_name: finops-ollama
     ports:
       - "127.0.0.1:11434:11434"
@@ -303,7 +303,7 @@ services:
 
   # Downloads the model once, 4.3 GB
   ollama-init:
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     container_name: finops-ollama-init
     depends_on:
       ollama:
@@ -416,7 +416,7 @@ services:
       DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-finops_secret}
 
   grafana:
-    image: grafana/grafana:12.4.17
+    image: grafana/grafana:12.4.18
     container_name: finops-grafana
     ports:
       - "127.0.0.1:3000:3000"
